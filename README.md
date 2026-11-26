@@ -57,6 +57,30 @@ To delete everything including saves: `docker compose down -v`.
 
 Balance values are in `shared/src/config.ts` (from `Entwurf/Gebaeude_Tabellen.xlsx`).
 
+## Homelab
+
+Runs on the NUC at **https://plebus.milan-kostic.ch**, LAN and WireGuard only. Deployed from
+GitLab `misc/plebus` (this GitHub repo is the origin) following
+[infra/handbook](https://git.milan-kostic.ch/infra/handbook): Caddy on the NUC (infra/caddy)
+proxies to `127.0.0.1:8233`, the WebSocket included; the Homepage tile and the Uptime Kuma
+monitor (group *Projects*) come from the labels in `compose.deploy.yml`.
+
+| Trigger | Jobs |
+| --- | --- |
+| Merge request to `main` | node (typecheck, tests, build, smoke), shellcheck, compose-config, build |
+| Merged into `main` | plus `deploy` |
+
+| | |
+| --- | --- |
+| Image | `$CI_REGISTRY_IMAGE:<commit>`, built in the pipeline from the node job's `client/dist` |
+| Data | `/srv/plebus/data` on the NUC (`current.json`, `saves/`) |
+| Backups | `/srv/plebus/backups`, before every deploy, the last 20 |
+| Deploy log | `/srv/plebus/deploys.log` |
+| Health | `/api/health` |
+
+Roll back: *Operate → Environments → homelab → Re-deploy* on an older deployment. Anyone who
+can reach the page may start, load and save games, so it stays off the internet.
+
 ## Develop
 
 ```bash

@@ -54,6 +54,12 @@ const http = createServer(async (req, res) => {
     res.writeHead(400).end();
     return;
   }
+  // For the container healthcheck and monitoring; no login, no game data.
+  if (urlPath === '/api/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, game: game !== undefined }));
+    return;
+  }
   let file = normalize(join(CLIENT_DIR, urlPath === '/' ? 'index.html' : urlPath));
   if (!file.startsWith(CLIENT_DIR + sep)) {
     res.writeHead(404).end();

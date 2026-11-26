@@ -1,0 +1,101 @@
+# plebus pipeline: test, build the image once, deploy it to the NUC.
+#
+#   merge request → main    test → build              (nothing deploys)
+#   merged into main        test → build → deploy     https://plebus.milan-kostic.ch
+#   any other branch        test → build
+#
+# Only main: one instance, nothing to stage. Keep main protected (merge via MR only),
+# since a direct push deploys too. Rolling back is Operate → Environments → homelab →
+# Re-deploy on an older deployment, which pulls that commit's image again; deploy.sh
+# snapshots the saves before every rollout (/srv/plebus/backups).
+#
+# The Dockerfile only packs what the node job built (client/dist, node_modules/ws),
+# so the build job takes that job's artifacts.
+#
+# The runner binds the host's Docker socket: `docker` in a job drives the NUC's own
+# daemon, no dind.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+stages: [test, build, deploy]
+
+variables:
+  APP_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  DEPLOY_ROOT: /srv/plebus
+
+# Builds pass --provenance=false: GitLab's filesystem registry rejects the
+# attestation's OCI subject ("blob unknown to registry").
+.docker:
+  image: docker:29-cli
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+# --- test ----------------------------------------------------------------------
+
+node:
+  stage: test
+  image: node:24.22.3-alpine
+  interruptible: true
+  variables:
+    NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.cache/npm
+    NPM_CONFIG_UPDATE_NOTIFIER: "false"
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.cache/npm]
+  script:
+    - npm ci
+    - npm run typecheck
+    - npm test
+    - npm run build
+    - sh tests/smoke.sh
+  artifacts:
+    paths: [client/dist/, node_modules/ws/]
+    expire_in: 1 day
+
+shellcheck:
+  stage: test
+  image: koalaman/shellcheck-alpine:v0.10.0
+  interruptible: true
+  script:
+    - shellcheck deploy/*.sh tests/*.sh
+
+compose-config:
+  stage: test
+  image: docker:29-cli
+  interruptible: true
+  script:
+    - docker compose -f compose.deploy.yml config --quiet
+
+# --- build ---------------------------------------------------------------------
+
+build:
+  extends: .docker
+  stage: build
+  needs: [node]
+  interruptible: true
+  script:
+    - docker build --pull --provenance=false -t "$APP_IMAGE" .
+    - docker push "$APP_IMAGE"
+
+# --- deploy --------------------------------------------------------------------
+
+deploy:
+  extends: .docker
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    KUMA_NOTIFY: '[]'
+  script:
+    - sh deploy/deploy.sh
+  environment:
+    name: homelab
+    url: https://plebus.milan-kostic.ch
+  resource_group: plebus

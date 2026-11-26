@@ -8,3 +8,4 @@ Spiel.iml
 node_modules/
 client/dist/
 data/
+.cache/
