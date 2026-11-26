@@ -165,7 +165,8 @@ export function renderPanel(
       b.level < MAX_LEVEL
         ? `<button class="action" data-action="upgrade" ${canAfford(costFor(b.type, b.level + 1), me.stock) ? '' : 'disabled'}>
              Upgrade <span class="cost">${costHtml(costFor(b.type, b.level + 1), me.stock)}</span></button>`
-        : '';
+        : // Keep the button in place, so a fast extra click does not land on Demolish.
+          `<button class="action" data-action="upgrade" disabled>Max level reached</button>`;
     const toggle =
       b.type !== 'house' && b.type !== 'warehouse'
         ? `<button class="action" data-action="toggle">${b.paused ? 'Resume' : 'Pause'} <span class="cost">P</span></button>`
