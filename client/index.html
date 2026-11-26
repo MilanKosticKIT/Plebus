@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1220" />
     <title>Plebus</title>
     <link
       rel="icon"
@@ -132,12 +133,18 @@
           <input id="save-name" maxlength="40" required />
           <button type="submit" class="action">Save</button>
         </form>
-        <h3>Controls</h3>
-        <dl class="controls">
+        <h3 class="for-keys">Controls</h3>
+        <dl class="controls for-keys">
           <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Choose a building, click the map to place it</dd>
           <dt>Right click, <kbd>Esc</kbd></dt><dd>Stop placing / deselect</dd>
           <dt><kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd></dt><dd>Upgrade, pause, demolish the selected building</dd>
           <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
+        </dl>
+        <h3 class="for-touch">Touch</h3>
+        <dl class="controls for-touch">
+          <dt>Tap</dt><dd>Choose a building, tap the map to place it; tap it in the bar again to stop</dd>
+          <dt>Tap a building</dt><dd>Details, upgrade, pause and demolish in the panel</dd>
+          <dt>Drag, pinch</dt><dd>Move and zoom the map</dd>
         </dl>
         <div class="row">
           <button id="menu-load" type="button" class="action">Load game</button>
