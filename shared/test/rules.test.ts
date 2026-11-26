@@ -1,0 +1,290 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addPlayer,
+  advance,
+  build,
+  costFor,
+  createWorld,
+  population,
+  demolish,
+  productionMs,
+  storageCapacity,
+  togglePause,
+  upgrade,
+  type House,
+  type Producer,
+  type Terrain,
+  type World,
+} from '../src/index.ts';
+
+/** Builds a world from rows: '.' grass, '~' ocean, '^' mountain. */
+function worldFrom(rows: string[]): World {
+  const symbols: Record<string, Terrain> = { '.': 'grass', '~': 'ocean', '^': 'mountain' };
+  const tiles = rows.flatMap((row) => [...row].map((c) => symbols[c]!));
+  const settings = { seed: 0, mapType: 'island', mapSize: 'small', start: 'little', peopleGoal: 0, goldGoal: 0 } as const;
+  return {
+    settings: { ...settings },
+    speed: 1,
+    width: rows[0]!.length,
+    height: rows.length,
+    tiles,
+    time: 0,
+    nextId: 1,
+    players: [],
+    buildings: [],
+    winner: null,
+  };
+}
+
+const MAP = [
+  '^^......~~', //
+  '^^......~~',
+  '..........',
+  '..........',
+  '..........',
+];
+
+function setup(rows = MAP) {
+  const world = worldFrom(rows);
+  const player = addPlayer(world, 'p1', 'Ann', '#fff');
+  player.stock = { wood: 1000, stone: 1000, fish: 0, bread: 0, money: 1000 };
+  return { world, player };
+}
+
+describe('balance from the spreadsheet', () => {
+  it('has the documented costs', () => {
+    expect(costFor('woodcutter', 1)).toEqual({ stone: 12, money: 10 });
+    expect(costFor('woodcutter', 2)).toEqual({ stone: 10, money: 10 });
+    expect(costFor('woodcutter', 10)).toEqual({ stone: 18, money: 18 });
+    expect(costFor('quarry', 1)).toEqual({ wood: 12, money: 10 });
+    expect(costFor('fishery', 10)).toEqual({ wood: 19, stone: 19, money: 19 });
+    expect(costFor('house', 1)).toEqual({ wood: 10, stone: 10 });
+    expect(costFor('warehouse', 1)).toEqual({ wood: 10, stone: 10, money: 10 });
+    expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5 });
+    expect(costFor('warehouse', 10)).toEqual({ wood: 13, stone: 13, money: 13 });
+  });
+
+  it('produces faster per level: 10 s at level 1, 1 s at level 10', () => {
+    expect(productionMs(1)).toBe(10_000);
+    expect(productionMs(10)).toBe(1_000);
+  });
+});
+
+describe('start settings', () => {
+  it.each([
+    ['little', 50],
+    ['middle', 75],
+    ['much', 100],
+  ] as const)('gives %s players %i wood, stone, money and storage', (start, amount) => {
+    const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start, peopleGoal: 0, goldGoal: 0 });
+    const player = addPlayer(world, 'p1', 'Ann', '#fff');
+    expect(player.stock).toEqual({ wood: amount, stone: amount, fish: 5, bread: 5, money: amount });
+    expect(storageCapacity(world, 'p1')).toBe(amount);
+  });
+
+  it('creates the map size from the settings', () => {
+    const world = createWorld({ seed: 1, mapType: 'island', mapSize: 'medium', start: 'little', peopleGoal: 0, goldGoal: 0 });
+    expect([world.width, world.height]).toEqual([192, 120]);
+    expect(world.tiles).toHaveLength(192 * 120);
+  });
+});
+
+describe('placement', () => {
+  it('allows a 2x2 building on free grassland and charges the cost', () => {
+    const { world, player } = setup();
+    expect(build(world, 'p1', 'woodcutter', 3, 2)).toEqual({ ok: true });
+    expect(player.stock.stone).toBe(1000 - 12);
+    expect(player.stock.money).toBe(1000 - 10);
+  });
+
+  it('rejects mountains, ocean, the map border and overlaps', () => {
+    const { world } = setup();
+    expect(build(world, 'p1', 'woodcutter', 1, 1).ok).toBe(false); // touches mountain cell
+    expect(build(world, 'p1', 'woodcutter', 7, 0).ok).toBe(false); // touches ocean cell
+    expect(build(world, 'p1', 'woodcutter', 9, 3).ok).toBe(false); // outside on the right
+    expect(build(world, 'p1', 'house', 3, 2).ok).toBe(true);
+    expect(build(world, 'p1', 'house', 4, 3)).toEqual({ ok: false, error: 'Space is taken' });
+  });
+
+  it('needs a quarry to share an edge with mountains', () => {
+    const { world } = setup();
+    expect(build(world, 'p1', 'quarry', 2, 0)).toEqual({ ok: true }); // left edge touches (1,0)
+    expect(build(world, 'p1', 'quarry', 2, 2)).toEqual({ ok: false, error: 'A quarry must touch mountains' }); // corner only
+  });
+
+  it('needs a fishery to share an edge with the ocean', () => {
+    const { world } = setup();
+    expect(build(world, 'p1', 'fishery', 6, 0)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'fishery', 3, 3)).toEqual({ ok: false, error: 'A fishery must touch water' });
+  });
+
+  it('rejects building without enough resources', () => {
+    const { world, player } = setup();
+    player.stock.money = 9;
+    expect(build(world, 'p1', 'woodcutter', 3, 2)).toEqual({ ok: false, error: 'Not enough resources' });
+    expect(player.stock.money).toBe(9);
+  });
+});
+
+describe('production', () => {
+  it('produces one unit per cycle and goes faster after an upgrade', () => {
+    const { world, player } = setup();
+    player.stock.wood = 0;
+    build(world, 'p1', 'woodcutter', 3, 2);
+    advance(world, 9_999);
+    expect(player.stock.wood).toBe(0);
+    advance(world, 1);
+    expect(player.stock.wood).toBe(1);
+    upgrade(world, 'p1', 1);
+    advance(world, 9_000);
+    expect(player.stock.wood).toBe(2);
+  });
+
+  it('stops while paused and continues where it left off', () => {
+    const { world, player } = setup();
+    player.stock.wood = 0;
+    build(world, 'p1', 'woodcutter', 3, 2);
+    advance(world, 6_000);
+    togglePause(world, 'p1', 1);
+    advance(world, 60_000);
+    expect(player.stock.wood).toBe(0);
+    togglePause(world, 'p1', 1);
+    advance(world, 4_000);
+    expect(player.stock.wood).toBe(1);
+  });
+
+  it('blocks when storage is full and a warehouse adds capacity', () => {
+    const { world, player } = setup();
+    player.stock.wood = 50; // base storage = start amount, 50 for "little"
+    build(world, 'p1', 'woodcutter', 3, 2);
+    advance(world, 20_000);
+    expect(player.stock.wood).toBe(50);
+    expect((world.buildings[0] as Producer).blocked).toBe(true);
+    build(world, 'p1', 'warehouse', 6, 2);
+    expect(storageCapacity(world, 'p1')).toBe(60);
+    advance(world, 0); // the waiting unit is delivered (wood was 50 - 10 for the warehouse)
+    expect(player.stock.wood).toBe(41);
+  });
+
+  it('does not limit money by storage', () => {
+    const { world, player } = setup();
+    expect(player.stock.money).toBeGreaterThan(storageCapacity(world, 'p1'));
+  });
+});
+
+describe('houses', () => {
+  function houseWorld(fish: number, bread: number) {
+    const { world, player } = setup();
+    build(world, 'p1', 'house', 3, 2);
+    player.stock = { wood: 0, stone: 0, fish, bread, money: 0 };
+    return { world, player, house: world.buildings[0] as House };
+  }
+
+  it('pays 1 money per resident fed with one kind of food and grows by one', () => {
+    const { world, player, house } = houseWorld(5, 0);
+    advance(world, 60_000);
+    expect(player.stock).toMatchObject({ fish: 4, money: 1 });
+    expect(house.residents).toBe(2);
+    advance(world, 60_000);
+    expect(player.stock).toMatchObject({ fish: 2, money: 3 });
+    expect(house.lastMeal).toBe('one-kind');
+  });
+
+  it('pays 1.5 per resident when fed with both fish and bread', () => {
+    const { world, player, house } = houseWorld(10, 10);
+    house.residents = 4;
+    advance(world, 60_000);
+    expect(player.stock).toMatchObject({ fish: 8, bread: 8, money: 6 });
+    expect(house.lastMeal).toBe('both-kinds');
+  });
+
+  it('eats nothing, pays nothing and does not grow when food is short', () => {
+    const { world, player, house } = houseWorld(1, 1);
+    house.residents = 3;
+    advance(world, 60_000);
+    expect(player.stock).toMatchObject({ fish: 1, bread: 1, money: 0 });
+    expect(house.residents).toBe(3);
+    expect(house.lastMeal).toBe('hungry');
+  });
+
+  it('stops growing at 10 residents per level', () => {
+    const { world, house } = houseWorld(1000, 1000);
+    house.residents = 10;
+    advance(world, 60_000);
+    expect(house.residents).toBe(10);
+    upgrade(world, 'p1', house.id); // fails: no wood/stone, so still level 1
+    expect(house.level).toBe(1);
+  });
+});
+
+describe('ownership and demolition', () => {
+  it('only lets the owner change a building', () => {
+    const { world } = setup();
+    addPlayer(world, 'p2', 'Bob', '#000');
+    build(world, 'p1', 'woodcutter', 3, 2);
+    expect(upgrade(world, 'p2', 1)).toEqual({ ok: false, error: 'Not your building' });
+    expect(togglePause(world, 'p2', 1).ok).toBe(false);
+    expect(demolish(world, 'p2', 1).ok).toBe(false);
+    expect(demolish(world, 'p1', 1)).toEqual({ ok: true });
+    expect(world.buildings).toHaveLength(0);
+  });
+
+  it('refuses to demolish a warehouse whose storage is still needed', () => {
+    const { world, player } = setup();
+    build(world, 'p1', 'warehouse', 3, 2);
+    player.stock = { wood: 55, stone: 0, fish: 0, bread: 0, money: 0 };
+    expect(demolish(world, 'p1', 1).ok).toBe(false);
+    player.stock.wood = 50;
+    expect(demolish(world, 'p1', 1).ok).toBe(true);
+  });
+
+  it('stops at the highest level', () => {
+    const { world } = setup();
+    build(world, 'p1', 'woodcutter', 3, 2);
+    for (let i = 0; i < 9; i++) expect(upgrade(world, 'p1', 1).ok).toBe(true);
+    expect(upgrade(world, 'p1', 1)).toEqual({ ok: false, error: 'Already at the highest level' });
+  });
+});
+
+describe('victory', () => {
+  function race(peopleGoal: number, goldGoal: number) {
+    const { world, player } = setup();
+    world.settings.peopleGoal = peopleGoal;
+    world.settings.goldGoal = goldGoal;
+    const bob = addPlayer(world, 'p2', 'Bob', '#000');
+    build(world, 'p1', 'house', 3, 2);
+    return { world, ann: player, bob, house: world.buildings[0] as House };
+  }
+
+  it('lets the first player who reaches the people goal win, and the game goes on', () => {
+    const { world, house } = race(500, 0);
+    house.residents = 499;
+    advance(world, 1000);
+    expect(world.winner).toBeNull();
+    house.residents = 500;
+    advance(world, 1000);
+    expect(world.winner).toEqual({ playerId: 'p1', name: 'Ann', color: '#fff', goal: 'people', time: 2000 });
+    expect(population(world, 'p1')).toBe(500);
+    advance(world, 1000);
+    expect(world.time).toBe(3000);
+    expect(world.winner?.time).toBe(2000);
+  });
+
+  it('lets the gold goal win on its own and keeps the first winner', () => {
+    const { world, ann, bob } = race(1500, 1000);
+    ann.stock.money = 999;
+    bob.stock.money = 1000;
+    advance(world, 1000);
+    expect(world.winner).toMatchObject({ playerId: 'p2', goal: 'gold' });
+    ann.stock.money = 5000;
+    advance(world, 1000);
+    expect(world.winner).toMatchObject({ playerId: 'p2' });
+  });
+
+  it('never ends an endless game', () => {
+    const { world, ann } = race(0, 0);
+    ann.stock.money = 1_000_000;
+    advance(world, 1000);
+    expect(world.winner).toBeNull();
+  });
+});

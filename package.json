@@ -1,0 +1,31 @@
+{
+  "name": "plebus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plebus - a small multiplayer economy builder (web remake of the school game)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:server": "node --watch --disable-warning=ExperimentalWarning server/src/main.ts",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node --disable-warning=ExperimentalWarning server/src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
+    "up": "npm run build && docker compose up -d --build",
+    "down": "docker compose down"
+  },
+  "dependencies": {
+    "ws": "8.22.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/ws": "8.18.2",
+    "pixi.js": "8.23.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  }
+}

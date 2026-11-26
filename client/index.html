@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plebus</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2338a169'/%3E%3Cpath d='M3 12 8 4l5 8z' fill='%23f5e6c8'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <header id="top" class="glass" hidden>
+      <div class="brand">Plebus</div>
+      <div id="me" class="me"></div>
+      <div id="resources" class="resources"></div>
+      <div id="players" class="players"></div>
+      <div id="speed" class="segmented small" title="Game speed">
+        <button type="button" data-speed="1">1×</button>
+        <button type="button" data-speed="2">2×</button>
+        <button type="button" data-speed="5">5×</button>
+      </div>
+      <button id="menu-btn" class="icon-btn" type="button" title="Menu (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        Menu
+      </button>
+    </header>
+
+    <aside id="panel" class="glass panel" hidden></aside>
+
+    <nav id="buildbar" class="glass buildbar" hidden></nav>
+
+    <div id="tip" class="tip" hidden></div>
+    <div id="offline" class="offline" hidden>Connection lost, reconnecting…</div>
+
+    <!-- Main menu -->
+    <div id="main" class="overlay" hidden>
+      <div class="glass card">
+        <h1>Plebus</h1>
+        <p class="sub">Build a small economy on a shared island.</p>
+        <button id="main-continue" type="button" class="primary" hidden>Continue</button>
+        <p id="main-current" class="current"></p>
+        <button id="main-new" type="button" class="action big">New game</button>
+        <button id="main-load" type="button" class="action big">Load game</button>
+      </div>
+    </div>
+
+    <!-- New game configurator -->
+    <div id="newgame" class="overlay" hidden>
+      <form id="newgame-form" class="glass card wide" autocomplete="off">
+        <h2>New game</h2>
+        <div class="config">
+          <div class="options">
+            <label>Starting resources</label>
+            <div class="segmented" data-setting="start">
+              <button type="button" data-value="little">Little<small>50</small></button>
+              <button type="button" data-value="middle">Middle<small>75</small></button>
+              <button type="button" data-value="much">Much<small>100</small></button>
+            </div>
+            <label>Map type</label>
+            <div class="segmented" data-setting="mapType">
+              <button type="button" data-value="island">Island</button>
+              <button type="button" data-value="coast">Coast</button>
+              <button type="button" data-value="lakes">Lakes</button>
+              <button type="button" data-value="land">Land</button>
+            </div>
+            <label>Map size</label>
+            <div class="segmented" data-setting="mapSize">
+              <button type="button" data-value="small">Small<small>128×80</small></button>
+              <button type="button" data-value="medium">Medium<small>192×120</small></button>
+              <button type="button" data-value="large">Large<small>256×160</small></button>
+              <button type="button" data-value="huge">Huge<small>384×240</small></button>
+            </div>
+            <label>Victory: people</label>
+            <div class="segmented" data-setting="peopleGoal">
+              <button type="button" data-value="0">Off</button>
+              <button type="button" data-value="500">500</button>
+              <button type="button" data-value="1000">1000</button>
+              <button type="button" data-value="1500">1500</button>
+            </div>
+            <label>Victory: gold</label>
+            <div class="segmented" data-setting="goldGoal">
+              <button type="button" data-value="0">Off</button>
+              <button type="button" data-value="1000">1000</button>
+              <button type="button" data-value="2000">2000</button>
+              <button type="button" data-value="3000">3000</button>
+            </div>
+            <label for="seed">Seed</label>
+            <div class="seed">
+              <input id="seed" inputmode="numeric" maxlength="10" />
+              <button id="seed-random" type="button" class="action" title="Random seed">
+                <svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="9" cy="9" r="1.5" fill="currentColor" /><circle cx="15" cy="15" r="1.5" fill="currentColor" /><circle cx="15" cy="9" r="1.5" fill="currentColor" /><circle cx="9" cy="15" r="1.5" fill="currentColor" /></svg>
+              </button>
+            </div>
+            <p class="hint">
+              Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a
+              victory goal wins; with both goals off the game is endless. The same seed, type and size always give the
+              same map.
+            </p>
+          </div>
+          <div>
+            <canvas id="preview" class="preview"></canvas>
+            <p id="preview-size" class="hint center"></p>
+          </div>
+        </div>
+        <div class="row">
+          <button id="newgame-back" type="button" class="action">Back</button>
+          <button type="submit" class="primary">Start game</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Load game -->
+    <div id="load" class="overlay" hidden>
+      <div class="glass card wide">
+        <h2>Load game</h2>
+        <div id="save-list" class="save-list"></div>
+        <div class="row">
+          <button id="load-back" type="button" class="action">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause menu -->
+    <div id="menu" class="overlay" hidden>
+      <div class="glass card menu">
+        <h2>Menu</h2>
+        <h3>Save game</h3>
+        <form id="save-form" class="seed" autocomplete="off">
+          <input id="save-name" maxlength="40" required />
+          <button type="submit" class="action">Save</button>
+        </form>
+        <h3>Controls</h3>
+        <dl class="controls">
+          <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Choose a building, click the map to place it</dd>
+          <dt>Right click, <kbd>Esc</kbd></dt><dd>Stop placing / deselect</dd>
+          <dt><kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd></dt><dd>Upgrade, pause, demolish the selected building</dd>
+          <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
+        </dl>
+        <div class="row">
+          <button id="menu-load" type="button" class="action">Load game</button>
+          <button id="menu-main" type="button" class="action">Main menu</button>
+        </div>
+        <p class="hint">Main menu ends the game for everyone. It is kept as “Autosave” in Load game.</p>
+        <button id="menu-close" type="button" class="primary">Back to the game</button>
+      </div>
+    </div>
+
+    <!-- Login for the running game -->
+    <div id="login" class="overlay" hidden>
+      <form id="login-form" class="glass card" autocomplete="off">
+        <h1>Plebus</h1>
+        <p id="login-game" class="sub"></p>
+        <div id="continue" class="continue"></div>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="16" placeholder="e.g. Milan" required />
+        <label>Colour</label>
+        <div id="colors" class="colors"></div>
+        <button type="submit" class="primary">Join the game</button>
+        <p id="login-error" class="error"></p>
+        <button id="login-back" type="button" class="action">Main menu</button>
+      </form>
+    </div>
+
+    <!-- Victory announcement -->
+    <div id="victory" class="overlay" hidden>
+      <div class="glass card victory">
+        <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">
+          <path d="M18 8h28v14a14 14 0 0 1-28 0z" fill="#facc15" />
+          <path d="M18 12H8v4a10 10 0 0 0 10 10M46 12h10v4a10 10 0 0 1-10 10" fill="none" stroke="#facc15" stroke-width="4" />
+          <rect x="29" y="35" width="6" height="12" fill="#ca8a04" />
+          <rect x="20" y="47" width="24" height="8" rx="2" fill="#a16207" />
+        </svg>
+        <h2 id="victory-title"></h2>
+        <p id="victory-text" class="sub"></p>
+        <button id="victory-close" type="button" class="primary">Play on</button>
+      </div>
+    </div>
+
+    <div id="toasts" class="toasts"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+services:
+  plebus:
+    build: .
+    image: plebus:local
+    # Only reachable from this machine.
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - plebus-data:/data
+    restart: unless-stopped
+
+volumes:
+  plebus-data:

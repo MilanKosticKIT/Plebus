@@ -1,0 +1,522 @@
+import './style.css';
+import {
+  BUILDING_TYPES,
+  DEFAULT_SETTINGS,
+  MAP_SIZES,
+  PLAYER_COLORS,
+  buildingAt,
+  checkPlacement,
+  costFor,
+  population,
+  storageCapacity,
+  type Building,
+  type BuildingType,
+  type GameSettings,
+  type MapType,
+  type Player,
+  type Resource,
+  type Result,
+  type SaveInfo,
+  type ServerMessage,
+  type Speed,
+  type Terrain,
+  type World,
+} from '../../shared/src/index.ts';
+import { BUILDING_NAMES } from './art.ts';
+import { Connection, sessions } from './net.ts';
+import { drawPreview } from './preview.ts';
+import { Scene } from './scene.ts';
+import {
+  createBuildBar,
+  escapeHtml,
+  renderPanel,
+  renderTopBar,
+  setHtml,
+  showTip,
+  tickPanel,
+  toast,
+  updateBuildBar,
+  type PanelAction,
+} from './ui.ts';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const TERRAIN: Record<string, Terrain> = { g: 'grass', o: 'ocean', m: 'mountain' };
+const CONFIRM_MS = 3000;
+const MAP_TYPE_NAMES: Record<MapType, string> = { island: 'Island', coast: 'Coast', lakes: 'Lakes', land: 'Land' };
+const randomSeed = () => Math.floor(Math.random() * 1_000_000);
+
+type Screen = 'main' | 'newgame' | 'load' | 'login' | 'game';
+const OVERLAYS: Screen[] = ['main', 'newgame', 'load', 'login'];
+
+/** The client's copy of the running game, rebuilt from server messages. */
+const world: World = {
+  settings: { seed: 0, ...DEFAULT_SETTINGS },
+  speed: 1,
+  width: 0,
+  height: 0,
+  tiles: [],
+  time: 0,
+  nextId: 0,
+  players: [],
+  buildings: [],
+  winner: null,
+};
+let gameId: string | undefined;
+let receivedAt = performance.now();
+let screen: Screen = 'main';
+/** True while this tab wants to be in the running game (playing, or just started/loaded one). */
+let wantGame = sessions.current() !== null;
+/** Set when this tab started or loaded a game, so the switch is not announced as someone else's. */
+let switchedByMe = false;
+let loadReturnsTo: 'main' | 'menu' = 'main';
+let myId: string | undefined;
+let placing: BuildingType | null = null;
+let selectedId: number | null = null;
+let demolishArmedUntil = 0;
+let chosenColor: string | undefined;
+let newSettings: GameSettings = { seed: randomSeed(), ...DEFAULT_SETTINGS };
+/** The game whose victory this tab has already announced. */
+let victoryShownFor: string | undefined;
+
+const me = (): Player | undefined => world.players.find((p) => p.id === myId);
+const selected = (): Building | undefined => world.buildings.find((b) => b.id === selectedId);
+
+function canPlace(type: BuildingType, x: number, y: number): Result {
+  const placement = checkPlacement(world, type, x, y);
+  if (!placement.ok) return placement;
+  const player = me();
+  const affordable = player && Object.entries(costFor(type, 1)).every(([r, n]) => player.stock[r as Resource] >= (n ?? 0));
+  return affordable ? { ok: true } : { ok: false, error: 'Not enough resources' };
+}
+
+const conn = new Connection(onMessage, (online) => {
+  $('offline').hidden = online;
+});
+
+const scene = await Scene.create($('stage'), {
+  canPlace,
+  onClick(x, y) {
+    if (screen !== 'game') return;
+    if (placing) {
+      const check = canPlace(placing, x, y);
+      if (check.ok) conn.send({ t: 'build', type: placing, x, y });
+      else toast(check.error);
+      return;
+    }
+    select(buildingAt(world, x, y)?.id ?? null);
+  },
+  onCancel() {
+    if (placing) setPlacing(null);
+    else select(null);
+  },
+  onHover(x, y, clientX, clientY) {
+    if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
+    if (placing) {
+      const check = canPlace(placing, x, y);
+      return showTip(check.ok ? undefined : check.error, clientX, clientY);
+    }
+    const b = buildingAt(world, x, y);
+    const owner = b && world.players.find((p) => p.id === b.owner);
+    showTip(b && owner ? `${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}` : undefined, clientX, clientY);
+  },
+});
+
+const icons = Object.fromEntries(
+  await Promise.all(BUILDING_TYPES.map(async (t) => [t, await scene.iconFor(t)] as const)),
+) as Record<BuildingType, string>;
+createBuildBar(icons, (type) => setPlacing(placing === type ? null : type));
+
+// --- Screens ---------------------------------------------------------------
+
+function showScreen(next: Screen): void {
+  screen = next;
+  for (const id of OVERLAYS) $(id).hidden = id !== next;
+  $('menu').hidden = true;
+  for (const id of ['top', 'buildbar']) $(id).hidden = next !== 'game';
+  if (next !== 'game') {
+    $('panel').hidden = true;
+    showTip(undefined, 0, 0);
+    setPlacing(null);
+  }
+  if (next === 'main') renderMain();
+  if (next === 'login') renderLogin();
+  if (next === 'game') render();
+}
+
+/** Joins the running game: with this tab's session if it has one, otherwise via the login. */
+function enterGame(): void {
+  wantGame = true;
+  const token = sessions.current();
+  if (token) conn.send({ t: 'resume', token });
+  else showScreen('login');
+}
+
+function describeGoals(settings: GameSettings): string {
+  const goals = [
+    settings.peopleGoal ? `${settings.peopleGoal} people` : '',
+    settings.goldGoal ? `${settings.goldGoal} gold` : '',
+  ].filter(Boolean);
+  return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
+}
+
+function describeGame(settings: GameSettings, players: { name: string; color: string }[]): string {
+  const { width, height } = MAP_SIZES[settings.mapSize];
+  const dots = players.map((p) => `<i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)}`).join(' ');
+  const map = `${MAP_TYPE_NAMES[settings.mapType]} ${width}×${height} · seed ${settings.seed} · ${describeGoals(settings)}`;
+  return dots ? `${map} · ${dots}` : map;
+}
+
+function showVictory(): void {
+  const { winner } = world;
+  if (!winner) return;
+  victoryShownFor = gameId;
+  const goal = winner.goal === 'people' ? `${world.settings.peopleGoal} people` : `${world.settings.goldGoal} gold`;
+  $('victory-title').textContent = winner.playerId === myId ? 'You win!' : `${winner.name} wins!`;
+  $('victory-text').textContent = `Reached ${goal} after ${formatPlayTime(winner.time)} of play. The game goes on.`;
+  $('victory').hidden = false;
+}
+
+$('victory-close').addEventListener('click', () => {
+  $('victory').hidden = true;
+});
+
+function renderMain(): void {
+  const running = gameId !== undefined;
+  $('main-continue').hidden = !running;
+  setHtml($('main-current'), running ? `Running: ${describeGame(world.settings, world.players)}` : '');
+}
+
+function setPlacing(type: BuildingType | null): void {
+  placing = type;
+  if (type) select(null);
+  scene.setPlacing(type);
+  render();
+}
+
+function select(id: number | null): void {
+  if (id !== selectedId) demolishArmedUntil = 0;
+  selectedId = id;
+  scene.setSelected(id);
+  render();
+}
+
+function render(): void {
+  const player = me();
+  if (!player || screen !== 'game') return;
+  const capacity = storageCapacity(world, player.id);
+  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings);
+  updateBuildBar(player.stock, placing);
+  for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
+    btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
+  }
+  const b = selected();
+  const owner = b && world.players.find((p) => p.id === b.owner);
+  renderPanel(b, owner, player, capacity, performance.now() < demolishArmedUntil);
+}
+
+function onMessage(msg: ServerMessage): void {
+  switch (msg.t) {
+    case 'noGame':
+      if (gameId !== undefined && screen !== 'main' && !switchedByMe) {
+        toast('The game was ended. It is kept as “Autosave” in Load game.', 'info');
+      }
+      gameId = undefined;
+      myId = undefined;
+      wantGame = false;
+      switchedByMe = false;
+      showScreen('main');
+      break;
+    case 'map': {
+      const changed = msg.gameId !== gameId;
+      if (changed) {
+        if (gameId !== undefined && screen === 'game' && !switchedByMe) toast('Another game was started or loaded', 'info');
+        gameId = msg.gameId;
+        myId = undefined;
+        select(null);
+        setPlacing(null);
+        world.settings = msg.settings;
+        world.width = msg.width;
+        world.height = msg.height;
+        world.tiles = [...msg.tiles].map((c) => TERRAIN[c] ?? 'ocean');
+        scene.setMap(world.width, world.height, world.tiles);
+      }
+      switchedByMe = false;
+      // Also after a reconnect: the server forgot which player this connection was.
+      if (wantGame) enterGame();
+      else if (screen === 'main') renderMain();
+      break;
+    }
+    case 'state':
+      world.time = msg.time;
+      world.speed = msg.speed;
+      world.players = msg.players;
+      world.buildings = msg.buildings;
+      world.winner = msg.winner;
+      receivedAt = performance.now();
+      if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
+      if (selectedId !== null && !selected()) select(null);
+      scene.setState(world.players, world.buildings, world.speed);
+      scene.refreshGhost();
+      if (screen === 'login') renderLogin();
+      if (screen === 'main') renderMain();
+      render();
+      break;
+    case 'welcome': {
+      const isNewSession = myId !== msg.playerId;
+      myId = msg.playerId;
+      // Right after joining, the state with the new player has not arrived yet.
+      sessions.remember(msg.token, me()?.name ?? $<HTMLInputElement>('name').value.trim());
+      if (!wantGame) break;
+      showScreen('game');
+      const own = world.buildings.find((b) => b.owner === myId);
+      if (isNewSession && own) scene.centerOn(own.x + 1, own.y + 1);
+      break;
+    }
+    case 'forgotten': {
+      const token = sessions.current();
+      if (token) sessions.forget(token);
+      myId = undefined;
+      if (wantGame) showScreen('login');
+      break;
+    }
+    case 'saves':
+      renderSaves(msg.saves);
+      break;
+    case 'saved':
+      toast(`Saved “${msg.name}”`, 'info');
+      break;
+    case 'error':
+      if (screen === 'login') $('login-error').textContent = msg.message;
+      else toast(msg.message);
+      break;
+  }
+}
+
+// --- Main menu, configurator and load list -----------------------------------
+
+$('main-continue').addEventListener('click', enterGame);
+$('main-new').addEventListener('click', () => {
+  newSettings = { ...newSettings, seed: randomSeed() };
+  renderConfigurator();
+  showScreen('newgame');
+});
+$('main-load').addEventListener('click', () => openLoad('main'));
+
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+
+function renderConfigurator(): void {
+  for (const group of document.querySelectorAll<HTMLElement>('#newgame [data-setting]')) {
+    const key = group.dataset.setting as keyof GameSettings;
+    for (const btn of group.querySelectorAll<HTMLElement>('[data-value]')) {
+      btn.classList.toggle('active', btn.dataset.value === String(newSettings[key]));
+    }
+  }
+  const { width, height } = MAP_SIZES[newSettings.mapSize];
+  const small = MAP_SIZES.small;
+  const times = (width * height) / (small.width * small.height);
+  const size = newSettings.mapSize[0]!.toUpperCase() + newSettings.mapSize.slice(1);
+  $('preview-size').textContent = `${size}: ${width} × ${height} cells${times > 1 ? ` · ${formatTimes(times)}× the area of Small` : ''}`;
+  const seedInput = $<HTMLInputElement>('seed');
+  if (seedInput.value !== String(newSettings.seed)) seedInput.value = String(newSettings.seed);
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => drawPreview($<HTMLCanvasElement>('preview'), newSettings), 80);
+}
+
+$('newgame-form').addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-value]');
+  const group = btn?.closest<HTMLElement>('[data-setting]');
+  if (!btn || !group) return;
+  const key = group.dataset.setting as keyof GameSettings;
+  const value = key === 'peopleGoal' || key === 'goldGoal' ? Number(btn.dataset.value) : btn.dataset.value;
+  newSettings = { ...newSettings, [key]: value };
+  renderConfigurator();
+});
+$('seed').addEventListener('input', () => {
+  const input = $<HTMLInputElement>('seed');
+  input.value = input.value.replace(/\D/g, '');
+  newSettings = { ...newSettings, seed: Math.min(Number(input.value || 0), 2 ** 31) };
+  renderConfigurator();
+});
+$('seed-random').addEventListener('click', () => {
+  newSettings = { ...newSettings, seed: randomSeed() };
+  renderConfigurator();
+});
+$('newgame-back').addEventListener('click', () => showScreen('main'));
+$('newgame-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  // A new game has new players, so this tab's old session is gone.
+  const token = sessions.current();
+  if (token) sessions.forget(token);
+  switchedByMe = true;
+  wantGame = true;
+  conn.send({ t: 'newGame', settings: newSettings });
+});
+
+function openLoad(returnTo: 'main' | 'menu'): void {
+  loadReturnsTo = returnTo;
+  setHtml($('save-list'), '<p class="empty">Loading…</p>');
+  conn.send({ t: 'listSaves' });
+  showScreen('load');
+}
+
+const formatTimes = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+function formatPlayTime(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function renderSaves(saves: SaveInfo[]): void {
+  const html = saves.length
+    ? saves
+        .map(
+          (s) => `
+            <button type="button" data-save="${escapeHtml(s.id)}">
+              <b>${escapeHtml(s.name)}</b>
+              <span class="date">${new Date(s.savedAt).toLocaleString()}</span>
+              <span class="meta">${describeGame(s.settings, s.players)} · played ${formatPlayTime(s.time)}</span>
+            </button>`,
+        )
+        .join('')
+    : '<p class="empty">No saved games yet. Save one from the menu while playing.</p>';
+  setHtml($('save-list'), html);
+}
+
+$('save-list').addEventListener('click', (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-save]')?.dataset.save;
+  if (!id) return;
+  switchedByMe = true;
+  wantGame = true;
+  conn.send({ t: 'loadGame', id });
+});
+$('load-back').addEventListener('click', () => {
+  if (loadReturnsTo === 'menu' && myId) {
+    showScreen('game');
+    openMenu();
+  } else {
+    showScreen('main');
+  }
+});
+
+// --- Login -------------------------------------------------------------------
+
+function renderLogin(): void {
+  setHtml($('login-game'), `Join the running game: ${describeGame(world.settings, world.players)}`);
+  const taken = new Set(world.players.map((p) => p.color));
+  if (!chosenColor || taken.has(chosenColor)) chosenColor = PLAYER_COLORS.find((c) => !taken.has(c));
+  const colors = PLAYER_COLORS.map(
+    (c) =>
+      `<button type="button" class="swatch${c === chosenColor ? ' selected' : ''}" data-color="${c}" style="background:${c}" ${taken.has(c) ? 'disabled' : ''}></button>`,
+  ).join('');
+  setHtml($('colors'), colors);
+  const continueHtml = sessions
+    .known()
+    .filter((s) => world.players.some((p) => p.name === s.name))
+    .map((s) => `<button type="button" class="action" data-token="${escapeHtml(s.token)}">Continue as ${escapeHtml(s.name)}</button>`)
+    .join('');
+  setHtml($('continue'), continueHtml);
+}
+
+$('colors').addEventListener('click', (e) => {
+  const color = (e.target as HTMLElement).dataset.color;
+  if (color) {
+    chosenColor = color;
+    renderLogin();
+  }
+});
+
+$('continue').addEventListener('click', (e) => {
+  const token = (e.target as HTMLElement).dataset.token;
+  if (token) conn.send({ t: 'resume', token });
+});
+
+$('login-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  $('login-error').textContent = '';
+  if (!chosenColor) {
+    $('login-error').textContent = 'All colours are taken, the game is full';
+    return;
+  }
+  conn.send({ t: 'join', name: $<HTMLInputElement>('name').value, color: chosenColor });
+});
+
+$('login-back').addEventListener('click', () => {
+  wantGame = false;
+  showScreen('main');
+});
+
+// --- In game: panel, speed, pause menu, keyboard -------------------------------
+
+function act(action: PanelAction): void {
+  const b = selected();
+  if (!b || b.owner !== myId) return;
+  if (action === 'demolish' && performance.now() >= demolishArmedUntil) {
+    demolishArmedUntil = performance.now() + CONFIRM_MS;
+    setTimeout(render, CONFIRM_MS + 50);
+    render();
+    return;
+  }
+  demolishArmedUntil = 0;
+  conn.send({ t: action, id: b.id });
+}
+
+$('panel').addEventListener('click', (e) => {
+  const action = (e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;
+  if (action) act(action as PanelAction);
+});
+
+$('speed').addEventListener('click', (e) => {
+  const speed = Number((e.target as HTMLElement).closest<HTMLElement>('[data-speed]')?.dataset.speed);
+  if (speed) conn.send({ t: 'setSpeed', speed: speed as Speed });
+});
+
+function openMenu(): void {
+  setPlacing(null);
+  const name = $<HTMLInputElement>('save-name');
+  name.value = `${MAP_TYPE_NAMES[world.settings.mapType]} ${new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`;
+  $('menu').hidden = false;
+}
+
+function closeMenu(): void {
+  $('menu').hidden = true;
+}
+
+$('menu-btn').addEventListener('click', openMenu);
+$('menu-close').addEventListener('click', closeMenu);
+$('menu-load').addEventListener('click', () => openLoad('menu'));
+$('menu-main').addEventListener('click', () => {
+  switchedByMe = true;
+  wantGame = false;
+  conn.send({ t: 'closeGame' });
+  showScreen('main');
+});
+$('save-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  conn.send({ t: 'saveGame', name: $<HTMLInputElement>('save-name').value });
+});
+
+window.addEventListener('keydown', (e) => {
+  if (screen !== 'game' || !myId || (e.target as HTMLElement).tagName === 'INPUT') return;
+  if (!$('menu').hidden) {
+    if (e.key === 'Escape') closeMenu();
+    return;
+  }
+  const type = BUILDING_TYPES[Number(e.key) - 1];
+  if (type) setPlacing(placing === type ? null : type);
+  else if (e.key === 'Escape') {
+    if (placing) setPlacing(null);
+    else if (selectedId !== null) select(null);
+    else openMenu();
+  } else if (e.key === 'u' || e.key === 'U') act('upgrade');
+  else if (e.key === 'p' || e.key === 'P') act('toggle');
+  else if (e.key === 'Delete') act('demolish');
+});
+
+function frame(): void {
+  tickPanel(selected(), (performance.now() - receivedAt) * world.speed);
+  requestAnimationFrame(frame);
+}
+
+showScreen('main');
+conn.connect();
+frame();
