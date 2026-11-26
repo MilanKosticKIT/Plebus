@@ -96,6 +96,7 @@ describe('saving and loading', () => {
     expect(loaded.world.time).toBe(10_000);
     expect(loaded.resume(ann.token)).toBe(ann.playerId);
     expect(loaded.gameId).not.toBe(game.gameId);
+    expect(GameServer.fromSave(data, data.gameId).gameId).toBe(game.gameId);
     expect(JSON.stringify(loaded.stateMessage())).not.toContain(ann.token);
 
     expect(store.list()).toEqual([

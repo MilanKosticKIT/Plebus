@@ -23,7 +23,7 @@ const running = new SaveStore(DATA_DIR);
 let game: GameServer | undefined;
 const current = running.read(CURRENT);
 if (current) {
-  game = GameServer.fromSave(current);
+  game = GameServer.fromSave(current, current.gameId);
   console.log(`Continuing "${current.name}" (seed ${current.world.settings.seed}, ${current.world.players.length} players)`);
 } else {
   console.log('No running game; waiting for a new or loaded game');

@@ -33,6 +33,8 @@ export interface SaveData {
   version: 2;
   name: string;
   savedAt: string;
+  /** Lets the server continue the running game after a restart without browsers seeing a new game. */
+  gameId?: string;
   world: Omit<World, 'tiles'>;
   /** Resume token -> player id. Never sent to browsers. */
   tokens: Record<string, string>;
@@ -47,19 +49,20 @@ export class GameServer {
   readonly gameId: string;
   private readonly tokens: Map<string, string>;
 
-  private constructor(world: World, tokens: Map<string, string>) {
+  private constructor(world: World, tokens: Map<string, string>, gameId: string = randomUUID()) {
     this.world = world;
     this.tokens = tokens;
-    this.gameId = randomUUID();
+    this.gameId = gameId;
   }
 
   static create(settings: GameSettings): GameServer {
     return new GameServer(createWorld(settings), new Map());
   }
 
-  static fromSave(data: SaveData): GameServer {
+  /** Pass the saved gameId only to continue the same game; a loaded save is a new game for the browsers. */
+  static fromSave(data: SaveData, gameId?: string): GameServer {
     const world: World = { ...data.world, tiles: generateTiles(data.world.settings) };
-    return new GameServer(world, new Map(Object.entries(data.tokens)));
+    return new GameServer(world, new Map(Object.entries(data.tokens)), gameId);
   }
 
   toSave(name: string): SaveData {
@@ -68,6 +71,7 @@ export class GameServer {
       version: 2,
       name,
       savedAt: new Date().toISOString(),
+      gameId: this.gameId,
       world,
       tokens: Object.fromEntries(this.tokens),
     };
