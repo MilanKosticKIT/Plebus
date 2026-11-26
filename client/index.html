@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plebus</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2338a169'/%3E%3Cpath d='M3 12 8 4l5 8z' fill='%23f5e6c8'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <header id="top" class="glass" hidden>
+      <div class="brand">Plebus</div>
+      <div id="me" class="me"></div>
+      <div id="resources" class="resources"></div>
+      <div id="players" class="players"></div>
+    </header>
+
+    <aside id="panel" class="glass panel" hidden></aside>
+
+    <nav id="buildbar" class="glass buildbar" hidden></nav>
+
+    <div id="tip" class="tip" hidden></div>
+    <div id="toasts" class="toasts"></div>
+    <div id="offline" class="offline" hidden>Connection lost, reconnecting…</div>
+
+    <div id="login" class="overlay" hidden>
+      <form id="login-form" class="glass card" autocomplete="off">
+        <h1>Plebus</h1>
+        <p class="sub">Build a small economy on a shared island.</p>
+        <div id="continue" class="continue"></div>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="16" placeholder="e.g. Milan" required />
+        <label>Colour</label>
+        <div id="colors" class="colors"></div>
+        <button type="submit" class="primary">Join the island</button>
+        <p id="login-error" class="error"></p>
+      </form>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
