@@ -7,6 +7,7 @@ import {
   buildingAt,
   checkPlacement,
   costFor,
+  economy,
   population,
   storageCapacity,
   type Building,
@@ -30,6 +31,7 @@ import {
   createBuildBar,
   escapeHtml,
   renderPanel,
+  renderStats,
   renderTopBar,
   setHtml,
   showTip,
@@ -74,6 +76,8 @@ let switchedByMe = false;
 let loadReturnsTo: 'main' | 'menu' = 'main';
 let myId: string | undefined;
 let placing: BuildingType | null = null;
+/** The player whose statistics are open, or null when the view is closed. */
+let statsFor: string | null = null;
 /** Touch only: the spot the first tap chose; a second tap or Build places it there. */
 let pending: { x: number; y: number } | null = null;
 let selectedId: number | null = null;
@@ -141,6 +145,7 @@ function showScreen(next: Screen): void {
   screen = next;
   for (const id of OVERLAYS) $(id).hidden = id !== next;
   $('menu').hidden = true;
+  closeStats();
   for (const id of ['top', 'buildbar', 'zoom']) $(id).hidden = next !== 'game';
   if (next !== 'game') {
     $('panel').hidden = true;
@@ -246,6 +251,7 @@ function render(): void {
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
   }
+  renderStatsView();
   const b = selected();
   const owner = b && world.players.find((p) => p.id === b.owner);
   renderPanel(b, owner, player, capacity, performance.now() < demolishArmedUntil);
@@ -504,6 +510,36 @@ $('panel').addEventListener('click', (e) => {
   if (action) act(action as PanelAction);
 });
 
+function openStats(playerId: string | undefined = myId): void {
+  if (!playerId) return;
+  setPlacing(null);
+  statsFor = playerId;
+  $('stats').hidden = false;
+  renderStatsView();
+}
+
+function closeStats(): void {
+  statsFor = null;
+  $('stats').hidden = true;
+}
+
+function renderStatsView(): void {
+  if (statsFor === null) return;
+  // A player who left the game falls back to oneself.
+  const shown = world.players.find((p) => p.id === statsFor) ?? me();
+  if (!shown) return closeStats();
+  renderStats(world.players, shown, myId, (id) => economy(world, id));
+}
+
+$('stats-btn').addEventListener('click', () => openStats());
+$('stats-close').addEventListener('click', closeStats);
+for (const id of ['top', 'stats-players']) {
+  $(id).addEventListener('click', (e) => {
+    const player = (e.target as HTMLElement).closest<HTMLElement>('[data-player]')?.dataset.player;
+    if (player) openStats(player);
+  });
+}
+
 $('confirm-build').addEventListener('click', () => pending && build(pending.x, pending.y));
 $('confirm-cancel').addEventListener('click', () => setPending(null));
 
@@ -530,6 +566,7 @@ $('speed').addEventListener('click', (e) => {
 
 function openMenu(): void {
   setPlacing(null);
+  closeStats();
   const name = $<HTMLInputElement>('save-name');
   name.value = `${MAP_TYPE_NAMES[world.settings.mapType]} ${new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`;
   $('menu').hidden = false;
@@ -559,6 +596,11 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeMenu();
     return;
   }
+  if (statsFor !== null) {
+    if (e.key === 'Escape' || e.key === 's' || e.key === 'S') closeStats();
+    return;
+  }
+  if (e.key === 's' || e.key === 'S') return openStats();
   const type = BUILDING_TYPES[Number(e.key) - 1];
   if (type) setPlacing(placing === type ? null : type);
   else if (e.key === 'Escape') {

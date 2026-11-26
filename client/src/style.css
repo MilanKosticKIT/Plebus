@@ -859,6 +859,148 @@ button.action.big {
   mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
 
+/* Player names in the top bar open their statistics. */
+button.player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button.player:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Statistics */
+.stats h3 {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.stats-players,
+.stats-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.stats-status {
+  margin: 10px 0;
+}
+
+.stats-status > svg,
+.chip svg {
+  width: 16px;
+  height: 16px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+button.chip {
+  cursor: pointer;
+}
+
+button.chip.active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.15);
+}
+
+.chip.status-good,
+.chip.status-bad {
+  background: transparent;
+}
+
+.flows {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.flows th,
+.flows td {
+  padding: 6px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.flows thead th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.flows tbody th {
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.flows tbody th svg {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+  margin-right: 6px;
+}
+
+.flows .cap {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.owned-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.owned {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.owned img {
+  grid-row: span 2;
+  width: 32px;
+  height: 32px;
+}
+
+.owned span {
+  font-size: 12px;
+}
+
+.owned small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 /* --- Small screens: phones in portrait (iPhone 17 Pro Max: 440 × 956) --------- */
 
 @media (max-width: 700px) {
@@ -915,6 +1057,24 @@ button.action.big {
 
   #top .brand {
     display: none;
+  }
+
+  /* Icon only: the top bar is tight. */
+  #stats-btn .label {
+    display: none;
+  }
+
+  #stats-btn {
+    padding: 6px 8px;
+  }
+
+  .flows tbody th .name {
+    display: none;
+  }
+
+  .flows th,
+  .flows td {
+    padding: 6px 4px;
   }
 
   .me {
