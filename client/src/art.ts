@@ -23,6 +23,8 @@ export const RESOURCE_NAMES: Record<Resource, string> = {
 };
 
 /** Small inline SVG icons for the HTML interface. */
+export const PEOPLE_ICON = `<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" fill="#fca5a5"/><path d="M3 19c0-3.5 2.7-6 6-6s6 2.5 6 6z" fill="#f87171"/><circle cx="16.5" cy="9" r="2.6" fill="#93c5fd"/><path d="M13 19c.3-2.8 1.6-4.8 3.5-4.8 2.4 0 4.5 2 4.5 4.8z" fill="#60a5fa"/></svg>`;
+
 export const RESOURCE_ICONS: Record<Resource, string> = {
   wood: `<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4" fill="#a0673a"/><ellipse cx="19" cy="12" rx="3" ry="4" fill="#e0b07a"/><circle cx="19" cy="12" r="1.3" fill="#a0673a"/></svg>`,
   stone: `<svg viewBox="0 0 24 24"><path d="M4 17 7 8l6-3 6 5 1 7z" fill="#9ca3af"/><path d="M7 8l6-3 2 6-8 0z" fill="#d1d5db"/></svg>`,

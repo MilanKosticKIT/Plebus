@@ -721,3 +721,12 @@ button.action.big {
 .hint.center {
   text-align: center;
 }
+
+.victory {
+  align-items: center;
+  text-align: center;
+}
+
+.victory h2 {
+  font-size: 28px;
+}

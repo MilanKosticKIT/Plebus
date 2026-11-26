@@ -1,4 +1,4 @@
-import type { Building, BuildingType, GameSettings, Player, Speed, Terrain } from './types.ts';
+import type { Building, BuildingType, GameSettings, Player, Speed, Terrain, Winner } from './types.ts';
 
 /** What the load list shows about a saved game. */
 export interface SaveInfo {
@@ -36,7 +36,7 @@ export type ServerMessage =
   | { t: 'map'; gameId: string; settings: GameSettings; width: number; height: number; tiles: string }
   /** No game is running yet. */
   | { t: 'noGame' }
-  | { t: 'state'; time: number; speed: Speed; players: Player[]; buildings: Building[] }
+  | { t: 'state'; time: number; speed: Speed; players: Player[]; buildings: Building[]; winner: Winner | null }
   | { t: 'saves'; saves: SaveInfo[] }
   | { t: 'saved'; name: string }
   | { t: 'welcome'; token: string; playerId: string }

@@ -13,11 +13,12 @@ import {
   type Building,
   type BuildingType,
   type Cost,
+  type GameSettings,
   type Player,
   type Resource,
   type Stock,
 } from '../../shared/src/index.ts';
-import { BUILDING_NAMES, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
+import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -45,16 +46,22 @@ export function costHtml(cost: Cost, stock?: Stock): string {
 
 const canAfford = (cost: Cost, stock: Stock) => (Object.entries(cost) as [Resource, number][]).every(([r, n]) => stock[r] >= n);
 
-export function renderTopBar(me: Player, players: Player[], capacity: number): void {
+/** Resources with storage limits, money towards the gold goal and residents towards the people goal. */
+export function renderTopBar(me: Player, players: Player[], capacity: number, people: number, settings: GameSettings): void {
   setHtml($('me'), `<span class="dot" style="background:${me.color}"></span>${escapeHtml(me.name)}`);
   const resources = RESOURCES.map((r) => {
     const n = me.stock[r];
-    const limited = r !== 'money';
-    const full = limited && n >= capacity ? ' full' : '';
-    const cap = limited ? `<span class="cap">/ ${capacity}</span>` : '';
-    return `<div class="res${full}" title="${RESOURCE_NAMES[r]}">${RESOURCE_ICONS[r]}<b>${formatAmount(Math.floor(n * 10) / 10)}</b>${cap}</div>`;
+    if (r === 'money') {
+      const goal = settings.goldGoal ? `<span class="cap">/ ${settings.goldGoal}</span>` : '';
+      const title = settings.goldGoal ? `Money (victory at ${settings.goldGoal})` : 'Money';
+      return `<div class="res" title="${title}">${RESOURCE_ICONS[r]}<b>${formatAmount(Math.floor(n * 10) / 10)}</b>${goal}</div>`;
+    }
+    const full = n >= capacity ? ' full' : '';
+    return `<div class="res${full}" title="${RESOURCE_NAMES[r]}">${RESOURCE_ICONS[r]}<b>${n}</b><span class="cap">/ ${capacity}</span></div>`;
   }).join('');
-  setHtml($('resources'), resources);
+  const peopleGoal = settings.peopleGoal ? `<span class="cap">/ ${settings.peopleGoal}</span>` : '';
+  const peopleTitle = settings.peopleGoal ? `Residents (victory at ${settings.peopleGoal})` : 'Residents';
+  setHtml($('resources'), `${resources}<div class="res" title="${peopleTitle}">${PEOPLE_ICON}<b>${people}</b>${peopleGoal}</div>`);
   const others = players
     .filter((p) => p.id !== me.id)
     .map((p) => `<span><i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)}</span>`)

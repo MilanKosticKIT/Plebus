@@ -69,6 +69,20 @@ export interface GameSettings {
   mapType: MapType;
   mapSize: MapSize;
   start: StartLevel;
+  /** Residents needed to win; 0 = no people goal. */
+  peopleGoal: number;
+  /** Money needed to win; 0 = no gold goal. Both 0 is an endless game. */
+  goldGoal: number;
+}
+
+/** The first player who reached a goal. The game goes on afterwards. */
+export interface Winner {
+  playerId: string;
+  name: string;
+  color: string;
+  goal: 'people' | 'gold';
+  /** Game time when the goal was reached, in milliseconds. */
+  time: number;
 }
 
 export interface World {
@@ -84,6 +98,7 @@ export interface World {
   nextId: number;
   players: Player[];
   buildings: Building[];
+  winner: Winner | null;
 }
 
 export type Result = { ok: true } | { ok: false; error: string };

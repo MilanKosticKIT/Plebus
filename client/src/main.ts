@@ -7,6 +7,7 @@ import {
   buildingAt,
   checkPlacement,
   costFor,
+  population,
   storageCapacity,
   type Building,
   type BuildingType,
@@ -58,6 +59,7 @@ const world: World = {
   nextId: 0,
   players: [],
   buildings: [],
+  winner: null,
 };
 let gameId: string | undefined;
 let receivedAt = performance.now();
@@ -73,6 +75,8 @@ let selectedId: number | null = null;
 let demolishArmedUntil = 0;
 let chosenColor: string | undefined;
 let newSettings: GameSettings = { seed: randomSeed(), ...DEFAULT_SETTINGS };
+/** The game whose victory this tab has already announced. */
+let victoryShownFor: string | undefined;
 
 const me = (): Player | undefined => world.players.find((p) => p.id === myId);
 const selected = (): Building | undefined => world.buildings.find((b) => b.id === selectedId);
@@ -147,11 +151,34 @@ function enterGame(): void {
   else showScreen('login');
 }
 
+function describeGoals(settings: GameSettings): string {
+  const goals = [
+    settings.peopleGoal ? `${settings.peopleGoal} people` : '',
+    settings.goldGoal ? `${settings.goldGoal} gold` : '',
+  ].filter(Boolean);
+  return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
+}
+
 function describeGame(settings: GameSettings, players: { name: string; color: string }[]): string {
   const { width, height } = MAP_SIZES[settings.mapSize];
   const dots = players.map((p) => `<i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)}`).join(' ');
-  return `${MAP_TYPE_NAMES[settings.mapType]} ${width}×${height} · seed ${settings.seed}${dots ? ' · ' + dots : ''}`;
+  const map = `${MAP_TYPE_NAMES[settings.mapType]} ${width}×${height} · seed ${settings.seed} · ${describeGoals(settings)}`;
+  return dots ? `${map} · ${dots}` : map;
 }
+
+function showVictory(): void {
+  const { winner } = world;
+  if (!winner) return;
+  victoryShownFor = gameId;
+  const goal = winner.goal === 'people' ? `${world.settings.peopleGoal} people` : `${world.settings.goldGoal} gold`;
+  $('victory-title').textContent = winner.playerId === myId ? 'You win!' : `${winner.name} wins!`;
+  $('victory-text').textContent = `Reached ${goal} after ${formatPlayTime(winner.time)} of play. The game goes on.`;
+  $('victory').hidden = false;
+}
+
+$('victory-close').addEventListener('click', () => {
+  $('victory').hidden = true;
+});
 
 function renderMain(): void {
   const running = gameId !== undefined;
@@ -177,7 +204,7 @@ function render(): void {
   const player = me();
   if (!player || screen !== 'game') return;
   const capacity = storageCapacity(world, player.id);
-  renderTopBar(player, world.players, capacity);
+  renderTopBar(player, world.players, capacity, population(world, player.id), world.settings);
   updateBuildBar(player.stock, placing);
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
@@ -218,7 +245,9 @@ function onMessage(msg: ServerMessage): void {
       world.speed = msg.speed;
       world.players = msg.players;
       world.buildings = msg.buildings;
+      world.winner = msg.winner;
       receivedAt = performance.now();
+      if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);
       scene.setState(world.players, world.buildings, world.speed);
       scene.refreshGhost();
@@ -273,7 +302,7 @@ function renderConfigurator(): void {
   for (const group of document.querySelectorAll<HTMLElement>('#newgame [data-setting]')) {
     const key = group.dataset.setting as keyof GameSettings;
     for (const btn of group.querySelectorAll<HTMLElement>('[data-value]')) {
-      btn.classList.toggle('active', btn.dataset.value === newSettings[key]);
+      btn.classList.toggle('active', btn.dataset.value === String(newSettings[key]));
     }
   }
   const { width, height } = MAP_SIZES[newSettings.mapSize];
@@ -291,7 +320,9 @@ $('newgame-form').addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-value]');
   const group = btn?.closest<HTMLElement>('[data-setting]');
   if (!btn || !group) return;
-  newSettings = { ...newSettings, [group.dataset.setting!]: btn.dataset.value };
+  const key = group.dataset.setting as keyof GameSettings;
+  const value = key === 'peopleGoal' || key === 'goldGoal' ? Number(btn.dataset.value) : btn.dataset.value;
+  newSettings = { ...newSettings, [key]: value };
   renderConfigurator();
 });
 $('seed').addEventListener('input', () => {

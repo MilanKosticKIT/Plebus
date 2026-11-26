@@ -73,6 +73,20 @@
               <button type="button" data-value="large">Large<small>256×160</small></button>
               <button type="button" data-value="huge">Huge<small>384×240</small></button>
             </div>
+            <label>Victory: people</label>
+            <div class="segmented" data-setting="peopleGoal">
+              <button type="button" data-value="0">Off</button>
+              <button type="button" data-value="500">500</button>
+              <button type="button" data-value="1000">1000</button>
+              <button type="button" data-value="1500">1500</button>
+            </div>
+            <label>Victory: gold</label>
+            <div class="segmented" data-setting="goldGoal">
+              <button type="button" data-value="0">Off</button>
+              <button type="button" data-value="1000">1000</button>
+              <button type="button" data-value="2000">2000</button>
+              <button type="button" data-value="3000">3000</button>
+            </div>
             <label for="seed">Seed</label>
             <div class="seed">
               <input id="seed" inputmode="numeric" maxlength="10" />
@@ -80,7 +94,11 @@
                 <svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="9" cy="9" r="1.5" fill="currentColor" /><circle cx="15" cy="15" r="1.5" fill="currentColor" /><circle cx="15" cy="9" r="1.5" fill="currentColor" /><circle cx="9" cy="15" r="1.5" fill="currentColor" /></svg>
               </button>
             </div>
-            <p class="hint">Starting wood, stone and money; also your storage before warehouses. The same seed, type and size always give the same map.</p>
+            <p class="hint">
+              Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a
+              victory goal wins; with both goals off the game is endless. The same seed, type and size always give the
+              same map.
+            </p>
           </div>
           <div>
             <canvas id="preview" class="preview"></canvas>
@@ -143,6 +161,21 @@
         <p id="login-error" class="error"></p>
         <button id="login-back" type="button" class="action">Main menu</button>
       </form>
+    </div>
+
+    <!-- Victory announcement -->
+    <div id="victory" class="overlay" hidden>
+      <div class="glass card victory">
+        <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">
+          <path d="M18 8h28v14a14 14 0 0 1-28 0z" fill="#facc15" />
+          <path d="M18 12H8v4a10 10 0 0 0 10 10M46 12h10v4a10 10 0 0 1-10 10" fill="none" stroke="#facc15" stroke-width="4" />
+          <rect x="29" y="35" width="6" height="12" fill="#ca8a04" />
+          <rect x="20" y="47" width="24" height="8" rx="2" fill="#a16207" />
+        </svg>
+        <h2 id="victory-title"></h2>
+        <p id="victory-text" class="sub"></p>
+        <button id="victory-close" type="button" class="primary">Play on</button>
+      </div>
     </div>
 
     <div id="toasts" class="toasts"></div>

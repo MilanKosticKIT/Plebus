@@ -40,7 +40,18 @@ export function generateTiles(settings: GameSettings): Terrain[] {
 
 export function createWorld(settings: GameSettings): World {
   const { width, height } = MAP_SIZES[settings.mapSize];
-  return { settings, speed: 1, width, height, tiles: generateTiles(settings), time: 0, nextId: 1, players: [], buildings: [] };
+  return {
+    settings,
+    speed: 1,
+    width,
+    height,
+    tiles: generateTiles(settings),
+    time: 0,
+    nextId: 1,
+    players: [],
+    buildings: [],
+    winner: null,
+  };
 }
 
 export function addPlayer(world: World, id: string, name: string, color: string): Player {
@@ -56,6 +67,29 @@ export function terrainAt(world: World, x: number, y: number): Terrain | undefin
 
 export function buildingAt(world: World, x: number, y: number): Building | undefined {
   return world.buildings.find((b) => x >= b.x && x < b.x + FOOTPRINT && y >= b.y && y < b.y + FOOTPRINT);
+}
+
+/** All residents of a player's houses. */
+export function population(world: World, playerId: string): number {
+  return world.buildings.reduce((sum, b) => sum + (b.owner === playerId && b.type === 'house' ? b.residents : 0), 0);
+}
+
+/** Records the first player who reaches the people or gold goal. */
+function checkVictory(world: World): void {
+  const { peopleGoal, goldGoal } = world.settings;
+  if (world.winner) return;
+  for (const player of world.players) {
+    const goal =
+      peopleGoal > 0 && population(world, player.id) >= peopleGoal
+        ? 'people'
+        : goldGoal > 0 && player.stock.money >= goldGoal
+          ? 'gold'
+          : undefined;
+    if (goal) {
+      world.winner = { playerId: player.id, name: player.name, color: player.color, goal, time: world.time };
+      return;
+    }
+  }
 }
 
 /** Storage limit per resource; money has no limit. */
@@ -226,4 +260,5 @@ export function advance(world: World, dt: number): void {
     if (building.type === 'house') runHouse(player, building, dt);
     else if (building.type !== 'warehouse') runProducer(world, player, building, dt);
   }
+  checkVictory(world);
 }

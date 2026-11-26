@@ -5,6 +5,7 @@ import {
   build,
   costFor,
   createWorld,
+  population,
   demolish,
   productionMs,
   storageCapacity,
@@ -20,8 +21,19 @@ import {
 function worldFrom(rows: string[]): World {
   const symbols: Record<string, Terrain> = { '.': 'grass', '~': 'ocean', '^': 'mountain' };
   const tiles = rows.flatMap((row) => [...row].map((c) => symbols[c]!));
-  const settings = { seed: 0, mapType: 'island', mapSize: 'small', start: 'little' } as const;
-  return { settings, speed: 1, width: rows[0]!.length, height: rows.length, tiles, time: 0, nextId: 1, players: [], buildings: [] };
+  const settings = { seed: 0, mapType: 'island', mapSize: 'small', start: 'little', peopleGoal: 0, goldGoal: 0 } as const;
+  return {
+    settings: { ...settings },
+    speed: 1,
+    width: rows[0]!.length,
+    height: rows.length,
+    tiles,
+    time: 0,
+    nextId: 1,
+    players: [],
+    buildings: [],
+    winner: null,
+  };
 }
 
 const MAP = [
@@ -64,14 +76,14 @@ describe('start settings', () => {
     ['middle', 75],
     ['much', 100],
   ] as const)('gives %s players %i wood, stone, money and storage', (start, amount) => {
-    const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start });
+    const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start, peopleGoal: 0, goldGoal: 0 });
     const player = addPlayer(world, 'p1', 'Ann', '#fff');
     expect(player.stock).toEqual({ wood: amount, stone: amount, fish: 5, bread: 5, money: amount });
     expect(storageCapacity(world, 'p1')).toBe(amount);
   });
 
   it('creates the map size from the settings', () => {
-    const world = createWorld({ seed: 1, mapType: 'island', mapSize: 'medium', start: 'little' });
+    const world = createWorld({ seed: 1, mapType: 'island', mapSize: 'medium', start: 'little', peopleGoal: 0, goldGoal: 0 });
     expect([world.width, world.height]).toEqual([192, 120]);
     expect(world.tiles).toHaveLength(192 * 120);
   });
@@ -231,5 +243,48 @@ describe('ownership and demolition', () => {
     build(world, 'p1', 'woodcutter', 3, 2);
     for (let i = 0; i < 9; i++) expect(upgrade(world, 'p1', 1).ok).toBe(true);
     expect(upgrade(world, 'p1', 1)).toEqual({ ok: false, error: 'Already at the highest level' });
+  });
+});
+
+describe('victory', () => {
+  function race(peopleGoal: number, goldGoal: number) {
+    const { world, player } = setup();
+    world.settings.peopleGoal = peopleGoal;
+    world.settings.goldGoal = goldGoal;
+    const bob = addPlayer(world, 'p2', 'Bob', '#000');
+    build(world, 'p1', 'house', 3, 2);
+    return { world, ann: player, bob, house: world.buildings[0] as House };
+  }
+
+  it('lets the first player who reaches the people goal win, and the game goes on', () => {
+    const { world, house } = race(500, 0);
+    house.residents = 499;
+    advance(world, 1000);
+    expect(world.winner).toBeNull();
+    house.residents = 500;
+    advance(world, 1000);
+    expect(world.winner).toEqual({ playerId: 'p1', name: 'Ann', color: '#fff', goal: 'people', time: 2000 });
+    expect(population(world, 'p1')).toBe(500);
+    advance(world, 1000);
+    expect(world.time).toBe(3000);
+    expect(world.winner?.time).toBe(2000);
+  });
+
+  it('lets the gold goal win on its own and keeps the first winner', () => {
+    const { world, ann, bob } = race(1500, 1000);
+    ann.stock.money = 999;
+    bob.stock.money = 1000;
+    advance(world, 1000);
+    expect(world.winner).toMatchObject({ playerId: 'p2', goal: 'gold' });
+    ann.stock.money = 5000;
+    advance(world, 1000);
+    expect(world.winner).toMatchObject({ playerId: 'p2' });
+  });
+
+  it('never ends an endless game', () => {
+    const { world, ann } = race(0, 0);
+    ann.stock.money = 1_000_000;
+    advance(world, 1000);
+    expect(world.winner).toBeNull();
   });
 });

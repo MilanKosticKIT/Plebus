@@ -30,7 +30,17 @@ export const START_AMOUNTS: Record<StartLevel, number> = { little: 50, middle: 7
 export const START_FOOD = 5;
 export const SPEEDS: readonly Speed[] = [1, 2, 5];
 
-export const DEFAULT_SETTINGS: Omit<GameSettings, 'seed'> = { mapType: 'island', mapSize: 'small', start: 'little' };
+/** Victory goals; 0 means the goal is off. */
+export const PEOPLE_GOALS: readonly number[] = [0, 500, 1000, 1500];
+export const GOLD_GOALS: readonly number[] = [0, 1000, 2000, 3000];
+
+export const DEFAULT_SETTINGS: Omit<GameSettings, 'seed'> = {
+  mapType: 'island',
+  mapSize: 'small',
+  start: 'little',
+  peopleGoal: 0,
+  goldGoal: 0,
+};
 
 export function startStock(start: StartLevel): Stock {
   const amount = START_AMOUNTS[start];

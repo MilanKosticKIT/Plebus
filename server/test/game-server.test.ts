@@ -7,7 +7,7 @@ import { GameServer, parseClientMessage } from '../src/game-server.ts';
 import { SaveStore, newSaveId } from '../src/saves.ts';
 
 const [RED, BLUE, ORANGE, PURPLE] = PLAYER_COLORS as [string, string, string, string];
-const SETTINGS: GameSettings = { seed: 1, mapType: 'island', mapSize: 'small', start: 'little' };
+const SETTINGS: GameSettings = { seed: 1, mapType: 'island', mapSize: 'small', start: 'little', peopleGoal: 0, goldGoal: 0 };
 
 function joined(game: GameServer, name: string, color: string) {
   const result = game.join(name, color);
@@ -104,6 +104,15 @@ describe('saving and loading', () => {
     ]);
   });
 
+  it('opens saves from before victory goals as endless games', () => {
+    const data = GameServer.create(SETTINGS).toSave('old');
+    const { peopleGoal: _p, goldGoal: _g, ...oldSettings } = data.world.settings;
+    const { winner: _w, ...oldWorld } = data.world;
+    const loaded = GameServer.fromSave({ ...data, world: { ...oldWorld, settings: oldSettings } as typeof data.world });
+    expect(loaded.world.settings).toMatchObject({ peopleGoal: 0, goldGoal: 0 });
+    expect(loaded.world.winner).toBeNull();
+  });
+
   it('makes file-safe save ids and rejects unsafe ones', () => {
     expect(newSaveId('Mein Spiel #1', new Date('2026-11-26T17:40:05Z'))).toBe('mein-spiel-1-20261126174005');
     expect(newSaveId('???', new Date('2026-11-26T17:40:05Z'))).toBe('save-20261126174005');
@@ -132,9 +141,11 @@ describe('parseClientMessage', () => {
     '{"t":"build","type":"farm","x":1.5,"y":1}',
     '{"t":"upgrade","id":"7"}',
     '{"t":"setSpeed","speed":3}',
-    '{"t":"newGame","settings":{"seed":1,"mapType":"moon","mapSize":"small","start":"little"}}',
-    '{"t":"newGame","settings":{"seed":-1,"mapType":"island","mapSize":"small","start":"little"}}',
-    '{"t":"newGame","settings":{"seed":1,"mapType":"island","mapSize":"toString","start":"little"}}',
+    JSON.stringify({ t: 'newGame', settings: { ...SETTINGS, mapType: 'moon' } }),
+    JSON.stringify({ t: 'newGame', settings: { ...SETTINGS, seed: -1 } }),
+    JSON.stringify({ t: 'newGame', settings: { ...SETTINGS, mapSize: 'toString' } }),
+    JSON.stringify({ t: 'newGame', settings: { ...SETTINGS, peopleGoal: 700 } }),
+    JSON.stringify({ t: 'newGame', settings: { ...SETTINGS, goldGoal: undefined } }),
     '{"t":"loadGame","id":"../current"}',
     '{"t":"saveGame","name":"   "}',
     '{"t":"hack"}',

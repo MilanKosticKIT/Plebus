@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
   BUILDING_TYPES,
+  GOLD_GOALS,
   MAP_SIZES,
   MAX_PLAYERS,
+  PEOPLE_GOALS,
   PLAYER_COLORS,
   SPEEDS,
   START_AMOUNTS,
@@ -61,7 +63,10 @@ export class GameServer {
 
   /** Pass the saved gameId only to continue the same game; a loaded save is a new game for the browsers. */
   static fromSave(data: SaveData, gameId?: string): GameServer {
-    const world: World = { ...data.world, tiles: generateTiles(data.world.settings) };
+    // Saves from before victory goals existed lack these fields: they become endless games.
+    const saved = data.world.settings;
+    const settings: GameSettings = { ...saved, peopleGoal: saved.peopleGoal ?? 0, goldGoal: saved.goldGoal ?? 0 };
+    const world: World = { ...data.world, winner: data.world.winner ?? null, settings, tiles: generateTiles(settings) };
     return new GameServer(world, new Map(Object.entries(data.tokens)), gameId);
   }
 
@@ -124,8 +129,8 @@ export class GameServer {
   }
 
   stateMessage(): ServerMessage {
-    const { time, speed, players, buildings } = this.world;
-    return { t: 'state', time, speed, players, buildings };
+    const { time, speed, players, buildings, winner } = this.world;
+    return { t: 'state', time, speed, players, buildings, winner };
   }
 }
 
@@ -146,7 +151,15 @@ function parseSettings(v: unknown): GameSettings | undefined {
   if (!isInt(s.seed) || s.seed < 0 || s.seed > 2 ** 31) return undefined;
   if (!isKey<MapType>(s.mapType, MAP_TYPES) || !isKey<MapSize>(s.mapSize, MAP_SIZES)) return undefined;
   if (!isKey<StartLevel>(s.start, START_AMOUNTS)) return undefined;
-  return { seed: s.seed, mapType: s.mapType, mapSize: s.mapSize, start: s.start };
+  if (!PEOPLE_GOALS.includes(s.peopleGoal as number) || !GOLD_GOALS.includes(s.goldGoal as number)) return undefined;
+  return {
+    seed: s.seed,
+    mapType: s.mapType,
+    mapSize: s.mapSize,
+    start: s.start,
+    peopleGoal: s.peopleGoal as number,
+    goldGoal: s.goldGoal as number,
+  };
 }
 
 /** Parses and validates a raw message from a browser; returns undefined for anything malformed. */

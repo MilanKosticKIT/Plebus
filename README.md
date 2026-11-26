@@ -17,7 +17,8 @@ Open http://127.0.0.1:8080. The main menu offers:
 - **Continue** – join the running game (shown when one runs).
 - **New game** – the configurator: starting resources (Little 50, Middle 75, Much 100 wood, stone
   and money), map type (Island, Coast, Lakes, Land), map size (Small 128×80 up to Huge 384×240)
-  and seed, with a preview drawn to scale. The same seed, type and size always give the same map.
+  and seed, with a preview drawn to scale, and the victory goals: people (Off, 500, 1000, 1500)
+  and gold (Off, 1000, 2000, 3000). The same seed, type and size always give the same map.
 - **Load game** – a list of saved games.
 
 Starting or loading a game replaces the running game for everyone; the running game is saved
@@ -25,7 +26,7 @@ as "Autosave" first. Each player then picks a name and a colour (up to 4 players
 browser window. A tab remembers its player across reloads; the login screen offers "Continue as …"
 for players of this browser who are in the game.
 
-In game, the top bar sets the game speed (1×, 2×, 5×) for everyone, and the menu (`Esc` or the
+In game, the top bar shows your resources and residents (with the goals, if set), and sets the game speed (1×, 2×, 5×) for everyone. The menu (`Esc` or the
 Menu button) saves the game, loads another one or goes back to the main menu.
 To delete everything including saves: `docker compose down -v`.
 
@@ -48,7 +49,9 @@ To delete everything including saves: `docker compose down -v`.
   A producer waits when storage is full, so at the start wood and stone only grow once you spend some.
 - Every 60 s each resident of a house eats 1 fish or bread and pays 1 money, or 1.5 if the house got both kinds.
   A fed house gains a resident (up to 10 per level). If there is not enough food, nothing is eaten, paid or gained.
-- Players share the map but do not interact yet. There is no win condition yet.
+- The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
+  Everyone is told, and the game goes on. With both goals off the game is endless.
+- Players share the map but do not interact yet.
 
 Balance values are in `shared/src/config.ts` (from `Entwurf/Gebaeude_Tabellen.xlsx`).
 
