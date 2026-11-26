@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SaveInfo } from '../../shared/src/index.ts';
 import { SAVE_ID_PATTERN, saveInfo, type SaveData } from './game-server.ts';
@@ -32,6 +32,11 @@ export class SaveStore {
     } catch {
       return undefined;
     }
+  }
+
+  delete(id: string): void {
+    if (!SAVE_ID_PATTERN.test(id)) throw new Error(`Invalid save id: ${id}`);
+    rmSync(join(this.dir, `${id}.json`), { force: true });
   }
 
   write(id: string, data: SaveData): void {

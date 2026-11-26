@@ -28,7 +28,8 @@ for players of this browser who are in the game.
 
 In game, the top bar shows your resources and residents (with the goals, if set), the other players
 and their residents, and sets the game speed (1×, 2×, 5×) for everyone. The menu (`Esc` or the
-Menu button) saves the game, loads another one or goes back to the main menu.
+Menu button) saves the game, loads another one or goes back to the main menu. Going back to the main
+menu ends the game for everyone; it is kept as "Autosave" and can be loaded again.
 To delete everything including saves: `docker compose down -v`.
 
 ### Controls

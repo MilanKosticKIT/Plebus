@@ -81,9 +81,13 @@ function broadcast(msg: ServerMessage): void {
   for (const ws of wss.clients) if (ws.readyState === WebSocket.OPEN) ws.send(data);
 }
 
+function autosave(): void {
+  if (game && game.world.players.length > 0) saves.write(AUTOSAVE, game.toSave('Autosave'));
+}
+
 /** Puts another game in place of the running one; the running one is autosaved first. */
 function replaceGame(next: GameServer, reason: string): void {
-  if (game && game.world.players.length > 0) saves.write(AUTOSAVE, game.toSave('Autosave'));
+  autosave();
   game = next;
   for (const ws of playerOf.keys()) playerOf.set(ws, undefined);
   console.log(reason);
@@ -121,6 +125,16 @@ wss.on('connection', (ws: WebSocket) => {
     switch (msg.t) {
       case 'listSaves':
         send(ws, { t: 'saves', saves: saves.list() });
+        return;
+      case 'closeGame':
+        if (!game) return;
+        // Unload the game: the simulation stops and it is only kept as the autosave.
+        autosave();
+        game = undefined;
+        running.delete(CURRENT);
+        for (const client of playerOf.keys()) playerOf.set(client, undefined);
+        console.log('Game ended; kept as autosave');
+        broadcast({ t: 'noGame' });
         return;
       case 'newGame':
         replaceGame(GameServer.create(msg.settings), `New game: ${JSON.stringify(msg.settings)}`);

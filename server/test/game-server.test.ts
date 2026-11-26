@@ -119,6 +119,10 @@ describe('saving and loading', () => {
     dir = mkdtempSync(join(tmpdir(), 'plebus-test-'));
     const store = new SaveStore(dir);
     expect(store.read('../etc/passwd')).toBeUndefined();
+    store.write('gone', GameServer.create(SETTINGS).toSave('gone'));
+    store.delete('gone');
+    expect(store.read('gone')).toBeUndefined();
+    expect(() => store.delete('../x')).toThrow();
     expect(() => store.write('../x', GameServer.create(SETTINGS).toSave('x'))).toThrow();
   });
 });
@@ -132,6 +136,7 @@ describe('parseClientMessage', () => {
     expect(parseClientMessage('{"t":"loadGame","id":"my-island-20261126"}')).toEqual({ t: 'loadGame', id: 'my-island-20261126' });
     expect(parseClientMessage('{"t":"saveGame","name":"  Day 1 "}')).toEqual({ t: 'saveGame', name: 'Day 1' });
     expect(parseClientMessage('{"t":"listSaves"}')).toEqual({ t: 'listSaves' });
+    expect(parseClientMessage('{"t":"closeGame"}')).toEqual({ t: 'closeGame' });
   });
 
   it.each([

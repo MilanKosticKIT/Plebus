@@ -25,6 +25,8 @@ export type ClientMessage =
   | { t: 'newGame'; settings: GameSettings }
   | { t: 'loadGame'; id: string }
   | { t: 'saveGame'; name: string }
+  /** Ends the running game for everyone; it is kept as the autosave. */
+  | { t: 'closeGame' }
   | { t: 'listSaves' };
 
 /** Messages from the server to a browser. */

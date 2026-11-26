@@ -198,6 +198,8 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     }
     case 'listSaves':
       return { t: 'listSaves' };
+    case 'closeGame':
+      return { t: 'closeGame' };
     default:
       return undefined;
   }

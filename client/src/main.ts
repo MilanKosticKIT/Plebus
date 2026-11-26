@@ -217,7 +217,13 @@ function render(): void {
 function onMessage(msg: ServerMessage): void {
   switch (msg.t) {
     case 'noGame':
+      if (gameId !== undefined && screen !== 'main' && !switchedByMe) {
+        toast('The game was ended. It is kept as “Autosave” in Load game.', 'info');
+      }
       gameId = undefined;
+      myId = undefined;
+      wantGame = false;
+      switchedByMe = false;
       showScreen('main');
       break;
     case 'map': {
@@ -479,7 +485,9 @@ $('menu-btn').addEventListener('click', openMenu);
 $('menu-close').addEventListener('click', closeMenu);
 $('menu-load').addEventListener('click', () => openLoad('menu'));
 $('menu-main').addEventListener('click', () => {
+  switchedByMe = true;
   wantGame = false;
+  conn.send({ t: 'closeGame' });
   showScreen('main');
 });
 $('save-form').addEventListener('submit', (e) => {
