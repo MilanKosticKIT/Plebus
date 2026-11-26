@@ -125,6 +125,10 @@ const icons = Object.fromEntries(
   await Promise.all(BUILDING_TYPES.map(async (t) => [t, await scene.iconFor(t)] as const)),
 ) as Record<BuildingType, string>;
 createBuildBar(icons, (type) => setPlacing(placing === type ? null : type));
+// The info panel and toasts sit above the build bar, whose height depends on the screen.
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--buildbar-h', `${$('buildbar').offsetHeight}px`);
+}).observe($('buildbar'));
 
 // --- Screens ---------------------------------------------------------------
 

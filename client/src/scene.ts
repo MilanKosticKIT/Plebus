@@ -252,20 +252,74 @@ export class Scene {
     return { x, y };
   }
 
+  /** Zooms by a factor, keeping the screen point (px, py) on the same world spot. */
+  private zoomAt(px: number, py: number, factor: number): void {
+    const old = this.camera.scale.x;
+    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, old * factor));
+    this.camera.scale.set(next);
+    this.camera.position.set(px - ((px - this.camera.x) * next) / old, py - ((py - this.camera.y) * next) / old);
+  }
+
   private bindInput(): void {
     const canvas = this.app.canvas;
+    // Touch: one finger pans (a tap clicks), two fingers pinch to zoom and pan.
+    canvas.style.touchAction = 'none';
+    const pointers = new Map<number, { x: number; y: number }>();
     let drag: { x: number; y: number; camX: number; camY: number; moved: boolean; button: number } | undefined;
+    let pinch: { dist: number; midX: number; midY: number } | undefined;
+
+    const startDrag = (x: number, y: number, button: number, moved: boolean) => {
+      drag = { x, y, camX: this.camera.x, camY: this.camera.y, moved, button };
+    };
+    const pinchOf = () => {
+      const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      const rect = canvas.getBoundingClientRect();
+      return { dist: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2 - rect.left, midY: (a.y + b.y) / 2 - rect.top };
+    };
+    const release = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = undefined;
+      // The finger that stays after a pinch pans on from where it is, without a click.
+      const rest = [...pointers.values()][0];
+      if (rest && drag) startDrag(rest.x, rest.y, 0, true);
+    };
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
-      drag = { x: e.clientX, y: e.clientY, camX: this.camera.x, camY: this.camera.y, moved: false, button: e.button };
+      // The first finger of a new touch starts afresh, should an earlier pointerup have got lost.
+      if (e.isPrimary) {
+        pointers.clear();
+        pinch = undefined;
+      }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        pinch = pinchOf();
+        if (drag) drag.moved = true;
+        return;
+      }
+      if (pointers.size > 2) return;
+      startDrag(e.clientX, e.clientY, e.button, false);
+      // A touch has no hover: show the footprint where the finger is.
+      if (e.pointerType !== 'mouse') {
+        this.hover = this.toCell(e.clientX, e.clientY);
+        this.updateGhost();
+      }
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size >= 2) {
+        const now = pinchOf();
+        this.camera.position.set(this.camera.x + now.midX - pinch.midX, this.camera.y + now.midY - pinch.midY);
+        if (pinch.dist > 0) this.zoomAt(now.midX, now.midY, now.dist / pinch.dist);
+        pinch = now;
+        return;
+      }
       if (drag) {
         const dx = e.clientX - drag.x;
         const dy = e.clientY - drag.y;
-        if (Math.hypot(dx, dy) > 5) drag.moved = true;
+        // Fingers wobble more than a mouse before a tap.
+        if (Math.hypot(dx, dy) > (e.pointerType === 'mouse' ? 5 : 10)) drag.moved = true;
         if (drag.moved) this.camera.position.set(drag.camX + dx, drag.camY + dy);
       }
       const cell = this.toCell(e.clientX, e.clientY);
@@ -276,7 +330,9 @@ export class Scene {
       this.handlers.onHover(cell?.x, cell?.y, e.clientX, e.clientY);
     });
     canvas.addEventListener('pointerup', (e) => {
-      if (!drag) return;
+      const wasLast = pointers.size <= 1;
+      release(e);
+      if (!drag || !wasLast) return;
       const { moved, button } = drag;
       drag = undefined;
       if (moved) return;
@@ -285,6 +341,11 @@ export class Scene {
       const cell = this.toCell(e.clientX, e.clientY);
       if (cell) this.handlers.onClick(cell.x, cell.y);
     });
+    canvas.addEventListener('pointercancel', (e) => {
+      release(e);
+      if (pointers.size === 0) drag = undefined;
+    });
+    // Touch pointers leave after every pointerup, which also clears the footprint.
     canvas.addEventListener('pointerleave', () => {
       this.hover = undefined;
       this.updateGhost();
@@ -295,12 +356,7 @@ export class Scene {
       (e) => {
         e.preventDefault();
         const rect = canvas.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
-        const old = this.camera.scale.x;
-        const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, old * Math.pow(1.0015, -e.deltaY)));
-        this.camera.scale.set(next);
-        this.camera.position.set(px - ((px - this.camera.x) * next) / old, py - ((py - this.camera.y) * next) / old);
+        this.zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.pow(1.0015, -e.deltaY));
       },
       { passive: false },
     );
