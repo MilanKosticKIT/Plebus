@@ -23,6 +23,10 @@
         <button type="button" data-speed="2">2×</button>
         <button type="button" data-speed="5">5×</button>
       </div>
+      <button id="stats-btn" class="icon-btn" type="button" title="Statistics (S)" aria-label="Statistics">
+        <svg viewBox="0 0 24 24"><path d="M5 19v-7M12 19V5M19 19v-10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+        <span class="label">Statistics</span>
+      </button>
       <button id="menu-btn" class="icon-btn" type="button" title="Menu (Esc)">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         Menu
@@ -159,6 +163,7 @@
           <dt><kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd></dt><dd>Upgrade, pause, demolish the selected building</dd>
           <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
           <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>H</kbd></dt><dd>Zoom, centre on your buildings</dd>
+          <dt><kbd>S</kbd></dt><dd>Statistics: production and use per resource, every player</dd>
         </dl>
         <h3 class="for-touch">Touch</h3>
         <dl class="controls for-touch">
@@ -172,6 +177,20 @@
         </div>
         <p class="hint">Main menu ends the game for everyone. It is kept as “Autosave” in Load game.</p>
         <button id="menu-close" type="button" class="primary">Back to the game</button>
+      </div>
+    </div>
+
+    <!-- Statistics: the economy of each player -->
+    <div id="stats" class="overlay" hidden>
+      <div class="glass card wide stats">
+        <h2>Statistics</h2>
+        <div id="stats-players" class="stats-players"></div>
+        <div id="stats-body"></div>
+        <p class="hint">
+          Per minute of game time, from what the buildings do right now. Houses eat once a minute, half fish and half
+          bread when they can, and pay 1.5× when they got both.
+        </p>
+        <button id="stats-close" type="button" class="primary">Back to the game</button>
       </div>
     </div>
 

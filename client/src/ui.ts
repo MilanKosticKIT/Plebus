@@ -13,6 +13,7 @@ import {
   type Building,
   type BuildingType,
   type Cost,
+  type Economy,
   type GameSettings,
   type Player,
   type Resource,
@@ -63,7 +64,10 @@ export function renderTopBar(
   settings: GameSettings,
 ): void {
   const people = peopleOf(me.id);
-  setHtml($('me'), `<span class="dot" style="background:${me.color}"></span>${escapeHtml(me.name)}`);
+  setHtml(
+    $('me'),
+    `<button type="button" class="player" data-player="${me.id}" title="Your statistics"><span class="dot" style="background:${me.color}"></span>${escapeHtml(me.name)}</button>`,
+  );
   const resources = RESOURCES.map((r) => {
     const n = me.stock[r];
     if (r === 'money') {
@@ -81,14 +85,18 @@ export function renderTopBar(
     .filter((p) => p.id !== me.id)
     .map(
       (p) =>
-        `<span title="${escapeHtml(p.name)}: ${peopleOf(p.id)} residents"><i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)} ${PEOPLE_ICON}${peopleOf(p.id)}</span>`,
+        `<button type="button" class="player" data-player="${p.id}" title="${escapeHtml(p.name)}: ${peopleOf(p.id)} residents. Click for statistics"><i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)} ${PEOPLE_ICON}${peopleOf(p.id)}</button>`,
     )
     .join('');
   setHtml($('players'), others);
 }
 
+/** Building pictures as data URLs, made once by the scene (createBuildBar). */
+let buildingIcons: Record<BuildingType, string> | undefined;
+
 /** Builds the build bar once; updateBuildBar keeps it current. */
 export function createBuildBar(icons: Record<BuildingType, string>, onPick: (type: BuildingType) => void): void {
+  buildingIcons = icons;
   const bar = $('buildbar');
   bar.innerHTML = BUILDING_TYPES.map(
     (type, i) => `
@@ -216,4 +224,69 @@ export function showTip(text: string | undefined, x: number, y: number): void {
   tip.textContent = text;
   tip.style.left = `${x}px`;
   tip.style.top = `${y}px`;
+}
+
+const rate = (n: number) => (n === 0 ? '–' : Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** The statistics view: a chip per player, then the chosen player's economy. */
+export function renderStats(players: Player[], shown: Player, myId: string | undefined, economyOf: (id: string) => Economy): void {
+  setHtml(
+    $('stats-players'),
+    players
+      .map((p) => {
+        const active = p.id === shown.id ? ' active' : '';
+        const you = p.id === myId ? ' (you)' : '';
+        return `<button type="button" class="chip${active}" data-player="${p.id}"><i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)}${you} ${PEOPLE_ICON}${economyOf(p.id).residents}</button>`;
+      })
+      .join(''),
+  );
+
+  const e = economyOf(shown.id);
+  const rows = RESOURCES.map((r) => {
+    const { produced, consumed } = e.flows[r];
+    const net = produced - consumed;
+    const stock = shown.stock[r];
+    const full = r !== 'money' && stock >= e.capacity;
+    const stockCell = r === 'money' ? formatAmount(Math.floor(stock * 10) / 10) : `${stock}<span class="cap">/${e.capacity}</span>`;
+    const netClass = net > 0 ? 'status-good' : net < 0 ? 'status-bad' : '';
+    return `<tr>
+      <th scope="row">${RESOURCE_ICONS[r]}<span class="name">${RESOURCE_NAMES[r]}</span></th>
+      <td class="${full ? 'status-bad' : ''}">${stockCell}</td>
+      <td>${rate(produced)}</td>
+      <td>${rate(consumed)}</td>
+      <td class="${netClass}">${net > 0 ? '+' : ''}${rate(net)}</td>
+    </tr>`;
+  }).join('');
+
+  const problems = [
+    e.blocked ? `${e.blocked} waiting for storage` : '',
+    e.paused ? `${e.paused} paused` : '',
+    e.hungry ? `${e.hungry} ${e.hungry === 1 ? 'house' : 'houses'} hungry` : '',
+  ].filter(Boolean);
+  const status = problems.length
+    ? problems.map((p) => `<span class="chip status-bad">${p}</span>`).join('')
+    : '<span class="chip status-good">Everything runs</span>';
+
+  const owned = BUILDING_TYPES.filter((t) => e.buildings[t].count > 0);
+  const buildings = owned.length
+    ? owned
+        .map((t) => {
+          const { count, levels } = e.buildings[t];
+          const icon = buildingIcons ? `<img src="${buildingIcons[t]}" alt="" />` : '';
+          const level = formatAmount(Math.round((levels / count) * 10) / 10);
+          return `<div class="owned" title="${BUILDING_NAMES[t]}: ${count}, average level ${level}">${icon}<span><b>${count}×</b> ${BUILDING_NAMES[t]}</span><small>Ø level ${level}</small></div>`;
+        })
+        .join('')
+    : '<p class="empty">No buildings yet.</p>';
+
+  setHtml(
+    $('stats-body'),
+    `<div class="stats-status">${PEOPLE_ICON}<b>${e.residents}</b> residents ${status}</div>
+     <table class="flows">
+       <thead><tr><th></th><th>Stock</th><th>Made</th><th>Used</th><th>Net</th></tr></thead>
+       <tbody>${rows}</tbody>
+     </table>
+     <h3>Buildings</h3>
+     <div class="owned-list">${buildings}</div>`,
+  );
 }

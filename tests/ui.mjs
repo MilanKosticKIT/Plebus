@@ -231,6 +231,25 @@ async function run(device) {
     }
     await shot('6-zoomed');
 
+    // Statistics: own economy, the other players' from their chips.
+    await page.click('#stats-btn');
+    await page.waitForSelector('#stats:not([hidden]) .flows');
+    check(name, 'statistics list every resource', (await page.locator('#stats .flows tbody tr').count()) === 5);
+    // Wood starts full, so after its first unit the woodcutter waits for storage.
+    const woodMade = (await page.textContent('#stats .flows tbody tr:first-child td:nth-child(3)'))?.trim();
+    const waiting = (await page.textContent('#stats .stats-status'))?.includes('waiting for storage');
+    check(name, `statistics count the woodcutter (${woodMade} wood/min${waiting ? ', waiting for storage' : ''})`, woodMade === '6' || !!waiting);
+    const chips = await page.locator('#stats-players .chip').count();
+    if (chips > 1) {
+      await page.locator('#stats-players .chip:not(.active)').first().click();
+      check(name, 'another player\'s statistics', (await page.locator('#stats-players .chip.active').textContent())?.includes('(you)') === false);
+    }
+    check(name, 'statistics fit the screen width', await page.$eval('#stats .card', (c) => c.scrollWidth <= c.clientWidth + 1));
+    await shot('7-stats');
+    await page.locator('#stats-close').scrollIntoViewIfNeeded();
+    await page.click('#stats-close');
+    await page.waitForSelector('#stats', { state: 'hidden' });
+
     // Menu: the controls of this device, and the way back.
     await page.click('#menu-btn');
     await page.waitForSelector('#menu:not([hidden])');
@@ -238,7 +257,7 @@ async function run(device) {
     check(name, 'menu hides the other controls', await page.locator(touch ? 'dl.for-keys' : 'dl.for-touch').isHidden());
     await page.locator('#menu-close').scrollIntoViewIfNeeded();
     check(name, 'Back to the game reachable', await page.locator('#menu-close').isVisible());
-    await shot('7-menu');
+    await shot('8-menu');
     await page.click('#menu-close');
 
     check(name, 'no sideways scrolling', !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));

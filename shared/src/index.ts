@@ -3,3 +3,4 @@ export * from './config.ts';
 export * from './rules.ts';
 export * from './mapgen.ts';
 export * from './protocol.ts';
+export * from './economy.ts';
