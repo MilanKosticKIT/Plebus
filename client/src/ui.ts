@@ -21,6 +21,14 @@ import {
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/**
+ * A finger is the main input: no hover, no keyboard. A coarse pointer, or a touch screen
+ * without a fine pointer (some browsers report neither); a laptop with a touch screen
+ * keeps its keyboard hints. Sets html.touch for the CSS (.key-hint, .for-touch).
+ */
+export const TOUCH =
+  matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
+document.documentElement.classList.toggle('touch', TOUCH);
 
 export const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -95,6 +103,13 @@ export function createBuildBar(icons: Record<BuildingType, string>, onPick: (typ
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-type]');
     if (btn) onPick(btn.dataset.type as BuildingType);
   });
+  // When the bar is wider than the screen (phones), fade the edge that has more cards behind it.
+  const hint = () => {
+    bar.classList.toggle('more-left', bar.scrollLeft > 2);
+    bar.classList.toggle('more-right', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
+  };
+  bar.addEventListener('scroll', hint, { passive: true });
+  new ResizeObserver(hint).observe(bar);
 }
 
 export function updateBuildBar(stock: Stock, placing: BuildingType | null): void {
@@ -169,9 +184,9 @@ export function renderPanel(
           `<button class="action" data-action="upgrade" disabled>Max level reached</button>`;
     const toggle =
       b.type !== 'house' && b.type !== 'warehouse'
-        ? `<button class="action" data-action="toggle">${b.paused ? 'Resume' : 'Pause'} <span class="cost">P</span></button>`
+        ? `<button class="action" data-action="toggle">${b.paused ? 'Resume' : 'Pause'} <span class="cost key-hint">P</span></button>`
         : '';
-    actions = `<div class="actions">${upgrade}${toggle}<button class="action danger" data-action="demolish">${confirmDemolish ? 'Click again to demolish' : 'Demolish'}</button></div>`;
+    actions = `<div class="actions">${upgrade}${toggle}<button class="action danger" data-action="demolish">${confirmDemolish ? `${TOUCH ? 'Tap' : 'Click'} again to demolish` : 'Demolish'}</button></div>`;
   }
   const html = `
     <h2>${BUILDING_NAMES[b.type]} · Level ${b.level}/${MAX_LEVEL}</h2>

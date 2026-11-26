@@ -67,7 +67,7 @@ monitor (group *Projects*) come from the labels in `compose.deploy.yml`.
 
 | Trigger | Jobs |
 | --- | --- |
-| Merge request to `main` | node (typecheck, tests, build, smoke), shellcheck, compose-config, build |
+| Merge request to `main` | node (typecheck, tests, build, smoke), shellcheck, compose-config, build, ui-test |
 | Merged into `main` | plus `deploy` |
 
 | | |
@@ -77,6 +77,10 @@ monitor (group *Projects*) come from the labels in `compose.deploy.yml`.
 | Backups | `/srv/plebus/backups`, before every deploy, the last 20 |
 | Deploy log | `/srv/plebus/deploys.log` |
 | Health | `/api/health` |
+
+`ui-test` drives the built image in real browser engines (`tests/ui.sh`, about 1.5 min): iPhone 17 Pro Max
+portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locally:
+`npm run build && docker build -t plebus:local . && APP_IMAGE=plebus:local sh tests/ui.sh`, screenshots in `ui-shots/`.
 
 Roll back: *Operate → Environments → homelab → Re-deploy* on an older deployment. Anyone who
 can reach the page may start, load and save games, so it stays off the internet.

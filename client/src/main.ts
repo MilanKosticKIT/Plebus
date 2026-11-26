@@ -43,6 +43,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const TERRAIN: Record<string, Terrain> = { g: 'grass', o: 'ocean', m: 'mountain' };
 const CONFIRM_MS = 3000;
 const MAP_TYPE_NAMES: Record<MapType, string> = { island: 'Island', coast: 'Coast', lakes: 'Lakes', land: 'Land' };
+/** Same breakpoint as the phone layout in style.css. */
+const PHONE = matchMedia('(max-width: 700px)');
+PHONE.addEventListener('change', () => screen === 'newgame' && renderConfigurator());
 const randomSeed = () => Math.floor(Math.random() * 1_000_000);
 
 type Screen = 'main' | 'newgame' | 'load' | 'login' | 'game';
@@ -71,6 +74,8 @@ let switchedByMe = false;
 let loadReturnsTo: 'main' | 'menu' = 'main';
 let myId: string | undefined;
 let placing: BuildingType | null = null;
+/** Touch only: the spot the first tap chose; a second tap or Build places it there. */
+let pending: { x: number; y: number } | null = null;
 let selectedId: number | null = null;
 let demolishArmedUntil = 0;
 let chosenColor: string | undefined;
@@ -95,12 +100,12 @@ const conn = new Connection(onMessage, (online) => {
 
 const scene = await Scene.create($('stage'), {
   canPlace,
-  onClick(x, y) {
+  onClick(x, y, touch) {
     if (screen !== 'game') return;
     if (placing) {
-      const check = canPlace(placing, x, y);
-      if (check.ok) conn.send({ t: 'build', type: placing, x, y });
-      else toast(check.error);
+      // A finger has no hover: the first tap shows the spot, the second one builds.
+      if (touch && (pending?.x !== x || pending?.y !== y)) setPending({ x, y });
+      else build(x, y);
       return;
     }
     select(buildingAt(world, x, y)?.id ?? null);
@@ -136,7 +141,7 @@ function showScreen(next: Screen): void {
   screen = next;
   for (const id of OVERLAYS) $(id).hidden = id !== next;
   $('menu').hidden = true;
-  for (const id of ['top', 'buildbar']) $(id).hidden = next !== 'game';
+  for (const id of ['top', 'buildbar', 'zoom']) $(id).hidden = next !== 'game';
   if (next !== 'game') {
     $('panel').hidden = true;
     showTip(undefined, 0, 0);
@@ -190,7 +195,34 @@ function renderMain(): void {
   setHtml($('main-current'), running ? `Running: ${describeGame(world.settings, world.players)}` : '');
 }
 
+function build(x: number, y: number): void {
+  if (!placing) return;
+  const check = canPlace(placing, x, y);
+  if (!check.ok) return void toast(check.error);
+  conn.send({ t: 'build', type: placing, x, y });
+  setPending(null);
+}
+
+function setPending(cell: { x: number; y: number } | null): void {
+  pending = cell;
+  scene.setPinned(cell ?? undefined);
+  renderConfirm();
+}
+
+/** The bar that confirms a spot chosen by touch, with the reason when it does not fit. */
+function renderConfirm(): void {
+  const bar = $('confirm');
+  bar.hidden = !placing || !pending || screen !== 'game';
+  if (bar.hidden || !placing || !pending) return;
+  const check = canPlace(placing, pending.x, pending.y);
+  const text = $('confirm-text');
+  text.textContent = check.ok ? `${BUILDING_NAMES[placing]} here?` : check.error;
+  text.classList.toggle('status-bad', !check.ok);
+  $<HTMLButtonElement>('confirm-build').disabled = !check.ok;
+}
+
 function setPlacing(type: BuildingType | null): void {
+  if (type !== placing) setPending(null);
   placing = type;
   if (type) select(null);
   scene.setPlacing(type);
@@ -210,6 +242,7 @@ function render(): void {
   const capacity = storageCapacity(world, player.id);
   renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings);
   updateBuildBar(player.stock, placing);
+  renderConfirm();
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
   }
@@ -323,7 +356,9 @@ function renderConfigurator(): void {
   const seedInput = $<HTMLInputElement>('seed');
   if (seedInput.value !== String(newSettings.seed)) seedInput.value = String(newSettings.seed);
   clearTimeout(previewTimer);
-  previewTimer = setTimeout(() => drawPreview($<HTMLCanvasElement>('preview'), newSettings), 80);
+  // On a phone the frame is small: the map fills it; the size is in the text below.
+  const toScale = !PHONE.matches;
+  previewTimer = setTimeout(() => drawPreview($<HTMLCanvasElement>('preview'), newSettings, toScale), 80);
 }
 
 $('newgame-form').addEventListener('click', (e) => {
@@ -469,6 +504,25 @@ $('panel').addEventListener('click', (e) => {
   if (action) act(action as PanelAction);
 });
 
+$('confirm-build').addEventListener('click', () => pending && build(pending.x, pending.y));
+$('confirm-cancel').addEventListener('click', () => setPending(null));
+
+/** The middle of this player's buildings, or of the map if there are none. */
+function centerOnMine(): void {
+  const mine = world.buildings.filter((b) => b.owner === myId);
+  if (mine.length === 0) return scene.centerOn(world.width / 2, world.height / 2);
+  const avg = (f: (b: Building) => number) => mine.reduce((sum, b) => sum + f(b), 0) / mine.length + 1;
+  scene.centerOn(avg((b) => b.x), avg((b) => b.y));
+}
+
+const ZOOM_STEP = 1.4;
+$('zoom').addEventListener('click', (e) => {
+  const action = (e.target as HTMLElement).closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
+  if (action === 'in') scene.zoomBy(ZOOM_STEP);
+  else if (action === 'out') scene.zoomBy(1 / ZOOM_STEP);
+  else if (action === 'home') centerOnMine();
+});
+
 $('speed').addEventListener('click', (e) => {
   const speed = Number((e.target as HTMLElement).closest<HTMLElement>('[data-speed]')?.dataset.speed);
   if (speed) conn.send({ t: 'setSpeed', speed: speed as Speed });
@@ -514,6 +568,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'u' || e.key === 'U') act('upgrade');
   else if (e.key === 'p' || e.key === 'P') act('toggle');
   else if (e.key === 'Delete') act('demolish');
+  else if (e.key === '+' || e.key === '=') scene.zoomBy(ZOOM_STEP);
+  else if (e.key === '-') scene.zoomBy(1 / ZOOM_STEP);
+  else if (e.key === 'h' || e.key === 'H') centerOnMine();
 });
 
 function frame(): void {

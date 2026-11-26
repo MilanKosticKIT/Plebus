@@ -31,6 +31,25 @@
 
     <aside id="panel" class="glass panel" hidden></aside>
 
+    <!-- Touch: confirm the spot chosen with the first tap -->
+    <div id="confirm" class="glass confirm" hidden>
+      <span id="confirm-text"></span>
+      <button id="confirm-cancel" type="button" class="action">Cancel</button>
+      <button id="confirm-build" type="button" class="primary">Build</button>
+    </div>
+
+    <div id="zoom" class="glass zoom" hidden>
+      <button type="button" data-zoom="in" title="Zoom in (+)" aria-label="Zoom in">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+      </button>
+      <button type="button" data-zoom="out" title="Zoom out (−)" aria-label="Zoom out">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+      </button>
+      <button type="button" data-zoom="home" title="Centre on my buildings (H)" aria-label="Centre on my buildings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+
     <nav id="buildbar" class="glass buildbar" hidden></nav>
 
     <div id="tip" class="tip" hidden></div>
@@ -139,12 +158,13 @@
           <dt>Right click, <kbd>Esc</kbd></dt><dd>Stop placing / deselect</dd>
           <dt><kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd></dt><dd>Upgrade, pause, demolish the selected building</dd>
           <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
+          <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>H</kbd></dt><dd>Zoom, centre on your buildings</dd>
         </dl>
         <h3 class="for-touch">Touch</h3>
         <dl class="controls for-touch">
-          <dt>Tap</dt><dd>Choose a building, tap the map to place it; tap it in the bar again to stop</dd>
+          <dt>Tap</dt><dd>Choose a building, tap the map to show the spot, tap again or Build to place it; tap the building in the bar again to stop</dd>
           <dt>Tap a building</dt><dd>Details, upgrade, pause and demolish in the panel</dd>
-          <dt>Drag, pinch</dt><dd>Move and zoom the map</dd>
+          <dt>Drag, pinch</dt><dd>Move and zoom the map; the buttons on the right zoom and centre</dd>
         </dl>
         <div class="row">
           <button id="menu-load" type="button" class="action">Load game</button>

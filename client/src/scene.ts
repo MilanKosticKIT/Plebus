@@ -33,8 +33,8 @@ interface BuildingView {
 }
 
 export interface SceneHandlers {
-  /** Left click on a cell (top-left of the footprint when placing). */
-  onClick(x: number, y: number): void;
+  /** Left click or tap on a cell (top-left of the footprint when placing). */
+  onClick(x: number, y: number, touch: boolean): void;
   /** Right click without dragging. */
   onCancel(): void;
   /** Pointer moved over a cell; undefined when it left the map. */
@@ -64,6 +64,8 @@ export class Scene {
   private placing: BuildingType | null = null;
   private selectedId: number | null = null;
   private hover: { x: number; y: number } | undefined;
+  /** A spot chosen by touch, waiting to be confirmed; the footprint stays there. */
+  private pinned: { x: number; y: number } | undefined;
 
   private constructor(app: Application, handlers: SceneHandlers) {
     this.app = app;
@@ -167,6 +169,17 @@ export class Scene {
     this.drawSelection();
   }
 
+  /** Keeps the footprint on a cell (touch: chosen, not yet built); undefined follows the pointer. */
+  setPinned(cell: { x: number; y: number } | undefined): void {
+    this.pinned = cell;
+    this.updateGhost();
+  }
+
+  /** Zooms around the middle of the screen (zoom buttons, + and - keys). */
+  zoomBy(factor: number): void {
+    this.zoomAt(this.app.screen.width / 2, this.app.screen.height / 2, factor);
+  }
+
   /** Re-evaluates the placement preview, e.g. after resources changed. */
   refreshGhost(): void {
     this.updateGhost();
@@ -182,11 +195,12 @@ export class Scene {
   }
 
   private updateGhost(): void {
-    const { placing, hover } = this;
-    this.ghost.visible = placing !== null && hover !== undefined;
-    if (!placing || !hover) return;
-    const ok = this.handlers.canPlace(placing, hover.x, hover.y).ok;
-    this.ghost.position.set(hover.x * TILE, hover.y * TILE);
+    const { placing } = this;
+    const cell = this.pinned ?? this.hover;
+    this.ghost.visible = placing !== null && cell !== undefined;
+    if (!placing || !cell) return;
+    const ok = this.handlers.canPlace(placing, cell.x, cell.y).ok;
+    this.ghost.position.set(cell.x * TILE, cell.y * TILE);
     this.ghostPlate
       .clear()
       .roundRect(1, 1, SIZE - 2, SIZE - 2, 10)
@@ -258,6 +272,8 @@ export class Scene {
     const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, old * factor));
     this.camera.scale.set(next);
     this.camera.position.set(px - ((px - this.camera.x) * next) / old, py - ((py - this.camera.y) * next) / old);
+    // Readable from outside (browser test) without comparing screenshots.
+    this.app.canvas.dataset.zoom = next.toFixed(3);
   }
 
   private bindInput(): void {
@@ -339,7 +355,7 @@ export class Scene {
       if (button === 2) this.handlers.onCancel();
       if (button !== 0) return;
       const cell = this.toCell(e.clientX, e.clientY);
-      if (cell) this.handlers.onClick(cell.x, cell.y);
+      if (cell) this.handlers.onClick(cell.x, cell.y, e.pointerType !== 'mouse');
     });
     canvas.addEventListener('pointercancel', (e) => {
       release(e);
