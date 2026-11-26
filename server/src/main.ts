@@ -66,7 +66,9 @@ const http = createServer(async (req, res) => {
     file = join(CLIENT_DIR, 'index.html');
     body = await readFile(file).catch(() => Buffer.from('Client not built. Run: npm run build'));
   }
-  res.writeHead(200, { 'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream' });
+  // index.html must always be fresh so a reload picks up a new build; built assets have hashed names.
+  const cache = extname(file) === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable';
+  res.writeHead(200, { 'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': cache });
   res.end(req.method === 'HEAD' ? undefined : body);
 });
 
