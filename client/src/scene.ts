@@ -13,6 +13,10 @@ import { TILE, drawBuildingArt, drawPlate } from './art.ts';
 
 const SIZE = TILE * FOOTPRINT;
 const BAR_W = 44;
+/** Terrain is drawn in square chunks of this many tiles; only visible chunks are rendered. */
+const CHUNK = 32;
+const MIN_ZOOM = 0.3;
+const MAX_ZOOM = 3;
 
 /** Cheap deterministic hash in [0, 1) for per-tile variation. */
 function hash(x: number, y: number): number {
@@ -50,8 +54,11 @@ export class Scene {
   private readonly ghostPlate = new Graphics();
   private ghostArt = new Graphics();
   private readonly views = new Map<number, BuildingView>();
+  /** Terrain chunks with their top-left corner in world pixels. */
+  private chunks: { g: Graphics; x: number; y: number }[] = [];
   private buildings: Building[] = [];
   private receivedAt = 0;
+  private speed = 1;
   private width = 0;
   private height = 0;
   private placing: BuildingType | null = null;
@@ -88,18 +95,34 @@ export class Scene {
   setMap(width: number, height: number, tiles: Terrain[]): void {
     this.width = width;
     this.height = height;
-    this.terrain.removeChildren().forEach((c) => c.destroy());
-    this.terrain.addChild(drawTerrain(width, height, tiles));
-    this.terrain.cacheAsTexture({ resolution: 2 });
+    for (const chunk of this.terrain.removeChildren()) chunk.destroy();
+    this.chunks = [];
+    // Row by row, so mountain peaks overlap the chunk above them.
+    for (let cy = 0; cy < height; cy += CHUNK) {
+      for (let cx = 0; cx < width; cx += CHUNK) {
+        const g = drawTerrain(width, height, tiles, cx, cy, Math.min(cx + CHUNK, width), Math.min(cy + CHUNK, height));
+        this.terrain.addChild(g);
+        this.chunks.push({ g, x: cx * TILE, y: cy * TILE });
+      }
+    }
     this.grid.clear();
     for (let x = 0; x <= width; x++) this.grid.moveTo(x * TILE, 0).lineTo(x * TILE, height * TILE);
     for (let y = 0; y <= height; y++) this.grid.moveTo(0, y * TILE).lineTo(width * TILE, y * TILE);
     this.grid.stroke({ width: 1, color: 0xffffff, alpha: 0.08 });
-    this.fitToScreen();
+    this.camera.scale.set(0.75);
+    this.centerOn(width / 2, height / 2);
   }
 
-  setState(players: Player[], buildings: Building[]): void {
+  /** Moves the camera so that the given cell is in the middle of the screen. */
+  centerOn(x: number, y: number): void {
+    const { width: w, height: h } = this.app.screen;
+    const scale = this.camera.scale.x;
+    this.camera.position.set(w / 2 - x * TILE * scale, h / 2 - y * TILE * scale);
+  }
+
+  setState(players: Player[], buildings: Building[], speed: number): void {
     this.buildings = buildings;
+    this.speed = speed;
     this.receivedAt = performance.now();
     const colors = new Map(players.map((p) => [p.id, p.color]));
     const seen = new Set<number>();
@@ -171,8 +194,24 @@ export class Scene {
       .stroke({ width: 2, color: ok ? 0x4ade80 : 0xf87171 });
   }
 
+  /** Hides terrain chunks and the grid outside the screen, so big maps stay fast. */
+  private cull(): void {
+    const scale = this.camera.scale.x;
+    const left = -this.camera.x / scale;
+    const top = -this.camera.y / scale;
+    const right = left + this.app.screen.width / scale;
+    const bottom = top + this.app.screen.height / scale;
+    const size = CHUNK * TILE;
+    for (const { g, x, y } of this.chunks) {
+      // Peaks reach a little into the chunk above, hence the margin.
+      g.visible = x < right && x + size > left && y - TILE < bottom && y + size > top;
+    }
+  }
+
   private animate(): void {
-    const elapsed = performance.now() - this.receivedAt;
+    this.cull();
+    // Game time runs `speed` times faster than real time.
+    const elapsed = (performance.now() - this.receivedAt) * this.speed;
     for (const b of this.buildings) {
       const view = this.views.get(b.id);
       if (!view) continue;
@@ -200,16 +239,6 @@ export class Scene {
   }
 
   // --- Camera and input -----------------------------------------------------
-
-  private fitToScreen(): void {
-    const { width: w, height: h } = this.app.screen;
-    const scale = Math.min(w / (this.width * TILE), (h - 180) / (this.height * TILE)) * 0.95;
-    this.camera.scale.set(Math.max(0.3, scale));
-    this.camera.position.set(
-      (w - this.width * TILE * this.camera.scale.x) / 2,
-      (h - this.height * TILE * this.camera.scale.y) / 2 + 20,
-    );
-  }
 
   private toCell(clientX: number, clientY: number): { x: number; y: number } | undefined {
     const rect = this.app.canvas.getBoundingClientRect();
@@ -269,7 +298,7 @@ export class Scene {
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
         const old = this.camera.scale.x;
-        const next = Math.min(3, Math.max(0.3, old * Math.pow(1.0015, -e.deltaY)));
+        const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, old * Math.pow(1.0015, -e.deltaY)));
         this.camera.scale.set(next);
         this.camera.position.set(px - ((px - this.camera.x) * next) / old, py - ((py - this.camera.y) * next) / old);
       },
@@ -304,7 +333,8 @@ function drawWarning(g: Graphics): void {
   g.rect(10.5, 6, 3, 8).fill(0xffffff).circle(12, 17, 1.6).fill(0xffffff);
 }
 
-function drawTerrain(width: number, height: number, tiles: Terrain[]): Graphics {
+/** Draws the terrain of the cells from (x0, y0) up to, not including, (x1, y1). */
+function drawTerrain(width: number, height: number, tiles: Terrain[], x0: number, y0: number, x1: number, y1: number): Graphics {
   const g = new Graphics();
   const at = (x: number, y: number): Terrain => tiles[y * width + x] ?? 'ocean';
   const isWater = (x: number, y: number) => x < 0 || y < 0 || x >= width || y >= height || at(x, y) === 'ocean';
@@ -315,8 +345,8 @@ function drawTerrain(width: number, height: number, tiles: Terrain[]): Graphics 
   const grass = [0x4d9a4a, 0x53a14f, 0x5aa955];
   const peaks: [number, number][] = [];
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
       const t = at(x, y);
       const px = x * TILE;
       const py = y * TILE;

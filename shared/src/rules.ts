@@ -1,30 +1,50 @@
 import {
-  BASE_STORAGE,
   BOTH_FOODS_MULTIPLIER,
   FOOTPRINT,
   HOUSE_INTERVAL_MS,
   MAX_LEVEL,
   MONEY_PER_RESIDENT,
   PRODUCES,
+  MAP_SIZES,
   REQUIRED_NEIGHBOR,
-  START_STOCK,
+  START_AMOUNTS,
   costFor,
   houseCapacity,
   productionMs,
+  startStock,
   warehouseCapacity,
 } from './config.ts';
 import { generateMap } from './mapgen.ts';
-import type { Building, BuildingType, Cost, House, Player, Producer, Resource, Result, Terrain, World } from './types.ts';
+import type {
+  Building,
+  BuildingType,
+  Cost,
+  GameSettings,
+  House,
+  Player,
+  Producer,
+  Resource,
+  Result,
+  Terrain,
+  World,
+} from './types.ts';
 
 const OK: Result = { ok: true };
 const fail = (error: string): Result => ({ ok: false, error });
 
-export function createWorld(seed: number, width = 64, height = 40): World {
-  return { seed, width, height, tiles: generateMap(width, height, seed), time: 0, nextId: 1, players: [], buildings: [] };
+/** The terrain follows from the settings alone, so saves do not need to store it. */
+export function generateTiles(settings: GameSettings): Terrain[] {
+  const { width, height } = MAP_SIZES[settings.mapSize];
+  return generateMap(width, height, settings.seed, settings.mapType);
+}
+
+export function createWorld(settings: GameSettings): World {
+  const { width, height } = MAP_SIZES[settings.mapSize];
+  return { settings, speed: 1, width, height, tiles: generateTiles(settings), time: 0, nextId: 1, players: [], buildings: [] };
 }
 
 export function addPlayer(world: World, id: string, name: string, color: string): Player {
-  const player: Player = { id, name, color, stock: { ...START_STOCK } };
+  const player: Player = { id, name, color, stock: startStock(world.settings.start) };
   world.players.push(player);
   return player;
 }
@@ -42,7 +62,7 @@ export function buildingAt(world: World, x: number, y: number): Building | undef
 export function storageCapacity(world: World, playerId: string): number {
   return world.buildings
     .filter((b) => b.owner === playerId && b.type === 'warehouse')
-    .reduce((sum, b) => sum + warehouseCapacity(b.level), BASE_STORAGE);
+    .reduce((sum, b) => sum + warehouseCapacity(b.level), START_AMOUNTS[world.settings.start]);
 }
 
 /** Cells that share an edge with the footprint at (x, y). */
@@ -66,7 +86,7 @@ export function checkPlacement(world: World, type: BuildingType, x: number, y: n
   }
   const needed = REQUIRED_NEIGHBOR[type];
   if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => terrainAt(world, nx, ny) === needed)) {
-    return fail(needed === 'mountain' ? 'A quarry must touch mountains' : 'A fishery must touch the ocean');
+    return fail(needed === 'mountain' ? 'A quarry must touch mountains' : 'A fishery must touch water');
   }
   return OK;
 }

@@ -1,5 +1,16 @@
 // Balance values, taken from Entwurf/Gebaeude_Tabellen.xlsx unless noted.
-import type { BuildingType, Cost, ProducerType, Resource, Stock, Terrain } from './types.ts';
+import type {
+  BuildingType,
+  Cost,
+  GameSettings,
+  MapSize,
+  ProducerType,
+  Resource,
+  Speed,
+  StartLevel,
+  Stock,
+  Terrain,
+} from './types.ts';
 
 export const MAX_LEVEL = 10;
 /** Every building covers FOOTPRINT x FOOTPRINT cells. */
@@ -7,9 +18,24 @@ export const FOOTPRINT = 2;
 export const MAX_PLAYERS = 4;
 export const PLAYER_COLORS: readonly string[] = ['#e5484d', '#3e8ef7', '#f5a524', '#a855f7'];
 
-// Not in the spreadsheet: chosen so that the first buildings are affordable.
-export const BASE_STORAGE = 30;
-export const START_STOCK: Stock = { wood: 30, stone: 30, fish: 5, bread: 5, money: 30 };
+export const MAP_SIZES: Record<MapSize, { width: number; height: number }> = {
+  small: { width: 128, height: 80 },
+  medium: { width: 192, height: 120 },
+  large: { width: 256, height: 160 },
+  huge: { width: 384, height: 240 },
+};
+
+/** Starting wood, stone and money; also the storage per resource before warehouses. */
+export const START_AMOUNTS: Record<StartLevel, number> = { little: 50, middle: 75, much: 100 };
+export const START_FOOD = 5;
+export const SPEEDS: readonly Speed[] = [1, 2, 5];
+
+export const DEFAULT_SETTINGS: Omit<GameSettings, 'seed'> = { mapType: 'island', mapSize: 'small', start: 'little' };
+
+export function startStock(start: StartLevel): Stock {
+  const amount = START_AMOUNTS[start];
+  return { wood: amount, stone: amount, fish: START_FOOD, bread: START_FOOD, money: amount };
+}
 
 export const HOUSE_INTERVAL_MS = 60_000;
 export const HOUSE_RESIDENTS_PER_LEVEL = 10;

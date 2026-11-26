@@ -1,37 +1,36 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ServerMessage } from '../../shared/src/index.ts';
-import { GameServer, parseClientMessage, type SaveData } from './game-server.ts';
+import { GameServer, parseClientMessage } from './game-server.ts';
+import { SaveStore, newSaveId } from './saves.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const DATA_DIR = resolve(process.env.DATA_DIR ?? 'data');
 const CLIENT_DIR = resolve(process.env.CLIENT_DIR ?? 'client/dist');
-const SAVE_FILE = join(DATA_DIR, 'world.json');
 const TICK_MS = 200;
 const SAVE_EVERY_MS = 10_000;
+/** The running game, saved regularly so it survives a server restart. */
+const CURRENT = 'current';
+/** Where the running game goes when another game replaces it. */
+const AUTOSAVE = 'autosave';
 
-function load(): GameServer {
-  try {
-    const data = JSON.parse(readFileSync(SAVE_FILE, 'utf8')) as SaveData;
-    console.log(`Loaded world (seed ${data.world.seed}, ${data.world.players.length} players) from ${SAVE_FILE}`);
-    return GameServer.fromSave(data);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-    const seed = Number(process.env.SEED ?? Math.floor(Math.random() * 1_000_000));
-    console.log(`No save found, starting a new world with seed ${seed}`);
-    return GameServer.fresh(seed);
-  }
+const saves = new SaveStore(join(DATA_DIR, 'saves'));
+const running = new SaveStore(DATA_DIR);
+
+let game: GameServer | undefined;
+const current = running.read(CURRENT);
+if (current) {
+  game = GameServer.fromSave(current);
+  console.log(`Continuing "${current.name}" (seed ${current.world.settings.seed}, ${current.world.players.length} players)`);
+} else {
+  console.log('No running game; waiting for a new or loaded game');
 }
 
-function save(game: GameServer): void {
-  mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${SAVE_FILE}.tmp`;
-  writeFileSync(tmp, JSON.stringify(game.toSave()));
-  renameSync(tmp, SAVE_FILE);
+function saveRunning(): void {
+  if (game) running.write(CURRENT, game.toSave('Current game'));
 }
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -42,8 +41,6 @@ const CONTENT_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
 };
-
-const game = load();
 
 const http = createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -74,11 +71,25 @@ const http = createServer(async (req, res) => {
 });
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+/** The player each connection plays as in the running game, if any. */
+const playerOf = new Map<WebSocket, string | undefined>();
+
 const send = (ws: WebSocket, msg: ServerMessage) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg));
 
-function broadcastState(): void {
-  const data = JSON.stringify(game.stateMessage());
+function broadcast(msg: ServerMessage): void {
+  const data = JSON.stringify(msg);
   for (const ws of wss.clients) if (ws.readyState === WebSocket.OPEN) ws.send(data);
+}
+
+/** Puts another game in place of the running one; the running one is autosaved first. */
+function replaceGame(next: GameServer, reason: string): void {
+  if (game && game.world.players.length > 0) saves.write(AUTOSAVE, game.toSave('Autosave'));
+  game = next;
+  for (const ws of playerOf.keys()) playerOf.set(ws, undefined);
+  console.log(reason);
+  saveRunning();
+  broadcast(game.mapMessage());
+  broadcast(game.stateMessage());
 }
 
 http.on('upgrade', (req, socket, head) => {
@@ -90,9 +101,14 @@ http.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', (ws: WebSocket) => {
-  let playerId: string | undefined;
-  send(ws, game.mapMessage());
-  send(ws, game.stateMessage());
+  playerOf.set(ws, undefined);
+  ws.on('close', () => playerOf.delete(ws));
+  if (game) {
+    send(ws, game.mapMessage());
+    send(ws, game.stateMessage());
+  } else {
+    send(ws, { t: 'noGame' });
+  }
 
   ws.on('message', (raw) => {
     const msg = parseClientMessage(raw.toString());
@@ -100,45 +116,70 @@ wss.on('connection', (ws: WebSocket) => {
       send(ws, { t: 'error', message: 'Malformed message' });
       return;
     }
-    if (msg.t === 'join' && !playerId) {
-      const joined = game.join(msg.name, msg.color);
-      if ('error' in joined) {
-        send(ws, { t: 'error', message: joined.error });
+    const error = (message: string) => send(ws, { t: 'error', message });
+
+    switch (msg.t) {
+      case 'listSaves':
+        send(ws, { t: 'saves', saves: saves.list() });
+        return;
+      case 'newGame':
+        replaceGame(GameServer.create(msg.settings), `New game: ${JSON.stringify(msg.settings)}`);
+        return;
+      case 'loadGame': {
+        const data = saves.read(msg.id);
+        if (!data) return error('This save no longer exists');
+        replaceGame(GameServer.fromSave(data), `Loaded "${data.name}"`);
         return;
       }
-      playerId = joined.playerId;
-      send(ws, { t: 'welcome', ...joined });
-      broadcastState();
-      return;
     }
-    if (msg.t === 'resume' && !playerId) {
-      playerId = game.resume(msg.token);
-      send(ws, playerId ? { t: 'welcome', token: msg.token, playerId } : { t: 'forgotten' });
-      return;
+
+    if (!game) return error('No game is running');
+
+    switch (msg.t) {
+      case 'saveGame':
+        saves.write(newSaveId(msg.name), game.toSave(msg.name));
+        send(ws, { t: 'saved', name: msg.name });
+        return;
+      case 'join': {
+        if (playerOf.get(ws)) return error('You are already in the game');
+        const joined = game.join(msg.name, msg.color);
+        if ('error' in joined) return error(joined.error);
+        playerOf.set(ws, joined.playerId);
+        send(ws, { t: 'welcome', ...joined });
+        broadcast(game.stateMessage());
+        return;
+      }
+      case 'resume': {
+        const playerId = game.resume(msg.token);
+        playerOf.set(ws, playerId);
+        send(ws, playerId ? { t: 'welcome', token: msg.token, playerId } : { t: 'forgotten' });
+        return;
+      }
     }
-    if (!playerId) {
-      send(ws, { t: 'error', message: 'Join the game first' });
-      return;
-    }
+
+    const playerId = playerOf.get(ws);
+    if (!playerId) return error('Join the game first');
     const result = game.handle(playerId, msg);
-    if (result.ok) broadcastState();
-    else send(ws, { t: 'error', message: result.error });
+    if (!result.ok) return error(result.error);
+    broadcast(game.stateMessage());
   });
 });
 
 let last = performance.now();
 setInterval(() => {
   const now = performance.now();
-  game.tick(Math.min(now - last, 1000));
+  if (game) {
+    game.tick(Math.min(now - last, 1000));
+    broadcast(game.stateMessage());
+  }
   last = now;
-  broadcastState();
 }, TICK_MS);
-setInterval(() => save(game), SAVE_EVERY_MS);
+setInterval(saveRunning, SAVE_EVERY_MS);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
-    save(game);
-    console.log(`Saved world to ${SAVE_FILE}, bye`);
+    saveRunning();
+    console.log('Saved the running game, bye');
     process.exit(0);
   });
 }

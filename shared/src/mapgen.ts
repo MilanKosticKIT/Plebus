@@ -1,4 +1,4 @@
-import type { Terrain } from './types.ts';
+import type { MapType, Terrain } from './types.ts';
 
 /** Small deterministic PRNG (mulberry32). */
 function rng(seed: number): () => number {
@@ -46,26 +46,44 @@ function fractalNoise(width: number, height: number, baseCell: number, random: (
   return layers[0]!.map((_, i) => octaves.reduce((sum, o, k) => sum + o.weight * layers[k]![i]!, 0));
 }
 
+/** Water level per map type: everything lower than this is water. */
+const WATER_LEVEL: Record<MapType, number> = { island: 0.3, coast: 0.3, lakes: 0.36, land: 0.23 };
+
 /**
- * Generates an island: ocean around the edges with some lakes, grassland,
- * and mountain ranges. The same seed always gives the same map.
+ * How much the terrain sinks towards the map edges (0 = not at all, 1 = at the edge).
+ * island: all edges; coast: one side, chosen by the seed; lakes and land: none.
  */
-export function generateMap(width: number, height: number, seed: number): Terrain[] {
+function edgeFalloff(type: MapType, x: number, y: number, width: number, height: number, side: number): number {
+  const dx = Math.abs(x - (width - 1) / 2) / (width / 2);
+  const dy = Math.abs(y - (height - 1) / 2) / (height / 2);
+  if (type === 'island') return Math.max(dx, dy) ** 4 * 0.5;
+  if (type !== 'coast') return 0;
+  // Distance from the chosen side: 0 at that edge, 1 at the opposite edge.
+  const d = [y / height, 1 - x / width, 1 - y / height, x / width][side]!;
+  return Math.max(0, 1 - d * 2.2) ** 2 * 0.8;
+}
+
+/**
+ * Generates the terrain for a map type: grassland with mountain ranges and,
+ * depending on the type, ocean around it, a coast on one side, lakes or small ponds.
+ * The same arguments always give the same map.
+ */
+export function generateMap(width: number, height: number, seed: number, type: MapType): Terrain[] {
   const random = rng(seed);
-  const elevation = fractalNoise(width, height, 12, random);
-  const ridges = fractalNoise(width, height, 10, random);
+  // Bigger maps get bigger landforms instead of only more small ones.
+  const scale = Math.sqrt(width / 64);
+  const elevation = fractalNoise(width, height, 12 * scale, random);
+  const ridges = fractalNoise(width, height, 10 * scale, random);
+  const side = Math.floor(random() * 4);
+  const water = WATER_LEVEL[type];
   const tiles: Terrain[] = [];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
-      // 0 in the centre, 1 at the border: pushes the edges below sea level.
-      const dx = Math.abs(x - (width - 1) / 2) / (width / 2);
-      const dy = Math.abs(y - (height - 1) / 2) / (height / 2);
-      const edge = Math.max(dx, dy) ** 4;
-      const e = elevation[i]! - edge * 0.5;
+      const e = elevation[i]! - edgeFalloff(type, x, y, width, height, side);
       const ridge = 1 - Math.abs(ridges[i]! * 2 - 1);
-      if (e < 0.3) tiles.push('ocean');
-      else if (ridge > 0.92 && e > 0.4) tiles.push('mountain');
+      if (e < water) tiles.push('ocean');
+      else if (ridge > 0.92 && e > Math.max(water + 0.1, 0.42)) tiles.push('mountain');
       else tiles.push('grass');
     }
   }

@@ -4,6 +4,7 @@ import {
   advance,
   build,
   costFor,
+  createWorld,
   demolish,
   productionMs,
   storageCapacity,
@@ -19,7 +20,8 @@ import {
 function worldFrom(rows: string[]): World {
   const symbols: Record<string, Terrain> = { '.': 'grass', '~': 'ocean', '^': 'mountain' };
   const tiles = rows.flatMap((row) => [...row].map((c) => symbols[c]!));
-  return { seed: 0, width: rows[0]!.length, height: rows.length, tiles, time: 0, nextId: 1, players: [], buildings: [] };
+  const settings = { seed: 0, mapType: 'island', mapSize: 'small', start: 'little' } as const;
+  return { settings, speed: 1, width: rows[0]!.length, height: rows.length, tiles, time: 0, nextId: 1, players: [], buildings: [] };
 }
 
 const MAP = [
@@ -56,6 +58,25 @@ describe('balance from the spreadsheet', () => {
   });
 });
 
+describe('start settings', () => {
+  it.each([
+    ['little', 50],
+    ['middle', 75],
+    ['much', 100],
+  ] as const)('gives %s players %i wood, stone, money and storage', (start, amount) => {
+    const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start });
+    const player = addPlayer(world, 'p1', 'Ann', '#fff');
+    expect(player.stock).toEqual({ wood: amount, stone: amount, fish: 5, bread: 5, money: amount });
+    expect(storageCapacity(world, 'p1')).toBe(amount);
+  });
+
+  it('creates the map size from the settings', () => {
+    const world = createWorld({ seed: 1, mapType: 'island', mapSize: 'medium', start: 'little' });
+    expect([world.width, world.height]).toEqual([192, 120]);
+    expect(world.tiles).toHaveLength(192 * 120);
+  });
+});
+
 describe('placement', () => {
   it('allows a 2x2 building on free grassland and charges the cost', () => {
     const { world, player } = setup();
@@ -82,7 +103,7 @@ describe('placement', () => {
   it('needs a fishery to share an edge with the ocean', () => {
     const { world } = setup();
     expect(build(world, 'p1', 'fishery', 6, 0)).toEqual({ ok: true });
-    expect(build(world, 'p1', 'fishery', 3, 3)).toEqual({ ok: false, error: 'A fishery must touch the ocean' });
+    expect(build(world, 'p1', 'fishery', 3, 3)).toEqual({ ok: false, error: 'A fishery must touch water' });
   });
 
   it('rejects building without enough resources', () => {
@@ -122,15 +143,15 @@ describe('production', () => {
 
   it('blocks when storage is full and a warehouse adds capacity', () => {
     const { world, player } = setup();
-    player.stock.wood = 30;
+    player.stock.wood = 50; // base storage = start amount, 50 for "little"
     build(world, 'p1', 'woodcutter', 3, 2);
     advance(world, 20_000);
-    expect(player.stock.wood).toBe(30);
+    expect(player.stock.wood).toBe(50);
     expect((world.buildings[0] as Producer).blocked).toBe(true);
     build(world, 'p1', 'warehouse', 6, 2);
-    expect(storageCapacity(world, 'p1')).toBe(40);
-    advance(world, 0); // the waiting unit is delivered (wood was 30 - 10 for the warehouse)
-    expect(player.stock.wood).toBe(21);
+    expect(storageCapacity(world, 'p1')).toBe(60);
+    advance(world, 0); // the waiting unit is delivered (wood was 50 - 10 for the warehouse)
+    expect(player.stock.wood).toBe(41);
   });
 
   it('does not limit money by storage', () => {
@@ -199,9 +220,9 @@ describe('ownership and demolition', () => {
   it('refuses to demolish a warehouse whose storage is still needed', () => {
     const { world, player } = setup();
     build(world, 'p1', 'warehouse', 3, 2);
-    player.stock = { wood: 35, stone: 0, fish: 0, bread: 0, money: 0 };
+    player.stock = { wood: 55, stone: 0, fish: 0, bread: 0, money: 0 };
     expect(demolish(world, 'p1', 1).ok).toBe(false);
-    player.stock.wood = 30;
+    player.stock.wood = 50;
     expect(demolish(world, 'p1', 1).ok).toBe(true);
   });
 

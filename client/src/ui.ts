@@ -168,9 +168,9 @@ export function tickPanel(b: Building | undefined, elapsedMs: number): void {
   if (el && b?.type === 'house') el.textContent = String(Math.max(0, Math.ceil((HOUSE_INTERVAL_MS - b.timerMs - elapsedMs) / 1000)));
 }
 
-export function toast(message: string): void {
+export function toast(message: string, kind: 'error' | 'info' = 'error'): void {
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = kind === 'info' ? 'toast info' : 'toast';
   el.textContent = message;
   $('toasts').append(el);
   setTimeout(() => el.remove(), 3000);

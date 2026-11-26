@@ -1,52 +1,76 @@
 import { randomUUID } from 'node:crypto';
 import {
   BUILDING_TYPES,
+  MAP_SIZES,
   MAX_PLAYERS,
   PLAYER_COLORS,
+  SPEEDS,
+  START_AMOUNTS,
   TERRAIN_CODES,
   addPlayer,
   advance,
   build,
   createWorld,
   demolish,
+  generateTiles,
   togglePause,
   upgrade,
   type BuildingType,
   type ClientMessage,
+  type GameSettings,
+  type MapSize,
+  type MapType,
   type Result,
+  type SaveInfo,
   type ServerMessage,
+  type Speed,
+  type StartLevel,
   type World,
 } from '../../shared/src/index.ts';
 
+/** A saved game. The terrain is not stored: it is generated again from the settings. */
 export interface SaveData {
-  version: 1;
-  world: World;
+  version: 2;
+  name: string;
+  savedAt: string;
+  world: Omit<World, 'tiles'>;
   /** Resume token -> player id. Never sent to browsers. */
   tokens: Record<string, string>;
 }
 
 const NAME_PATTERN = /^[\p{L}\p{N} _-]{1,16}$/u;
 
-/** Owns the world and the player sessions; knows nothing about sockets or files. */
+/** One running game: the world and its player sessions. Knows nothing about sockets or files. */
 export class GameServer {
   readonly world: World;
+  /** Changes with every started or loaded game, so browsers notice the switch. */
+  readonly gameId: string;
   private readonly tokens: Map<string, string>;
 
   private constructor(world: World, tokens: Map<string, string>) {
     this.world = world;
     this.tokens = tokens;
+    this.gameId = randomUUID();
   }
 
-  static fresh(seed: number): GameServer {
-    return new GameServer(createWorld(seed), new Map());
+  static create(settings: GameSettings): GameServer {
+    return new GameServer(createWorld(settings), new Map());
   }
 
   static fromSave(data: SaveData): GameServer {
-    return new GameServer(data.world, new Map(Object.entries(data.tokens)));
+    const world: World = { ...data.world, tiles: generateTiles(data.world.settings) };
+    return new GameServer(world, new Map(Object.entries(data.tokens)));
   }
 
-  toSave(): SaveData {
-    return { version: 1, world: this.world, tokens: Object.fromEntries(this.tokens) };
+  toSave(name: string): SaveData {
+    const { tiles: _tiles, ...world } = this.world;
+    return {
+      version: 2,
+      name,
+      savedAt: new Date().toISOString(),
+      world,
+      tokens: Object.fromEntries(this.tokens),
+    };
   }
 
   join(rawName: string, color: string): { token: string; playerId: string } | { error: string } {
@@ -56,7 +80,7 @@ export class GameServer {
     const { players } = this.world;
     if (players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { error: 'Name is taken' };
     if (players.some((p) => p.color === color)) return { error: 'Colour is taken' };
-    if (players.length >= MAX_PLAYERS) return { error: `The map is full (${MAX_PLAYERS} players)` };
+    if (players.length >= MAX_PLAYERS) return { error: `The game is full (${MAX_PLAYERS} players)` };
     const playerId = randomUUID();
     const token = randomUUID();
     addPlayer(this.world, playerId, name, color);
@@ -68,7 +92,8 @@ export class GameServer {
     return this.tokens.get(token);
   }
 
-  handle(playerId: string, msg: ClientMessage): Result {
+  /** Handles a player's in-game action. */
+  handle(playerId: string, msg: Extract<ClientMessage, { t: 'build' | 'upgrade' | 'toggle' | 'demolish' | 'setSpeed' }>): Result {
     switch (msg.t) {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
@@ -78,29 +103,47 @@ export class GameServer {
         return togglePause(this.world, playerId, msg.id);
       case 'demolish':
         return demolish(this.world, playerId, msg.id);
-      case 'join':
-      case 'resume':
-        return { ok: false, error: 'Already logged in' };
+      case 'setSpeed':
+        this.world.speed = msg.speed;
+        return { ok: true };
     }
   }
 
+  /** Advances the game by `dt` milliseconds of real time. */
   tick(dt: number): void {
-    advance(this.world, dt);
+    advance(this.world, dt * this.world.speed);
   }
 
   mapMessage(): ServerMessage {
-    const { width, height, tiles } = this.world;
-    return { t: 'map', width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join('') };
+    const { settings, width, height, tiles } = this.world;
+    return { t: 'map', gameId: this.gameId, settings, width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join('') };
   }
 
   stateMessage(): ServerMessage {
-    const { time, players, buildings } = this.world;
-    return { t: 'state', time, players, buildings };
+    const { time, speed, players, buildings } = this.world;
+    return { t: 'state', time, speed, players, buildings };
   }
+}
+
+export function saveInfo(id: string, data: SaveData): SaveInfo {
+  const { name, savedAt, world } = data;
+  return { id, name, savedAt, settings: world.settings, time: world.time, players: world.players.map(({ name, color }) => ({ name, color })) };
 }
 
 const isInt = (v: unknown): v is number => Number.isSafeInteger(v);
 const isString = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+const isKey = <T extends string>(v: unknown, record: Record<T, unknown>): v is T => typeof v === 'string' && Object.hasOwn(record, v);
+const MAP_TYPES: Record<MapType, true> = { island: true, coast: true, lakes: true, land: true };
+export const SAVE_ID_PATTERN = /^[a-z0-9-]{1,80}$/;
+
+function parseSettings(v: unknown): GameSettings | undefined {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const s = v as Record<string, unknown>;
+  if (!isInt(s.seed) || s.seed < 0 || s.seed > 2 ** 31) return undefined;
+  if (!isKey<MapType>(s.mapType, MAP_TYPES) || !isKey<MapSize>(s.mapSize, MAP_SIZES)) return undefined;
+  if (!isKey<StartLevel>(s.start, START_AMOUNTS)) return undefined;
+  return { seed: s.seed, mapType: s.mapType, mapSize: s.mapSize, start: s.start };
+}
 
 /** Parses and validates a raw message from a browser; returns undefined for anything malformed. */
 export function parseClientMessage(raw: string): ClientMessage | undefined {
@@ -124,6 +167,20 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'toggle':
     case 'demolish':
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
+    case 'setSpeed':
+      return SPEEDS.includes(m.speed as Speed) ? { t: 'setSpeed', speed: m.speed as Speed } : undefined;
+    case 'newGame': {
+      const settings = parseSettings(m.settings);
+      return settings ? { t: 'newGame', settings } : undefined;
+    }
+    case 'loadGame':
+      return typeof m.id === 'string' && SAVE_ID_PATTERN.test(m.id) ? { t: 'loadGame', id: m.id } : undefined;
+    case 'saveGame': {
+      const name = typeof m.name === 'string' ? m.name.trim() : '';
+      return name.length >= 1 && name.length <= 40 && !/\p{Cc}/u.test(name) ? { t: 'saveGame', name } : undefined;
+    }
+    case 'listSaves':
+      return { t: 'listSaves' };
     default:
       return undefined;
   }

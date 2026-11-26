@@ -58,8 +58,23 @@ export interface Player {
   stock: Stock;
 }
 
-export interface World {
+export type MapType = 'island' | 'coast' | 'lakes' | 'land';
+export type MapSize = 'small' | 'medium' | 'large' | 'huge';
+export type StartLevel = 'little' | 'middle' | 'much';
+export type Speed = 1 | 2 | 5;
+
+/** Everything chosen in the new-game configurator. The map follows from it. */
+export interface GameSettings {
   seed: number;
+  mapType: MapType;
+  mapSize: MapSize;
+  start: StartLevel;
+}
+
+export interface World {
+  settings: GameSettings;
+  /** Game time runs this many times faster than real time. */
+  speed: Speed;
   width: number;
   height: number;
   /** Row-major terrain, one entry per cell. */
