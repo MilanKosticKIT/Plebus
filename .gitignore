@@ -4,3 +4,7 @@
 out
 Spiel.iml
 *.DS_Store
+# Web remake
+node_modules/
+client/dist/
+data/
