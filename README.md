@@ -26,7 +26,8 @@ as "Autosave" first. Each player then picks a name and a colour (up to 4 players
 browser window. A tab remembers its player across reloads; the login screen offers "Continue as …"
 for players of this browser who are in the game.
 
-In game, the top bar shows your resources and residents (with the goals, if set), and sets the game speed (1×, 2×, 5×) for everyone. The menu (`Esc` or the
+In game, the top bar shows your resources and residents (with the goals, if set), the other players
+and their residents, and sets the game speed (1×, 2×, 5×) for everyone. The menu (`Esc` or the
 Menu button) saves the game, loads another one or goes back to the main menu.
 To delete everything including saves: `docker compose down -v`.
 

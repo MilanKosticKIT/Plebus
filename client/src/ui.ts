@@ -47,7 +47,14 @@ export function costHtml(cost: Cost, stock?: Stock): string {
 const canAfford = (cost: Cost, stock: Stock) => (Object.entries(cost) as [Resource, number][]).every(([r, n]) => stock[r] >= n);
 
 /** Resources with storage limits, money towards the gold goal and residents towards the people goal. */
-export function renderTopBar(me: Player, players: Player[], capacity: number, people: number, settings: GameSettings): void {
+export function renderTopBar(
+  me: Player,
+  players: Player[],
+  capacity: number,
+  peopleOf: (playerId: string) => number,
+  settings: GameSettings,
+): void {
+  const people = peopleOf(me.id);
   setHtml($('me'), `<span class="dot" style="background:${me.color}"></span>${escapeHtml(me.name)}`);
   const resources = RESOURCES.map((r) => {
     const n = me.stock[r];
@@ -64,7 +71,10 @@ export function renderTopBar(me: Player, players: Player[], capacity: number, pe
   setHtml($('resources'), `${resources}<div class="res" title="${peopleTitle}">${PEOPLE_ICON}<b>${people}</b>${peopleGoal}</div>`);
   const others = players
     .filter((p) => p.id !== me.id)
-    .map((p) => `<span><i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)}</span>`)
+    .map(
+      (p) =>
+        `<span title="${escapeHtml(p.name)}: ${peopleOf(p.id)} residents"><i class="dot" style="background:${p.color}"></i>${escapeHtml(p.name)} ${PEOPLE_ICON}${peopleOf(p.id)}</span>`,
+    )
     .join('');
   setHtml($('players'), others);
 }

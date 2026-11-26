@@ -125,6 +125,11 @@ body {
   gap: 6px;
 }
 
+.players svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* Build bar */
 .buildbar {
   position: fixed;

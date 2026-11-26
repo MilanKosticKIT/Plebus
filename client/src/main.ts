@@ -204,7 +204,7 @@ function render(): void {
   const player = me();
   if (!player || screen !== 'game') return;
   const capacity = storageCapacity(world, player.id);
-  renderTopBar(player, world.players, capacity, population(world, player.id), world.settings);
+  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings);
   updateBuildBar(player.stock, placing);
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
