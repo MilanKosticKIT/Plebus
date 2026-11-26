@@ -10,7 +10,8 @@
 # snapshots the saves before every rollout (/srv/plebus/backups).
 #
 # The Dockerfile only packs what the node job built (client/dist, node_modules/ws),
-# so the build job takes that job's artifacts.
+# so the build job takes that job's artifacts. ui-test then drives the built image in
+# real browser engines before anything deploys.
 #
 # The runner binds the host's Docker socket: `docker` in a job drives the NUC's own
 # daemon, no dind.
@@ -83,6 +84,21 @@ build:
   script:
     - docker build --pull --provenance=false -t "$APP_IMAGE" .
     - docker push "$APP_IMAGE"
+
+# Browser test of the built image (tests/ui.sh): iPhone 17 Pro Max portrait and landscape,
+# 1080p in Firefox and WebKit. Runs the image and a Playwright container on the NUC's
+# daemon; the screenshots are kept as an artifact.
+ui-test:
+  extends: .docker
+  stage: build
+  needs: [build]
+  interruptible: true
+  script:
+    - sh tests/ui.sh
+  artifacts:
+    when: always
+    paths: [ui-shots/]
+    expire_in: 7 days
 
 # --- deploy --------------------------------------------------------------------
 

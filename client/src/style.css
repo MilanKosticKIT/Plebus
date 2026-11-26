@@ -414,17 +414,10 @@ button.primary {
   background: rgba(15, 23, 42, 0.95);
 }
 
-/* Show the controls of the device in hand: keyboard and mouse, or touch. */
-@media (hover: none) and (pointer: coarse) {
-  .for-keys {
-    display: none;
-  }
-}
-
-@media (hover: hover), (pointer: fine) {
-  .for-touch {
-    display: none;
-  }
+/* Show the controls of the device in hand: keyboard and mouse, or touch (html.touch, ui.ts). */
+.touch .for-keys,
+html:not(.touch) .for-touch {
+  display: none;
 }
 
 .card {
@@ -781,6 +774,91 @@ button.action.big {
   font-size: 28px;
 }
 
+/* Touch confirm bar: above the build bar, while a spot waits for a second tap. */
+.confirm {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(2 * var(--gap) + var(--safe-bottom) + var(--buildbar-h, 120px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  max-width: calc(100% - 2 * var(--gap) - var(--safe-left) - var(--safe-right));
+  z-index: 2;
+}
+
+#confirm-text {
+  flex: 1;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.confirm button {
+  flex: none;
+  width: auto;
+  padding: 10px 16px;
+}
+
+.confirm button.primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Zoom and centre buttons, bottom right. */
+.zoom {
+  position: fixed;
+  right: calc(var(--gap) + var(--safe-right));
+  bottom: calc(var(--gap) + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  gap: 4px;
+}
+
+.zoom button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.zoom button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.zoom svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Keyboard hints mean nothing on a phone. */
+.touch .key-hint,
+.touch .card-btn .key {
+  display: none;
+}
+
+/* Build bar wider than the screen: fade the edge with more cards behind it. */
+.buildbar.more-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+.buildbar.more-left {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px);
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+
+.buildbar.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+
 /* --- Small screens: phones in portrait (iPhone 17 Pro Max: 440 × 956) --------- */
 
 @media (max-width: 700px) {
@@ -905,8 +983,20 @@ button.action.big {
   }
 
   .card-btn {
-    width: 78px;
-    padding: 4px 4px 6px;
+    width: 86px;
+    padding: 4px 3px 6px;
+  }
+
+  /* Costs on one line, so all cards are the same height. */
+  .card-btn .cost {
+    flex-wrap: nowrap;
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  .card-btn .cost svg {
+    width: 10px;
+    height: 10px;
   }
 
   .card-btn:hover {
@@ -946,8 +1036,26 @@ button.action.big {
     padding: 10px;
   }
 
+  /* Zoom buttons above the build bar; out of the way while the panel or the confirm bar is open. */
+  .zoom {
+    bottom: calc(2 * var(--gap) + var(--safe-bottom) + var(--buildbar-h, 120px));
+  }
+
+  #panel:not([hidden]) ~ #zoom,
+  #confirm:not([hidden]) ~ #zoom {
+    display: none;
+  }
+
+  .confirm {
+    left: calc(var(--gap) + var(--safe-left));
+    right: calc(var(--gap) + var(--safe-right));
+    transform: none;
+    max-width: none;
+  }
+
   .toasts {
-    bottom: calc(3 * var(--gap) + var(--safe-bottom) + var(--buildbar-h, 120px));
+    /* Above the confirm bar, which sits right on the build bar. */
+    bottom: calc(3 * var(--gap) + var(--safe-bottom) + var(--buildbar-h, 120px) + 60px);
     width: calc(100% - 32px);
   }
 
@@ -986,6 +1094,10 @@ button.action.big {
 }
 
 @media (max-height: 500px) {
+  #panel:not([hidden]) ~ #zoom {
+    display: none;
+  }
+
   .panel {
     top: calc(var(--gap) + var(--safe-top) + 56px);
     max-height: calc(100% - 180px - var(--safe-top) - var(--safe-bottom));

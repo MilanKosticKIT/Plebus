@@ -13,4 +13,6 @@ Spielstände als JSON. Läuft auf dem NUC unter https://plebus.milan-kostic.ch.
 - `/api/health` muss ohne Login 200 liefern (Healthcheck, Homepage, Kuma).
 - Nur `main`. Nie direkt auf `main` pushen; Merge nur nach Milans Freigabe.
 - Test: `npm test`, `npm run typecheck`, nach `npm run build` auch `sh tests/smoke.sh`.
+- Browser-Test (Handy + 1080p, Playwright in Docker): `APP_IMAGE=<image> sh tests/ui.sh`, läuft in CI als
+  `ui-test`. Prüft Ergebnisse über den Spielzustand, nicht über Screenshots; Zoom steht in `canvas.dataset.zoom`.
 - Code, Kommentare und README auf Englisch wie bisher; Commits und MRs in GitLab auf Deutsch.

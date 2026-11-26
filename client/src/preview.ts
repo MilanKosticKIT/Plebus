@@ -7,11 +7,12 @@ const COLORS: Record<Terrain, [number, number, number]> = {
 };
 
 /**
- * Draws the map these settings will create, one pixel per cell, to scale:
- * the canvas has the size of the largest map, so smaller maps look smaller.
+ * Draws the map these settings will create, one pixel per cell. To scale, the canvas
+ * has the size of the largest map, so smaller maps look smaller; otherwise the map
+ * fills the canvas (all sizes share the 8:5 shape of the frame).
  */
-export function drawPreview(canvas: HTMLCanvasElement, settings: GameSettings): void {
-  const largest = MAP_SIZES.huge;
+export function drawPreview(canvas: HTMLCanvasElement, settings: GameSettings, toScale = true): void {
+  const largest = toScale ? MAP_SIZES.huge : MAP_SIZES[settings.mapSize];
   const { width, height } = MAP_SIZES[settings.mapSize];
   const tiles = generateTiles(settings);
   canvas.width = largest.width;
