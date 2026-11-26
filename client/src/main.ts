@@ -276,6 +276,11 @@ function renderConfigurator(): void {
       btn.classList.toggle('active', btn.dataset.value === newSettings[key]);
     }
   }
+  const { width, height } = MAP_SIZES[newSettings.mapSize];
+  const small = MAP_SIZES.small;
+  const times = (width * height) / (small.width * small.height);
+  const size = newSettings.mapSize[0]!.toUpperCase() + newSettings.mapSize.slice(1);
+  $('preview-size').textContent = `${size}: ${width} × ${height} cells${times > 1 ? ` · ${formatTimes(times)}× the area of Small` : ''}`;
   const seedInput = $<HTMLInputElement>('seed');
   if (seedInput.value !== String(newSettings.seed)) seedInput.value = String(newSettings.seed);
   clearTimeout(previewTimer);
@@ -316,6 +321,8 @@ function openLoad(returnTo: 'main' | 'menu'): void {
   conn.send({ t: 'listSaves' });
   showScreen('load');
 }
+
+const formatTimes = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 function formatPlayTime(ms: number): string {
   const minutes = Math.floor(ms / 60_000);

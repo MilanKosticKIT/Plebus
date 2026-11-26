@@ -665,7 +665,7 @@ button.action.big {
   border-radius: 10px;
   border: 1px solid var(--glass-border);
   image-rendering: pixelated;
-  background: #1d68a0;
+  background: #0b1220;
 }
 
 .save-list {
@@ -716,4 +716,8 @@ button.action.big {
 
 #login-back {
   justify-content: center;
+}
+
+.hint.center {
+  text-align: center;
 }

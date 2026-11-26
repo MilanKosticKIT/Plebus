@@ -6,12 +6,16 @@ const COLORS: Record<Terrain, [number, number, number]> = {
   mountain: [123, 135, 148],
 };
 
-/** Draws the map these settings will create, one pixel per cell. */
+/**
+ * Draws the map these settings will create, one pixel per cell, to scale:
+ * the canvas has the size of the largest map, so smaller maps look smaller.
+ */
 export function drawPreview(canvas: HTMLCanvasElement, settings: GameSettings): void {
+  const largest = MAP_SIZES.huge;
   const { width, height } = MAP_SIZES[settings.mapSize];
   const tiles = generateTiles(settings);
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = largest.width;
+  canvas.height = largest.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const image = ctx.createImageData(width, height);
@@ -19,5 +23,6 @@ export function drawPreview(canvas: HTMLCanvasElement, settings: GameSettings): 
     const [r, g, b] = COLORS[t];
     image.data.set([r, g, b, 255], i * 4);
   });
-  ctx.putImageData(image, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.putImageData(image, Math.floor((largest.width - width) / 2), Math.floor((largest.height - height) / 2));
 }

@@ -17,7 +17,7 @@ Open http://127.0.0.1:8080. The main menu offers:
 - **Continue** – join the running game (shown when one runs).
 - **New game** – the configurator: starting resources (Little 50, Middle 75, Much 100 wood, stone
   and money), map type (Island, Coast, Lakes, Land), map size (Small 128×80 up to Huge 384×240)
-  and seed, with a preview. The same seed, type and size always give the same map.
+  and seed, with a preview drawn to scale. The same seed, type and size always give the same map.
 - **Load game** – a list of saved games.
 
 Starting or loading a game replaces the running game for everyone; the running game is saved
