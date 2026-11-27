@@ -10,6 +10,8 @@ import {
   addPlayer,
   advance,
   build,
+  buildingAt,
+  checkPlacement,
   demolish,
   reachableWood,
   reforest,
@@ -178,6 +180,7 @@ const TOWN = [
   '............',
   '============',
   '~~~~~~~~~~~~',
+  '~~~~~~~~~~~~',
 ];
 
 function town(libraryLevel: number) {
@@ -247,6 +250,10 @@ describe('caravan post', () => {
     research(world, 'p1', 'caravanPost');
     expect(build(world, 'p1', 'caravan', 4, 2)).toEqual({ ok: true });
     expect(build(world, 'p1', 'caravan', 6, 2)).toEqual({ ok: false, error: 'You already have a caravan post' });
+    // The wagon's 2×2 space lies west of the post and is reserved.
+    expect(world.buildings[1]).toMatchObject({ type: 'caravan', dir: 'w' });
+    expect(buildingAt(world, 2, 3)).toBe(world.buildings[1]);
+    expect(checkPlacement(world, 'house', 2, 2)).toEqual({ ok: false, error: 'Space is taken' });
     advance(world, TRADER_FIRST_VISIT_MS);
     expect(player.trader).toMatchObject({ docked: true, at: 'caravan', budget: 65, stock: { wood: 10, boards: 5 } });
     expect(player.trader!.stock.iron).toBeUndefined();
@@ -271,6 +278,17 @@ describe('caravan post', () => {
 });
 
 describe('old saves', () => {
+  it('give trade posts a berth on a side that fits', () => {
+    const world = worldFrom(TOWN);
+    world.players = [{ id: 'p1', name: 'Old', color: '#000', stock: { wood: 1 } } as unknown as Player];
+    world.buildings = [
+      { id: 1, owner: 'p1', x: 4, y: 5, level: 1, type: 'harbor' },
+      { id: 2, owner: 'p1', x: 6, y: 2, level: 1, type: 'caravan' },
+    ];
+    upgradeSavedWorld(world);
+    expect(world.buildings.map((b) => (b as { dir?: string }).dir)).toEqual(['s', 'w']);
+  });
+
   it('move the trader from the harbor to its owner', () => {
     const { forest: _forest, ...rest } = worldFrom(TOWN);
     const world = rest as World;

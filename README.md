@@ -73,12 +73,13 @@ To delete everything including saves: `docker compose down -v`.
   iron mine (next to mountains), smithy (1 iron → 2 nails), paper mill (2 wood → 1 paper), brickworks
   (2 wood → 2 roof tiles), glassworks (2 wood + 1 stone → 1 glass), window workshop (1 glass + 1 iron → 1 window).
   A workshop waits while an ingredient is missing.
-- One **harbor market** per player stands on two shore cells and the two shallow water cells in front, with water
-  to the map edge. A trader ship docks for 60 s every 5 min, with goods and a budget that grow with the
+- One **harbor market** per player stands on two shore cells and the two shallow water cells in front. Beyond the
+  quay it keeps a 2×2 berth of water, connected to the map edge, where the ship lies (4×2 in all). A trader ship docks for 60 s every 5 min, with goods and a budget that grow with the
   harbor level (5 levels, each researched). Prices are fixed and selling pays less than buying. Auto-sell sells
   surplus on arrival, keeping the higher of its minimum and your reserve. The market keeps a log of the last 100
   trades per player.
-- The **caravan post** (researched from library level 2, 4 levels) brings the same trader by land: half the goods,
+- The **caravan post** (researched from library level 2, 4 levels) keeps 2×2 free land beside it for the wagon
+  (west if possible) and brings the same trader by land: half the goods,
   a smaller budget, and the goods of a harbor one level higher. With both built you choose the route; a change
   applies from the next visit and keeps the trader's times.
 - Players share the map but do not interact yet.
