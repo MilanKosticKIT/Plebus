@@ -4,6 +4,7 @@
 #   merged into develop       test → build → release-dev              https://plebus-dev.milan-kostic.ch
 #   merge request → main      test → build → ui-test                  full check before the merge
 #   merged into main          test → build → ui-test → release        https://plebus.milan-kostic.ch
+#                                                    → version        tag + GitLab release (new version only)
 #   any other branch          test → build (ui-test by hand)
 #
 # Work goes feature branch → MR into develop (dev shows it) → MR develop into main.
@@ -16,6 +17,12 @@
 # Flux can order (main-<pipeline>-<sha>) and pings Flux, which writes the tag into
 # infra/gitops (apps/plebus/deployment.yaml), commits it and rolls it out. Keep main
 # protected (merge via MR only), since a merge deploys.
+#
+# Versions: package.json's version is the release number, CHANGELOG.md has a section for it
+# (checked in the node job). After prod is deployed, the version job tags a new version
+# v<version> and creates the GitLab release; minor and major releases (x.y.0) also get the
+# encyclopedia (manual/build.ts, built by npm run build) as a download. A merge into main
+# without a new version releases nothing.
 #
 # The Dockerfile only packs what the node job built (client/dist, node_modules/ws),
 # so the image builds take that job's artifacts. ui-test then drives the built image
@@ -37,6 +44,7 @@ variables:
   APP_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
   # The branch dev follows. Prod follows the default branch, main.
   DEV_BRANCH: develop
+  PROD_URL: https://plebus.milan-kostic.ch
 
 default:
   tags: [k3s]
@@ -80,6 +88,7 @@ node:
     - npm test
     - npm run build
     - sh tests/smoke.sh
+    - node --disable-warning=ExperimentalWarning ci/release.ts --check
   artifacts:
     paths: [client/dist/, node_modules/ws/]
     expire_in: 1 day
@@ -151,7 +160,7 @@ release:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   environment:
     name: k3s
-    url: https://plebus.milan-kostic.ch
+    url: $PROD_URL
   resource_group: plebus
 
 release-dev:
@@ -163,3 +172,19 @@ release-dev:
     name: dev
     url: https://plebus-dev.milan-kostic.ch
   resource_group: plebus-dev
+
+# Tag and GitLab release for a new version (ci/release.ts), once prod runs it. The release
+# links to this job's artifact, the encyclopedia of a minor or major release, kept for good.
+version:
+  stage: release
+  image: node:24.22.3-alpine
+  needs: [node, release]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  resource_group: plebus-version
+  script:
+    - node --disable-warning=ExperimentalWarning ci/release.ts
+  artifacts:
+    name: plebus-encyclopedia-$CI_COMMIT_SHORT_SHA
+    paths: [encyclopedia/]
+    expire_in: never

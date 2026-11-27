@@ -5,3 +5,5 @@ export * from './mapgen.ts';
 export * from './protocol.ts';
 export * from './economy.ts';
 export * from './names.ts';
+export * from './forest.ts';
+export * from './footprint.ts';

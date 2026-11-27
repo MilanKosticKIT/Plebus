@@ -44,6 +44,7 @@ To delete everything including saves: `docker compose down -v`.
 | Drag, mouse wheel, `+` `-` | Pan, zoom; `H` centres on your buildings |
 | `S` | Statistics: production and use per resource, every player |
 | `R` / `M` | Research book of your library / market of your harbor |
+| `E`, book button, `?` in a panel | Encyclopedia: every building, good and research with numbers and charts |
 | Touch | Tap shows the spot, a second tap or Build places it; drag and pinch to pan and zoom |
 
 ## Rules
@@ -52,10 +53,19 @@ To delete everything including saves: `docker compose down -v`.
 - The first water cell that shares an edge with land is shallow. Shallow water is turquoise, and deep water is blue.
 - A **quarry** must share an edge with mountains, a **fishery** with water (ocean, lake or pond).
 - Woodcutter, quarry, fishery and farm make 1 unit every 10 s at level 1, 1 s faster per level (level 10: 1 s).
+- **Forest:** every forest cell holds 8 wood. A woodcutter fells free forest cells up to two steps from its
+  footprint (water and mountains block the way), nearest first. In sustainable mode it leaves 2 wood per cell, in
+  full cut it clears them. Cells with 1–7 wood regrow 1 wood every 90 s. Without forest in reach it gathers
+  1 wood every 30 s, at any level. *Plant trees* costs 1 wood: the woodcutter rests 60 s, then the cell is a
+  young forest with 4 wood. A new building clears the forest under it without yield.
+- **Reserves** per good (statistics) are kept back from workshops, planting and auto-sell; your own building,
+  research and sales may use them. Workshops with *priority* get shared ingredients first, the others take turns.
 - Storage per resource is the starting amount (50, 75 or 100) plus 10 per warehouse level; money is unlimited.
   A producer waits when storage is full, so at the start wood and stone only grow once you spend some.
-- Every 60 s each resident of a house eats 1 fish or bread and pays 1 money, or 1.5 if the house got both kinds.
-  A fed house gains a resident (up to 10 per level). If there is not enough food, nothing is eaten, paid or gained.
+- Every 30 s each resident of a house eats ½ fish or bread and pays ½ money, or ¾ if the house got both kinds
+  (per minute: 1 food, 1 or 1.5 money). Halves are carried to the next meal, and an odd unit alternates between
+  fish and bread. A fed house gains a resident per meal (up to 10 per level). If there is not enough food,
+  nothing is eaten, paid or gained.
 - The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
   Everyone is told, and the game goes on. With both goals off the game is endless.
 - Ordinary buildings go up to level 2 at first. Once a player had 100 residents, they can build one **library**
@@ -66,10 +76,15 @@ To delete everything including saves: `docker compose down -v`.
   iron mine (next to mountains), smithy (1 iron → 2 nails), paper mill (2 wood → 1 paper), brickworks
   (2 wood → 2 roof tiles), glassworks (2 wood + 1 stone → 1 glass), window workshop (1 glass + 1 iron → 1 window).
   A workshop waits while an ingredient is missing.
-- One **harbor market** per player stands on two shore cells and the two shallow water cells in front, with water
-  to the map edge. A trader ship docks for 60 s every 5 min, with goods and a budget that grow with the
+- One **harbor market** per player stands on two shore cells and the two shallow water cells in front. Beyond the
+  quay it keeps a 2×2 berth of water, connected to the map edge, where the ship lies (4×2 in all). A trader ship docks for 60 s every 5 min, with goods and a budget that grow with the
   harbor level (5 levels, each researched). Prices are fixed and selling pays less than buying. Auto-sell sells
-  surplus on arrival, keeping a minimum. The market keeps a log of the last 100 trades per player.
+  surplus on arrival, keeping the higher of its minimum and your reserve. The market keeps a log of the last 100
+  trades per player.
+- The **caravan post** (researched from library level 2, 4 levels) keeps 2×2 free land beside it for the wagon
+  (west if possible) and brings the same trader by land: half the goods,
+  a smaller budget, and the goods of a harbor one level higher. With both built you choose the route; a change
+  applies from the next visit and keeps the trader's times.
 - Players share the map but do not interact yet.
 
 All balance values are in `shared/src/config.ts`, the only place for them. The values for the library,
@@ -101,7 +116,7 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 | Feature branch, merge request to `develop` | node (typecheck, tests, build, smoke), shellcheck, build; ui-test by hand |
 | Merged into `develop` | plus `release-dev` (tag `develop-<pipeline>-<sha>`, Flux deploys it to dev) |
 | Merge request to `main` | node, shellcheck, build, **ui-test** |
-| Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it to prod) |
+| Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it to prod), then `version` |
 
 | | |
 | --- | --- |
@@ -112,6 +127,21 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 `ui-test` drives the built image in real browser engines (`tests/ui.sh`, about 1.5 min): iPhone 17 Pro Max
 portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locally:
 `npm run build && docker build -t plebus:local . && APP_IMAGE=plebus:local sh tests/ui.sh`, screenshots in `ui-shots/`.
+
+### Versions and releases
+
+`package.json` holds the version (`x.y.z`), `CHANGELOG.md` a section `## x.y.z – date` for it (the node job
+checks that). To release, bump both in the merge request into `develop`; when that reaches `main` and prod
+runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the GitLab release with the
+changelog section. Minor and major releases (`x.y.0`) also get the encyclopedia as a zip (the job's artifact,
+kept for good) and a link to it in the game. A merge into `main` without a new version releases nothing.
+
+### Encyclopedia
+
+`manual/build.ts` writes static pages into `client/dist/manual/` as part of `npm run build`: buildings,
+goods, production chains, residents and food, research tree, trade, forestry and an economy guide. Every
+number, table and chart is computed from `shared/src/config.ts`, so the pages follow each balancing change.
+The game shows them in an overlay (`/manual/`); pictures come from the same atlases (`client/src/atlas.ts`).
 
 Roll back: pin the old tag in infra/gitops `apps/plebus/deployment.yaml` (dev: `apps/plebus-dev/`). Anyone who
 can reach the page may start, load and save games, so it stays off the internet.
@@ -171,3 +201,5 @@ npm run typecheck
 - `server/` – Node WebSocket server; owns the running game, runs the simulation 5× per second, keeps the running
   game in `current.json` (every 10 s) and saves in `saves/`
 - `client/` – PixiJS map and HTML/CSS interface
+- `manual/` – the encyclopedia generator (`node manual/build.ts [out-dir]`)
+- `ci/release.ts` – tag and GitLab release of a new version

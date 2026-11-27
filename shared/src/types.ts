@@ -46,7 +46,12 @@ export type ProducerType =
   | 'brickworks'
   | 'glassworks'
   | 'windowworks';
-export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor';
+export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor' | 'caravan';
+/** A side of a building: where the berth of a harbor market or caravan post lies. */
+export type Dir = 'n' | 'e' | 's' | 'w';
+
+/** The two ways to the trader: by ship to the harbor market, or by caravan to the caravan post. */
+export type TradeRoute = 'harbor' | 'caravan';
 /** Also the order of the number keys 1-9 in the client. */
 export const BUILDING_TYPES: readonly BuildingType[] = [
   'woodcutter',
@@ -64,6 +69,7 @@ export const BUILDING_TYPES: readonly BuildingType[] = [
   'brickworks',
   'glassworks',
   'windowworks',
+  'caravan',
 ];
 
 export type Stock = Record<Resource, number>;
@@ -82,7 +88,11 @@ export type TechId =
   | 'quay'
   | 'storageQuay'
   | 'tradingPost'
-  | 'merchantGuild';
+  | 'merchantGuild'
+  | 'caravanPost'
+  | 'caravanRoutes'
+  | 'caravanserai'
+  | 'tradeLeague';
 
 interface BuildingBase {
   id: number;
@@ -101,6 +111,14 @@ export interface Producer extends BuildingBase {
   blocked: boolean;
   /** True while a finished batch waits for its ingredients (sawmill, smithy, ...). */
   starved?: boolean;
+  /** Workshops: goes first when several need the same ingredient. */
+  priority?: boolean;
+  /** Woodcutter: may clear forest cells completely instead of leaving some wood standing. */
+  fullCut?: boolean;
+  /** Woodcutter: no forest with wood in reach, so it gathers slowly. */
+  slow?: boolean;
+  /** Woodcutter: game time left of a planting, during which it does not fell. */
+  plantingMs?: number;
 }
 
 /** What a house got at its last meal. */
@@ -112,6 +130,10 @@ export interface House extends BuildingBase {
   /** Time since the last meal, in milliseconds of game time. */
   timerMs: number;
   lastMeal: Meal;
+  /** Food left over from earlier meals (a fraction below 1), eaten with the next one. */
+  foodOwed?: number;
+  /** Whether an odd unit of food is taken as fish next (else bread); alternates. */
+  fishNext?: boolean;
 }
 
 export interface Warehouse extends BuildingBase {
@@ -122,9 +144,11 @@ export interface Library extends BuildingBase {
   type: 'library';
 }
 
-/** The trader ship of a harbor: docked at the quay, or away until its next visit. */
+/** A player's trader: docked at the harbor or caravan post, or away until the next visit. */
 export interface Trader {
   docked: boolean;
+  /** Where the trader is docked (or last arrived); null before the first visit. */
+  at?: TradeRoute | null;
   /** Game time until the ship arrives (away) or leaves (docked), in milliseconds. */
   timerMs: number;
   /** What the trader still sells on this visit. */
@@ -135,10 +159,31 @@ export interface Trader {
 
 export interface Harbor extends BuildingBase {
   type: 'harbor';
-  trader: Trader;
+  /** The side of the berth, the 2 × 2 water where the ship lies. */
+  dir?: Dir;
+  /** Saves from before the caravan post kept the trader here; now it is Player.trader. */
+  trader?: Trader;
 }
 
-export type Building = Producer | House | Warehouse | Library | Harbor;
+export interface Caravan extends BuildingBase {
+  type: 'caravan';
+  /** The side of the berth, the 2 × 2 land where the wagon stands. */
+  dir?: Dir;
+}
+
+export type Building = Producer | House | Warehouse | Library | Harbor | Caravan;
+
+/**
+ * A forest cell that is not a fully grown forest of the map (or a planting on meadow).
+ * Cells without an entry hold FOREST_WOOD if the map says forest, else nothing.
+ */
+export interface ForestCell {
+  wood: number;
+  /** Time towards the next unit of regrowth. */
+  growMs: number;
+  /** A planting: game time left until it becomes a young forest. */
+  plantMs?: number;
+}
 
 /** One trade with the trader: amount > 0 bought, < 0 sold; money is what the player paid or got. */
 export interface TradeRecord {
@@ -173,6 +218,12 @@ export interface Player {
   autoSell: AutoSell[];
   /** The latest trades, oldest first (TRADE_LOG_SIZE at most). */
   trades: TradeRecord[];
+  /** Stock kept back from workshops, reforesting and auto-sell, per good. */
+  reserve: Partial<Record<Resource, number>>;
+  /** The trader, once the player has a harbor market or caravan post. */
+  trader?: Trader;
+  /** Where the next trader visit goes. */
+  route: TradeRoute;
 }
 
 export type MapType = 'island' | 'coast' | 'lakes' | 'land';
@@ -216,6 +267,8 @@ export interface World {
   players: Player[];
   buildings: Building[];
   winner: Winner | null;
+  /** Forest cells that changed: felled, cleared, regrowing or planted. Key: cell index. */
+  forest: Record<number, ForestCell>;
 }
 
 export type Result = { ok: true } | { ok: false; error: string };

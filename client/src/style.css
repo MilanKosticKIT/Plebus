@@ -2155,3 +2155,138 @@ button.primary-action {
   color: var(--muted);
   font-size: 13px;
 }
+
+.muted {
+  color: var(--muted);
+}
+
+/* Reserves per good in the statistics (own player only). */
+.stats-reserves h3 {
+  margin: 14px 0 2px;
+}
+
+.stats-reserves .hint {
+  margin: 0 0 8px;
+}
+
+.reserves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.reserves label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+}
+
+.reserves svg {
+  width: 18px;
+  height: 18px;
+}
+
+.reserves input {
+  width: 64px;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+}
+
+/* Which post the trader visits next, when both are built. */
+.market-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+  font-size: 13px;
+}
+
+.market-route:empty {
+  display: none;
+}
+
+.market-route small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+
+.reserve-note {
+  color: #fcd34d;
+}
+
+@media (max-width: 700px) {
+  .reserves input {
+    font-size: 16px;
+  }
+
+  .reserves {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+
+/* Encyclopedia: the pages of manual/build.ts in a frame, above everything else. */
+.overlay.help {
+  z-index: 30;
+}
+
+.help-card {
+  margin: auto;
+  width: min(1100px, 100%);
+  height: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: rgba(11, 18, 32, 0.98);
+}
+
+.help-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.help-bar b {
+  flex: 1;
+}
+
+.help-bar a {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.help-card iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #0b1220;
+}
+
+.panel .help-link {
+  margin-left: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: transparent;
+  color: var(--muted);
+  font: 700 13px/1 inherit;
+  cursor: pointer;
+  vertical-align: 2px;
+}
+
+.panel .help-link:hover {
+  color: inherit;
+  border-color: currentColor;
+}

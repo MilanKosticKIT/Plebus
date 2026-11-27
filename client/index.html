@@ -27,6 +27,10 @@
         <svg viewBox="0 0 24 24"><path d="M5 19v-7M12 19V5M19 19v-10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
         <span class="label">Statistics</span>
       </button>
+      <button id="help-btn" class="icon-btn" type="button" title="Encyclopedia (E)" aria-label="Encyclopedia">
+        <svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M12 6v13.5" stroke="currentColor" stroke-width="2" /></svg>
+        <span class="label">Help</span>
+      </button>
       <button id="menu-btn" class="icon-btn" type="button" title="Menu (Esc)">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         Menu
@@ -83,6 +87,7 @@
         <p id="main-current" class="current"></p>
         <button id="main-new" type="button" class="action big">New game</button>
         <button id="main-load" type="button" class="action big">Load game</button>
+        <button id="main-help" type="button" class="action">Encyclopedia</button>
       </div>
     </div>
 
@@ -162,6 +167,18 @@
       </div>
     </div>
 
+    <!-- Encyclopedia: the static pages of manual/build.ts in a frame over the game -->
+    <div id="help" class="overlay help" hidden>
+      <div class="glass help-card">
+        <div class="help-bar">
+          <b>Encyclopedia</b>
+          <a href="manual/" target="_blank" rel="noopener">Open in new tab</a>
+          <button id="help-close" type="button" class="action" title="Close (Esc)" aria-label="Close encyclopedia">✕</button>
+        </div>
+        <iframe id="help-frame" title="Plebus encyclopedia"></iframe>
+      </div>
+    </div>
+
     <!-- Pause menu -->
     <div id="menu" class="overlay" hidden>
       <div class="glass card menu">
@@ -180,7 +197,9 @@
           <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
           <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>H</kbd></dt><dd>Zoom, centre on your buildings</dd>
           <dt><kbd>S</kbd></dt><dd>Statistics: production and use per resource, every player</dd>
-          <dt><kbd>R</kbd> <kbd>M</kbd></dt><dd>Research book of your library, market of your harbor</dd>
+          <dt><kbd>R</kbd> <kbd>M</kbd></dt><dd>Research book of your library, market of your harbor or caravan post</dd>
+          <dt><kbd>E</kbd></dt><dd>Encyclopedia: every building, good and research with numbers; <b>?</b> in a building's panel opens its page</dd>
+          <dt>Woodcutter</dt><dd>Selected, it shows its reach; Plant trees, then click a free cell in reach</dd>
         </dl>
         <h3 class="for-touch">Touch</h3>
         <dl class="controls for-touch">
@@ -203,6 +222,7 @@
         <h2>Statistics</h2>
         <div id="stats-players" class="stats-players"></div>
         <div id="stats-body"></div>
+        <div id="stats-reserves" class="stats-reserves"></div>
         <p class="hint">
           Per minute of game time, from what the buildings do right now. Houses eat once a minute, half fish and half
           bread when they can, and pay 1.5× when they got both.
@@ -233,8 +253,9 @@
     <!-- Harbor market: trade with the trader ship -->
     <div id="market" class="overlay" hidden>
       <div class="glass card wide market">
-        <h2 id="market-title">Harbor market</h2>
+        <h2 id="market-title">Market</h2>
         <p id="market-status" class="sub"></p>
+        <div id="market-route" class="market-route"></div>
         <div id="market-goods" class="market-goods"></div>
         <h3>Trade log</h3>
         <div id="market-log" class="market-log"></div>

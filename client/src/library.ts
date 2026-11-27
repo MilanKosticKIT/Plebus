@@ -1,11 +1,13 @@
 // The research book: opened from the library. Shows the library level, the level limit
 // of ordinary buildings, every research with its state, and the selected one in detail.
 import {
+  CARAVAN_LEVELS,
   HARBOR_LEVELS,
   LIBRARY_LEVELS,
   LIBRARY_MAX_LEVEL,
   TECHS,
   TRADE_GOODS,
+  caravanTradesLike,
   costFor,
   levelLimit,
   researchLock,
@@ -16,21 +18,24 @@ import {
   type Resource,
   type TechId,
   type World,
+  BUILDING_TEXT,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, RESOURCE_ICONS, RESOURCE_NAMES, TECH_NAMES } from './art.ts';
-import { BUILDING_TEXT, canAfford, costHtml, setHtml } from './ui.ts';
+import { canAfford, costHtml, setHtml } from './ui.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export interface BookIcons {
   building: Record<BuildingType, string>;
-  /** Library levels 1-5 and harbor levels 1-5. */
+  /** Library levels 1-5, harbor levels 1-5, caravan post levels 1-4. */
   library: string[];
   harbor: string[];
+  caravan: string[];
 }
 
 const WORKSHOP_TECHS: TechId[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
 const HARBOR_TECHS: TechId[] = ['coastalTrade', 'quay', 'storageQuay', 'tradingPost', 'merchantGuild'];
+const CARAVAN_TECHS: TechId[] = ['caravanPost', 'caravanRoutes', 'caravanserai', 'tradeLeague'];
 
 let selected: TechId | null = null;
 
@@ -46,7 +51,8 @@ const img = (src: string | undefined) => (src ? `<img src="${src}" alt="" />` : 
 
 function techIcon(tech: TechId, icons: BookIcons): string {
   const unlocks = TECHS[tech].unlocks;
-  return 'building' in unlocks ? img(icons.building[unlocks.building]) : img(icons.harbor[unlocks.harbor - 1]);
+  if ('building' in unlocks) return img(icons.building[unlocks.building]);
+  return 'harbor' in unlocks ? img(icons.harbor[unlocks.harbor - 1]) : img(icons.caravan[unlocks.caravan - 1]);
 }
 
 /** The goods a harbor level adds to the trade. */
@@ -56,6 +62,12 @@ const goodsFrom = (level: number) =>
 function describeTech(tech: TechId): string {
   const unlocks = TECHS[tech].unlocks;
   if ('building' in unlocks) return `Allows the ${BUILDING_NAMES[unlocks.building].toLowerCase()}. ${BUILDING_TEXT[unlocks.building]}`;
+  if ('caravan' in unlocks) {
+    const level = unlocks.caravan;
+    const trades = goodsFrom(caravanTradesLike(level)).map((r) => RESOURCE_NAMES[r].toLowerCase());
+    const first = level === 1 ? `Allows the caravan post: the trader comes by land, for towns away from the sea.` : `Allows the caravan post upgrade to level ${level}.`;
+    return `${first}${trades.length ? ` From this level the caravan deals in ${trades.join(', ')}.` : ''}`;
+  }
   const level = unlocks.harbor;
   const trades = goodsFrom(level).map((r) => RESOURCE_NAMES[r].toLowerCase());
   const first = level === 1 ? 'Allows the harbor market, where a trader ship calls every few minutes.' : `Allows the harbor upgrade to level ${level}.`;
@@ -89,9 +101,11 @@ function detailHtml(world: World, player: Player, tech: TechId, icons: BookIcons
   const done = player.research.includes(tech);
   let facts = '';
   let buildCost: Cost;
-  if ('harbor' in unlocks) {
-    const level = HARBOR_LEVELS[unlocks.harbor]!;
-    const before = HARBOR_LEVELS[unlocks.harbor - 1];
+  if ('harbor' in unlocks || 'caravan' in unlocks) {
+    const table = 'harbor' in unlocks ? HARBOR_LEVELS : CARAVAN_LEVELS;
+    const n = 'harbor' in unlocks ? unlocks.harbor : unlocks.caravan;
+    const level = table[n]!;
+    const before = table[n - 1];
     buildCost = level.cost;
     facts = `<div class="facts">
       <div><b>${before ? `${before.budget} → ` : ''}${level.budget} ${RESOURCE_ICONS.money}</b><small>Trader budget per visit</small></div>
@@ -100,7 +114,12 @@ function detailHtml(world: World, player: Player, tech: TechId, icons: BookIcons
     buildCost = costFor(unlocks.building, 1);
   }
   const needs = [`library ${spec.library}`, spec.requires ? TECH_NAMES[spec.requires] : ''].filter(Boolean).join(' and ');
-  const builds = 'harbor' in unlocks ? (unlocks.harbor === 1 ? 'Building the harbor market' : `Harbor upgrade to level ${unlocks.harbor}`) : `Building it`;
+  const builds =
+    'harbor' in unlocks
+      ? unlocks.harbor === 1 ? 'Building the harbor market' : `Harbor upgrade to level ${unlocks.harbor}`
+      : 'caravan' in unlocks
+        ? unlocks.caravan === 1 ? 'Building the caravan post' : `Caravan post upgrade to level ${unlocks.caravan}`
+        : 'Building it';
   const missing = missingText(spec.cost, player);
   const button = done
     ? '<button type="button" class="action" disabled>Researched</button>'
@@ -152,14 +171,15 @@ export function renderResearch(world: World, player: Player, library: Building |
     }).join(''),
   );
 
-  const all = [...WORKSHOP_TECHS, ...HARBOR_TECHS];
+  const all = [...WORKSHOP_TECHS, ...HARBOR_TECHS, ...CARAVAN_TECHS];
   if (!selected || !all.includes(selected)) {
     selected = all.find((t) => !player.research.includes(t) && !researchLock(world, player, t)) ?? all.find((t) => !player.research.includes(t)) ?? all[0]!;
   }
   setHtml(
     $('book-list'),
     `<h3>Workshops</h3><div class="tech-grid">${WORKSHOP_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>
-     <h3>Harbor</h3><div class="tech-grid">${HARBOR_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>`,
+     <h3>Harbor</h3><div class="tech-grid">${HARBOR_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>
+     <h3>Caravan</h3><div class="tech-grid">${CARAVAN_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>`,
   );
   setHtml($('book-detail'), `<h4 class="kicker">Selected research</h4>${detailHtml(world, player, selected, icons)}`);
 }

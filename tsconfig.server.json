@@ -5,5 +5,5 @@
     "lib": ["es2023"],
     "types": ["node"]
   },
-  "include": ["shared", "server"]
+  "include": ["shared", "server", "manual", "ci"]
 }

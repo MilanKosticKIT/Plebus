@@ -233,6 +233,18 @@ async function run(device) {
     if (keyHints) check(name, touch ? 'no keyboard hints on touch' : 'keyboard hints with a keyboard', (await page.locator('#panel .key-hint').first().isVisible()) === !touch);
     await shot('5-panel');
 
+    // Encyclopedia: the panel's ? opens the building's page over the game.
+    await page.click('#panel .help-link');
+    await page.waitForSelector('#help:not([hidden])');
+    const help = page.frameLocator('#help-frame');
+    await help.locator('h1').waitFor({ timeout: 5000 }).catch(() => {});
+    check(name, 'panel ? opens the woodcutter in the encyclopedia', ((await help.locator('h1').textContent().catch(() => '')) ?? '') === 'Woodcutter');
+    check(name, 'encyclopedia fits the screen', (await inView(page, '#help-close')) && (await inView(page, '.help-card')));
+    check(name, 'encyclopedia page has no sideways scrolling', await help.locator('html').evaluate((h) => h.scrollWidth <= innerWidth));
+    await shot('5b-encyclopedia');
+    await page.click('#help-close');
+    await page.waitForSelector('#help', { state: 'hidden' });
+
     // Zoom: buttons, and pinch on touch.
     await page.keyboard.press('Escape');
     await page.waitForSelector('#panel', { state: 'hidden' });
@@ -275,6 +287,14 @@ async function run(device) {
     check(name, 'Back to the game reachable', await page.locator('#menu-close').isVisible());
     await shot('8-menu');
     await page.click('#menu-close');
+
+    // The book button in the top bar opens the encyclopedia's start page.
+    check(name, 'encyclopedia button on screen', await inView(page, '#help-btn'));
+    await page.click('#help-btn');
+    await page.waitForSelector('#help:not([hidden])');
+    check(name, 'encyclopedia keeps the page that was open', ((await help.locator('h1').textContent().catch(() => '')) ?? '') === 'Woodcutter');
+    await page.click('#help-close');
+    await page.waitForSelector('#help', { state: 'hidden' });
 
     check(name, 'no sideways scrolling', !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   } catch (e) {
