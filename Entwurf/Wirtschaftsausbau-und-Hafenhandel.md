@@ -195,6 +195,8 @@ Der halbe Grundvorrat wird auf ganze Einheiten abgerundet. Das Sortiment öffnet
 - [Ziegelei und Glashütte](Wirtschaftsgrafiken/ziegelei-und-glashuette.webp) mit fünf Grafiken je Gebäude für dieselben Levelpaare.
 - [Fensterwerkstatt](Wirtschaftsgrafiken/fensterwerkstatt.webp) mit fünf Ausbausprites für dieselben Levelpaare.
 - [Papiermühle](Wirtschaftsgrafiken/papiermuehle.webp) mit fünf Ausbausprites für dieselben Levelpaare.
+- [Karawanenposten](Wirtschaftsgrafiken/karawanenposten.webp) mit vier Sprites für die Postenstufen 1–4 von links nach rechts.
+- [Händlerwagen](Wirtschaftsgrafiken/karawanenwagen.webp) mit je einem Sprite für die Ankunft und den geöffneten Wagen während des Besuchs.
 - [Waren und Handelsschiff](Wirtschaftsgrafiken/waren-und-handelsschiff.webp) mit Brettern, Eisen, Nägeln, Werkzeugen und dem Handelsschiff unter Segel oder am Kai.
 - [Dachziegel und Glas](Wirtschaftsgrafiken/dachziegel-und-glas.webp) und [Fenster](Wirtschaftsgrafiken/fenster.webp) als Warensymbole.
 - [Papier](Wirtschaftsgrafiken/papier.webp) als Warensymbol für Lager, Handel und Forschung.
