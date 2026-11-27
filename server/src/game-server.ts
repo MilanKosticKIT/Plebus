@@ -8,25 +8,34 @@ import {
   PLAYER_COLORS,
   SPEEDS,
   START_AMOUNTS,
+  TECHS,
   TERRAIN_CODES,
+  TRADE_GOODS,
   addPlayer,
   advance,
   build,
   createWorld,
   demolish,
   generateTiles,
+  research,
+  setAutoSell,
   togglePause,
+  trade,
   upgrade,
+  upgradeSavedPlayer,
+  type AutoSell,
   type BuildingType,
   type ClientMessage,
   type GameSettings,
   type MapSize,
   type MapType,
+  type Resource,
   type Result,
   type SaveInfo,
   type ServerMessage,
   type Speed,
   type StartLevel,
+  type TechId,
   type World,
 } from '../../shared/src/index.ts';
 
@@ -41,6 +50,12 @@ export interface SaveData {
   /** Resume token -> player id. Never sent to browsers. */
   tokens: Record<string, string>;
 }
+
+/** What a player does inside the running game. */
+export type GameAction = Extract<
+  ClientMessage,
+  { t: 'build' | 'upgrade' | 'toggle' | 'demolish' | 'setSpeed' | 'research' | 'trade' | 'autoSell' }
+>;
 
 const NAME_PATTERN = /^[\p{L}\p{N} _-]{1,16}$/u;
 
@@ -66,7 +81,13 @@ export class GameServer {
     // Saves from before victory goals existed lack these fields: they become endless games.
     const saved = data.world.settings;
     const settings: GameSettings = { ...saved, peopleGoal: saved.peopleGoal ?? 0, goldGoal: saved.goldGoal ?? 0 };
-    const world: World = { ...data.world, winner: data.world.winner ?? null, settings, tiles: generateTiles(settings) };
+    const world: World = {
+      ...data.world,
+      players: data.world.players.map(upgradeSavedPlayer),
+      winner: data.world.winner ?? null,
+      settings,
+      tiles: generateTiles(settings),
+    };
     return new GameServer(world, new Map(Object.entries(data.tokens)), gameId);
   }
 
@@ -102,7 +123,7 @@ export class GameServer {
   }
 
   /** Handles a player's in-game action. */
-  handle(playerId: string, msg: Extract<ClientMessage, { t: 'build' | 'upgrade' | 'toggle' | 'demolish' | 'setSpeed' }>): Result {
+  handle(playerId: string, msg: GameAction): Result {
     switch (msg.t) {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
@@ -115,6 +136,12 @@ export class GameServer {
       case 'setSpeed':
         this.world.speed = msg.speed;
         return { ok: true };
+      case 'research':
+        return research(this.world, playerId, msg.tech);
+      case 'trade':
+        return trade(this.world, playerId, msg.resource, msg.amount);
+      case 'autoSell':
+        return setAutoSell(this.world, playerId, msg.rules);
     }
   }
 
@@ -143,6 +170,21 @@ const isInt = (v: unknown): v is number => Number.isSafeInteger(v);
 const isString = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 const isKey = <T extends string>(v: unknown, record: Record<T, unknown>): v is T => typeof v === 'string' && Object.hasOwn(record, v);
 const MAP_TYPES: Record<MapType, true> = { island: true, coast: true, lakes: true, land: true };
+const MAX_AMOUNT = 10_000;
+const isAmount = (v: unknown): v is number => isInt(v) && v >= 0 && v <= MAX_AMOUNT;
+
+function parseAutoSell(v: unknown): AutoSell[] | undefined {
+  if (!Array.isArray(v) || v.length > Object.keys(TRADE_GOODS).length) return undefined;
+  const rules: AutoSell[] = [];
+  for (const item of v) {
+    if (typeof item !== 'object' || item === null) return undefined;
+    const { resource, keep, max } = item as Record<string, unknown>;
+    if (!isKey<Resource>(resource, TRADE_GOODS as Record<Resource, unknown>) || !isAmount(keep) || !isAmount(max)) return undefined;
+    rules.push({ resource, keep, max });
+  }
+  return rules;
+}
+
 export const SAVE_ID_PATTERN = /^[a-z0-9-]{1,80}$/;
 
 function parseSettings(v: unknown): GameSettings | undefined {
@@ -186,6 +228,17 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
     case 'setSpeed':
       return SPEEDS.includes(m.speed as Speed) ? { t: 'setSpeed', speed: m.speed as Speed } : undefined;
+    case 'research':
+      return isKey<TechId>(m.tech, TECHS) ? { t: 'research', tech: m.tech } : undefined;
+    case 'trade':
+      return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0
+        && Math.abs(m.amount) <= MAX_AMOUNT
+        ? { t: 'trade', resource: m.resource, amount: m.amount }
+        : undefined;
+    case 'autoSell': {
+      const rules = parseAutoSell(m.rules);
+      return rules ? { t: 'autoSell', rules } : undefined;
+    }
     case 'newGame': {
       const settings = parseSettings(m.settings);
       return settings ? { t: 'newGame', settings } : undefined;

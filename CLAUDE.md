@@ -11,7 +11,10 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `compose.yaml` nur für lokal (`npm run up`).
 - Daten: PVC `data` im Namespace `plebus` (`current.json`, `saves/`), Snapshot vor jedem Pod-Start.
 - `/api/health` muss ohne Login 200 liefern (Healthcheck, Homepage, Kuma).
-- Nur `main`. Nie direkt auf `main` pushen; Merge nur nach Milans Freigabe.
+- `develop` → dev (https://plebus-dev.milan-kostic.ch, gitops `apps/plebus-dev/`), `main` → prod
+  (https://plebus.milan-kostic.ch). Feature-Branch → MR nach `develop` → MR `develop` → `main`.
+  Nie direkt auf `develop` oder `main` pushen; Merge nur nach Milans Freigabe. MRs nach `main`
+  laufen mit ui-test (Pre-Merge-Prüfung), sonst ist ui-test ein manueller Job.
 - Test: `npm test`, `npm run typecheck`, nach `npm run build` auch `sh tests/smoke.sh`.
 - Browser-Test (Handy + 1080p, Playwright): lokal `APP_IMAGE=<image> sh tests/ui.sh` (Docker), in CI als
   `ui-test` mit der App als Service (`UI_BASE_URL`). Prüft Ergebnisse über den Spielzustand, nicht über Screenshots; Zoom steht in `canvas.dataset.zoom`.

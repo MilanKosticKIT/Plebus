@@ -4,11 +4,50 @@ export function isWaterTerrain(terrain: Terrain | undefined): boolean {
   return terrain === 'ocean' || terrain === 'shallow';
 }
 
-export type Resource = 'wood' | 'stone' | 'fish' | 'bread' | 'money';
-export const RESOURCES: readonly Resource[] = ['wood', 'stone', 'fish', 'bread', 'money'];
+export type Resource =
+  | 'wood'
+  | 'stone'
+  | 'fish'
+  | 'bread'
+  | 'boards'
+  | 'iron'
+  | 'nails'
+  | 'paper'
+  | 'tiles'
+  | 'glass'
+  | 'windows'
+  | 'money';
+export const RESOURCES: readonly Resource[] = [
+  'wood',
+  'stone',
+  'fish',
+  'bread',
+  'boards',
+  'iron',
+  'nails',
+  'paper',
+  'tiles',
+  'glass',
+  'windows',
+  'money',
+];
+/** The goods the first game version had; the others appear once a player can make or buy them. */
+export const BASIC_RESOURCES: readonly Resource[] = ['wood', 'stone', 'fish', 'bread', 'money'];
 
-export type ProducerType = 'woodcutter' | 'quarry' | 'fishery' | 'farm';
-export type BuildingType = ProducerType | 'house' | 'warehouse';
+export type ProducerType =
+  | 'woodcutter'
+  | 'quarry'
+  | 'fishery'
+  | 'farm'
+  | 'sawmill'
+  | 'mine'
+  | 'smithy'
+  | 'papermill'
+  | 'brickworks'
+  | 'glassworks'
+  | 'windowworks';
+export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor';
+/** Also the order of the number keys 1-9 in the client. */
 export const BUILDING_TYPES: readonly BuildingType[] = [
   'woodcutter',
   'quarry',
@@ -16,10 +55,34 @@ export const BUILDING_TYPES: readonly BuildingType[] = [
   'farm',
   'house',
   'warehouse',
+  'library',
+  'harbor',
+  'sawmill',
+  'mine',
+  'smithy',
+  'papermill',
+  'brickworks',
+  'glassworks',
+  'windowworks',
 ];
 
 export type Stock = Record<Resource, number>;
 export type Cost = Partial<Stock>;
+
+/** Research in the library: a new building type, or the next harbor level. */
+export type TechId =
+  | 'sawmill'
+  | 'mine'
+  | 'smithy'
+  | 'papermill'
+  | 'brickworks'
+  | 'glassworks'
+  | 'windowworks'
+  | 'coastalTrade'
+  | 'quay'
+  | 'storageQuay'
+  | 'tradingPost'
+  | 'merchantGuild';
 
 interface BuildingBase {
   id: number;
@@ -32,10 +95,12 @@ interface BuildingBase {
 export interface Producer extends BuildingBase {
   type: ProducerType;
   paused: boolean;
-  /** Work done on the current unit, in milliseconds of game time. */
+  /** Work done on the current batch, in milliseconds of game time. */
   progressMs: number;
-  /** True while a finished unit waits for free storage. */
+  /** True while a finished batch waits for free storage. */
   blocked: boolean;
+  /** True while a finished batch waits for its ingredients (sawmill, smithy, ...). */
+  starved?: boolean;
 }
 
 /** What a house got at its last meal. */
@@ -53,13 +118,48 @@ export interface Warehouse extends BuildingBase {
   type: 'warehouse';
 }
 
-export type Building = Producer | House | Warehouse;
+export interface Library extends BuildingBase {
+  type: 'library';
+}
+
+/** The trader ship of a harbor: docked at the quay, or away until its next visit. */
+export interface Trader {
+  docked: boolean;
+  /** Game time until the ship arrives (away) or leaves (docked), in milliseconds. */
+  timerMs: number;
+  /** What the trader still sells on this visit. */
+  stock: Partial<Record<Resource, number>>;
+  /** Money the trader still spends on the player's goods on this visit. */
+  budget: number;
+}
+
+export interface Harbor extends BuildingBase {
+  type: 'harbor';
+  trader: Trader;
+}
+
+export type Building = Producer | House | Warehouse | Library | Harbor;
+
+/** Sell a good automatically when the trader arrives, keeping `keep` units; `max` 0 means no limit per visit. */
+export interface AutoSell {
+  resource: Resource;
+  keep: number;
+  max: number;
+}
 
 export interface Player {
   id: string;
   name: string;
   color: string;
   stock: Stock;
+  /** Finished research; kept when the library is demolished. */
+  research: TechId[];
+  /** Highest library level this player ever had; sets the level limit of ordinary buildings. */
+  libraryLevel: number;
+  /** Set once the player first had enough residents for a library. */
+  libraryOpen: boolean;
+  /** Goods the harbor sells by itself when the trader arrives, in this order. */
+  autoSell: AutoSell[];
 }
 
 export type MapType = 'island' | 'coast' | 'lakes' | 'land';
