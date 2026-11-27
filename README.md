@@ -69,7 +69,7 @@ To delete everything including saves: `docker compose down -v`.
 - One **harbor market** per player stands on two shore cells and the two shallow water cells in front, with water
   to the map edge. A trader ship docks for 60 s every 5 min, with goods and a budget that grow with the
   harbor level (5 levels, each researched). Prices are fixed and selling pays less than buying. Auto-sell sells
-  surplus on arrival, keeping a minimum.
+  surplus on arrival, keeping a minimum. The market keeps a log of the last 100 trades per player.
 - Players share the map but do not interact yet.
 
 All balance values are in `shared/src/config.ts`, the only place for them. The values for the library,

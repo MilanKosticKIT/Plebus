@@ -5,6 +5,7 @@ import {
   TRADER_AWAY_MS,
   TRADER_DOCKED_MS,
   TRADER_FIRST_VISIT_MS,
+  TRADE_LOG_SIZE,
   addPlayer,
   advance,
   build,
@@ -227,6 +228,32 @@ describe('harbor market', () => {
     expect(player.stock).toMatchObject({ boards: 5, nails: 2, money: 180 });
     expect(harbor.trader.budget).toBe(0);
     expect(harbor.trader.stock.boards).toBe(14);
+    expect(player.trades).toEqual([
+      { time: TRADER_FIRST_VISIT_MS, resource: 'boards', amount: -28, money: 140, auto: true },
+      { time: TRADER_FIRST_VISIT_MS, resource: 'nails', amount: -10, money: 40, auto: true },
+    ]);
+  });
+
+  it('logs every trade and keeps the latest ones', () => {
+    const { world, player } = withHarbor();
+    build(world, 'p1', 'harbor', 4, 5);
+    advance(world, TRADER_FIRST_VISIT_MS);
+    player.stock.wood = 0;
+    trade(world, 'p1', 'wood', 2);
+    trade(world, 'p1', 'stone', -3);
+    trade(world, 'p1', 'wood', 999); // refused: not logged
+    expect(player.trades).toEqual([
+      { time: TRADER_FIRST_VISIT_MS, resource: 'wood', amount: 2, money: -8, auto: false },
+      { time: TRADER_FIRST_VISIT_MS, resource: 'stone', amount: -3, money: 9, auto: false },
+    ]);
+    const harbor = world.buildings[1] as Harbor;
+    for (let i = 0; i < TRADE_LOG_SIZE; i++) {
+      player.stock.wood = 0;
+      harbor.trader.stock.wood = 20;
+      expect(trade(world, 'p1', 'wood', 1)).toEqual({ ok: true });
+    }
+    expect(player.trades).toHaveLength(TRADE_LOG_SIZE);
+    expect(player.trades[0]!.resource).toBe('wood');
   });
 });
 
@@ -235,6 +262,6 @@ describe('old saves', () => {
     const old = { id: 'p', name: 'Old', color: '#000', stock: { wood: 1, stone: 2, fish: 3, bread: 4, money: 5 } } as unknown as Player;
     const player = upgradeSavedPlayer(old);
     expect(player.stock).toMatchObject({ wood: 1, boards: 0, windows: 0 });
-    expect(player).toMatchObject({ research: [], libraryLevel: 0, libraryOpen: false, autoSell: [] });
+    expect(player).toMatchObject({ research: [], libraryLevel: 0, libraryOpen: false, autoSell: [], trades: [] });
   });
 });
