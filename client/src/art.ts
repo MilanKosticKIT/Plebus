@@ -1,5 +1,6 @@
-import { Graphics } from 'pixi.js';
+import { Assets, Graphics, Rectangle, Texture } from 'pixi.js';
 import type { BuildingType, Resource } from '../../shared/src/index.ts';
+import buildingAtlasUrl from './assets/medieval-buildings.webp?url';
 
 export const TILE = 32;
 /** Building art is drawn in a 64 x 64 box (2 x 2 tiles). */
@@ -33,67 +34,38 @@ export const RESOURCE_ICONS: Record<Resource, string> = {
   money: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#facc15"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#ca8a04" stroke-width="1.5"/><path d="M12 9v6" stroke="#ca8a04" stroke-width="1.8" stroke-linecap="round"/></svg>`,
 };
 
-function pine(g: Graphics, x: number, y: number, size: number): void {
-  g.rect(x - 2, y + size * 0.6, 4, size * 0.35).fill(0x6b4226);
-  g.poly([x, y - size * 0.5, x + size * 0.45, y + size * 0.2, x - size * 0.45, y + size * 0.2]).fill(0x2f855a);
-  g.poly([x, y - size * 0.15, x + size * 0.55, y + size * 0.65, x - size * 0.55, y + size * 0.65]).fill(0x276749);
-}
+const ATLAS_CELL = 192;
+const ART_STAGES = 5;
+const LEVELS_PER_ART_STAGE = 2;
 
-function hut(g: Graphics, x: number, y: number, w: number, h: number, wall: number, roof: number): void {
-  g.rect(x, y, w, h).fill(wall);
-  g.poly([x - 3, y + 1, x + w / 2, y - h * 0.7, x + w + 3, y + 1]).fill(roof);
-  g.rect(x + w / 2 - 3, y + h - 8, 6, 8).fill(0x5b3a1e);
-}
-
-const DRAW: Record<BuildingType, (g: Graphics) => void> = {
-  woodcutter(g) {
-    pine(g, 20, 22, 22);
-    pine(g, 34, 16, 26);
-    hut(g, 38, 34, 16, 12, 0xc8a27a, 0x8b5a2b);
-    g.circle(15, 47, 4).fill(0xa0673a).circle(23, 47, 4).fill(0xa0673a).circle(19, 41, 4).fill(0xe0b07a);
-  },
-  quarry(g) {
-    g.poly([10, 46, 18, 24, 32, 18, 44, 28, 50, 46]).fill(0x6b7280);
-    g.poly([18, 24, 32, 18, 36, 34, 22, 36]).fill(0x9ca3af);
-    g.poly([32, 18, 44, 28, 36, 34]).fill(0xd1d5db);
-    g.rect(40, 40, 12, 8).fill(0x9ca3af).rect(44, 34, 10, 7).fill(0xb8bec7);
-    g.moveTo(14, 18).lineTo(24, 30).stroke({ width: 3, color: 0x8b5a2b, cap: 'round' });
-    g.moveTo(10, 20).quadraticCurveTo(14, 14, 20, 16).stroke({ width: 3, color: 0xcbd5e1, cap: 'round' });
-  },
-  fishery(g) {
-    g.rect(6, 36, 52, 6).fill(0x8b5a2b);
-    for (let x = 10; x < 58; x += 10) g.rect(x, 42, 3, 8).fill(0x6b4226);
-    hut(g, 12, 18, 22, 18, 0xe2e8f0, 0x2563eb);
-    g.ellipse(46, 26, 8, 5).fill(0xf59e0b).poly([53, 26, 59, 21, 59, 31]).fill(0xd97706);
-    g.circle(42, 25, 1.2).fill(0x0f172a);
-  },
-  farm(g) {
-    g.roundRect(6, 26, 40, 26, 4).fill(0xd69e2e);
-    for (let y = 30; y < 52; y += 5) g.rect(8, y, 36, 2).fill(0xb7791f);
-    hut(g, 38, 14, 18, 16, 0xc53030, 0x742a2a);
-    g.rect(44, 22, 6, 4).fill(0xfefcbf);
-  },
-  house(g) {
-    g.rect(14, 26, 36, 24).fill(0xf5e6c8);
-    g.poly([9, 28, 32, 8, 55, 28]).fill(0xc0533a);
-    g.poly([32, 8, 55, 28, 45, 28]).fill(0x9c3d2a);
-    g.rect(28, 36, 9, 14).fill(0x7c4a24);
-    g.rect(17, 31, 8, 7).fill(0x93c5fd).rect(40, 31, 8, 7).fill(0x93c5fd);
-    g.rect(40, 12, 5, 9).fill(0x7c2d12);
-  },
-  warehouse(g) {
-    g.rect(8, 24, 48, 28).fill(0x8b5a2b);
-    g.poly([4, 26, 32, 10, 60, 26]).fill(0x5b3a1e);
-    g.rect(22, 32, 20, 20).fill(0x6b4226);
-    g.moveTo(22, 32).lineTo(42, 52).moveTo(42, 32).lineTo(22, 52).stroke({ width: 2, color: 0xc8a27a });
-    g.rect(10, 44, 9, 8).fill(0xc8a27a).rect(45, 44, 9, 8).fill(0xc8a27a);
-  },
+/** Rows of the atlas, with five stages from left to right. */
+const BUILDING_ROWS: Record<BuildingType, number> = {
+  woodcutter: 0,
+  quarry: 1,
+  fishery: 2,
+  farm: 3,
+  house: 4,
+  warehouse: 5,
 };
 
-/** Draws the art for a building type into g, in a 64 x 64 box. */
-export function drawBuildingArt(g: Graphics, type: BuildingType): Graphics {
-  DRAW[type](g);
-  return g;
+export type BuildingArt = (type: BuildingType, level: number) => Texture;
+
+export async function loadBuildingArt(): Promise<BuildingArt> {
+  const atlas = await Assets.load<Texture>(buildingAtlasUrl);
+  const rows = Object.values(BUILDING_ROWS).map((row) =>
+    Array.from({ length: ART_STAGES }, (_, stage) =>
+      new Texture({
+        source: atlas.source,
+        frame: new Rectangle(stage * ATLAS_CELL, row * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL),
+      }),
+    ),
+  );
+
+  return (type, level) => {
+    // Each image represents two game levels: 1–2, 3–4, 5–6, 7–8, and 9–10.
+    const stage = Math.min(ART_STAGES - 1, Math.floor((level - 1) / LEVELS_PER_ART_STAGE));
+    return rows[BUILDING_ROWS[type]]![stage]!;
+  };
 }
 
 /** The coloured plate under a building that shows its owner. */
