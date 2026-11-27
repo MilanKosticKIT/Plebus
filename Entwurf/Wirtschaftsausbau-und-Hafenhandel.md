@@ -79,6 +79,47 @@ Die folgenden Baustoffe kommen beim **Ausbau** zu den Grundkosten hinzu. Damit l
 
 Ein Wohnhaus auf Ziellevel 5 kostet beispielsweise 14 Holz, 14 Stein, 4 Bretter und 2 Nägel. Der Ausbau setzt Bibliotheksstufe 3 voraus.
 
+## Forstwirtschaft
+
+Der Holzfäller bleibt von Beginn an verfügbar und kann wie bisher auf Wiese oder Wald gebaut werden. Jeder freie Waldabschnitt liefert Holz aus einem eigenen Vorrat. Damit beeinflusst die Lage des Holzfällers, wie lange er bei voller Leistung arbeiten kann.
+
+### Fällen und Nachwuchs
+
+| Regel | Startwert für den Balancetest |
+| --- | --- |
+| Holzvorrat eines ausgewachsenen Waldfelds | 8 Holz |
+| Arbeitsbereich | Freie Waldfelder in bis zu zwei Schritten ab der Kante der 2 × 2 Baufläche |
+| Ertrag pro erfolgreichem Schlag | 1 Holz, direkt ins Lager |
+| Dauer eines Schlags | Wie beim bestehenden Holzfäller, auf Level 1 alle 10 Spielsekunden |
+| Natürlicher Nachwuchs | Ein verbleibender Wald gewinnt alle 90 Spielsekunden 1 Holz bis zur Obergrenze von 8 |
+| Langsames Sammeln | Ohne nutzbaren Wald sammelt der Holzfäller 1 Holz alle 30 Spielsekunden |
+
+Für die Reichweite zählen gemeinsame Feldkanten. Wasser und Berge unterbrechen den Arbeitsweg. Der Holzfäller nutzt zuerst das nächste geeignete Feld und bei gleicher Distanz den größeren Waldvorrat. Bei vollem Lager setzt er aus. Holz wird erst aus dem Wald entnommen, wenn eine Einheit ins Lager passt.
+
+Der **nachhaltige Modus** ist voreingestellt. Der Holzfäller lässt dabei mindestens zwei Holz je Waldfeld stehen. Nachwuchs zählt, solange auf dem Feld ein bis sieben Holz stehen. Weiteres Fällen setzt die laufende Nachwuchszeit nicht zurück. Im **vollen Einschlag** darf der Holzfäller Felder bis auf null leeren. Ein leeres Feld bleibt als Lichtung mit Stümpfen sichtbar, bis es aufgeforstet wird. Das langsame Sammeln sichert auch auf waldarmen Karten den Zugang zu Bauholz. Es bleibt auf höheren Gebäudeleveln bei einer Einheit pro 30 Sekunden.
+
+Ein Holzfäller auf Level 1 kann aus acht Waldfeldern kurzfristig sechs Holz pro Minute schlagen. Die acht Felder liefern zusammen im Mittel rund 5,3 Holz pro Minute nach. Bei dauerhaft voller Leistung sinkt der Vorrat daher auch mit acht Feldern langsam. Weitere erreichbare Waldfelder verlängern den Betrieb und können die gleiche Produktion dauerhaft tragen.
+
+### Aufforsten und Bauen
+
+Über **Aufforsten** wählt der Spieler eine freie Lichtung oder Wiese im Arbeitsbereich. Der Holzfäller verbraucht 1 Holz und setzt für 60 Spielsekunden mit dem Fällen aus. Die Pflanzung ist in dieser Zeit sichtbar. Danach entsteht ein junges Waldfeld mit 4 Holz Vorrat. Es wächst nach den üblichen Regeln weiter. Ein Feld kann nur eine laufende Pflanzung haben.
+
+Wald bleibt bebaubar. Beim Bau werden die überdeckten Felder gerodet und eine laufende Pflanzung endet. Nach einem Abriss bleibt dort eine Lichtung für die Aufforstung. Das Roden beim Bau erzeugt keinen Lagerertrag. So lohnt sich das planmäßige Fällen als Holzquelle.
+
+### Anzeige und gemeinsamer Wald
+
+Die Holzfäller-Ansicht zeigt Reichweite, Betriebsart, erreichbaren Holzvorrat und den Grund für einen Stillstand. Auf der Karte unterscheiden sich dichter Wald, lichter Wald, Stümpfe und Setzlinge. Bei Auswahl eines Waldfelds sind Vorrat und Zeit bis zum nächsten Nachwuchs sichtbar.
+
+Waldfelder werden auf der gemeinsamen Karte geteilt. Jeder Schlag verbraucht genau eine Einheit aus demselben Feldvorrat. Werden zwei Schläge zugleich fällig, verarbeitet der Server sie nacheinander in Gebäudereihenfolge und prüft den Vorrat für jeden Schlag erneut. Waldfelder ohne Änderungen können beim Laden aus dem Karten-Seed wiederhergestellt werden. Der Spielstand speichert Rodungen, Bestandsänderungen und laufende Pflanzungen.
+
+## Lagerreserven
+
+Im Lager kann der Spieler je Ware eine **automatische Reserve** einstellen. Automatische Verarbeitung, Aufforstung und automatischer Verkauf dürfen nur den Bestand oberhalb dieser Reserve verbrauchen. Ein Produktionsauftrag prüft alle Zutaten zusammen. Reicht eine davon nicht, wartet er und zeigt die Ursache an. Die Ernährung der Einwohner hat Vorrang. Wer selbst baut, forscht oder manuell verkauft, kann die Reserve verwenden und sieht vor dem Kauf den danach verbleibenden Bestand.
+
+Die Marktregel behält ihren eigenen Mindestbestand. Beim automatischen Verkauf gilt der höhere Wert aus **Lagerreserve** und **Marktminimum**. Dadurch können Spieler beispielsweise 8 Eisen für die eigene Verarbeitung schützen und den automatischen Verkauf erst ab 11 Eisen erlauben.
+
+Bei 12 Eisen im Lager, einer Reserve von 8 und einem Marktminimum von 10 kann eine Schmiede zuerst 1 Eisen verbrauchen. Danach ist höchstens 1 Eisen automatisch verkäuflich. Die restlichen 10 Eisen bleiben im Lager. Hat ein Spieler mehrere Betriebe für dieselbe Ware, kann er einem Betrieb Vorrang geben. Gleichrangige Betriebe kommen abwechselnd zum Zug.
+
 ## Hafenmarkt
 
 ### Bauplatz und Zufahrt
@@ -128,9 +169,24 @@ Der niedrigere Verkaufspreis verhindert einen Gewinn durch direkten Rückverkauf
 
 ### Automatisch Überschüsse verkaufen
 
-Pro Ware kann der Spieler **Automatisch verkaufen**, einen **Mindestbestand** und optional eine **Höchstmenge pro Besuch** einstellen. Bei Ankunft arbeitet der Markt die aktivierten Waren in der eingestellten Reihenfolge ab. Er verkauft nur ganze Einheiten und berücksichtigt Mindestbestand, Höchstmenge und verbleibendes Budget. Geänderte Regeln gelten ab dem nächsten Besuch. Während der Liegezeit kann der Spieler zusätzlich manuell handeln.
+Pro Ware kann der Spieler **Automatisch verkaufen**, einen **Mindestbestand** und optional eine **Höchstmenge pro Besuch** einstellen. Bei Ankunft arbeitet der Markt die aktivierten Waren in der eingestellten Reihenfolge ab. Er berücksichtigt Marktminimum, Lagerreserve, Höchstmenge und verbleibendes Budget. Geänderte Regeln gelten ab dem nächsten Besuch. Während der Liegezeit kann der Spieler zusätzlich manuell handeln.
 
-Ein Beispiel für Hafenstufe 3 bei 180 Gold Händlerbudget. Von 33 Brettern verkauft der Markt bei einem Mindestbestand von 5 insgesamt 28 Bretter für 140 Gold. Von 12 anschließend freigegebenen Nägeln kauft der Händler mit den restlichen 40 Gold noch 10.
+Ein Beispiel für Hafenstufe 3 bei 180 Gold Händlerbudget. Die Lagerreserve für Bretter liegt bei 3, der Mindestbestand des Marktes bei 5. Von 33 Brettern verkauft der Markt also 28 für 140 Gold. Von 12 anschließend freigegebenen Nägeln kauft der Händler mit den restlichen 40 Gold noch 10.
+
+## Karawanenhandel
+
+Der **Karawanenposten** bietet einen Handelsweg für Siedlungen im Inland. Er steht auf 2 × 2 bebaubaren Landfeldern und empfängt Händler direkt am Posten. Pro Spieler ist ein Posten möglich. Hafen und Posten können gemeinsam gebaut werden. Der Spieler wählt jedoch jeweils eine aktive Handelsroute. Ein Routenwechsel gilt ab dem nächsten Besuch und behält den bestehenden Besuchstakt bei.
+
+Der Posten wird auf Bibliotheksstufe 2 erforschbar. Die folgenden Ausbauten setzen jeweils die vorherige Postenstufe und ihre eigene Forschung voraus. Die Karawane bleibt wie das Schiff 60 Spielsekunden und ist dann 5 Minuten unterwegs. Preise und automatische Handelsregeln gelten für beide Routen.
+
+| Bibliothek | Karawanenposten | Forschungskosten | Bau oder Ausbau | Händlerbudget | Vorrat je Ware |
+| --- | --- | --- | --- | ---: | --- |
+| 2 | 1 | 32 Holz, 24 Stein | 22 Holz, 18 Stein, 15 Gold, 2 Bretter | 65 Gold | Halber Grundvorrat |
+| 3 | 2 | 42 Holz, 32 Stein | 20 Holz, 18 Stein, 12 Gold, 3 Bretter, 2 Nägel | 90 Gold | Halber Grundvorrat + 1 |
+| 4 | 3 | 54 Holz, 42 Stein, 18 Gold, 2 Papier | 24 Holz, 22 Stein, 16 Gold, 4 Bretter, 3 Nägel, 2 Dachziegel | 115 Gold | Halber Grundvorrat + 2 |
+| 5 | 4 | 66 Holz, 52 Stein, 26 Gold, 3 Papier | 28 Holz, 26 Stein, 20 Gold, 5 Bretter, 4 Nägel, 3 Dachziegel, 2 Fenster | 140 Gold | Halber Grundvorrat + 3 |
+
+Der halbe Grundvorrat wird auf ganze Einheiten abgerundet. Das Sortiment öffnet sich wie beim Hafen passend zur erforderlichen Bibliotheksstufe. Die erste Karawane handelt also bereits mit Brettern und führt pro Besuch fünf Einheiten mit. Ihre Ausbauten machen nach und nach auch Papier, Dachziegel und Fenster handelbar. Der Hafen hat bei gleichem Fortschritt mehr Ware und ein höheres Budget.
 
 ## Grafiken
 
