@@ -183,6 +183,15 @@ async function run(device) {
     check(name, `build tabs share one height (${[...new Set(heights)].join(', ')} px)`, heights.length === 6 && new Set(heights).size === 1);
     check(name, 'build bar on screen without scrolling', await page.$eval('#buildbar', (b) => b.scrollWidth <= b.clientWidth + 1) && (await inView(page, '#buildbar')));
 
+    // The hammer button folds the bar down to itself and opens it again.
+    const barWidth = (await page.locator('#buildbar').boundingBox())?.width ?? 0;
+    await page.click('#buildbar .build-toggle');
+    const folded = (await page.locator('#buildbar').boundingBox())?.width ?? 0;
+    check(name, `build bar folds to its button (${Math.round(folded)} px)`, (await page.locator('#buildbar .build-tab').first().isHidden()) && folded < 80 && folded < barWidth);
+    await shot('3a-bar-folded');
+    await page.click('#buildbar .build-toggle');
+    check(name, 'build bar opens again', await page.locator('#buildbar .build-tab').first().isVisible());
+
     // Build menu: a category opens its buildings with what they make and need.
     await page.click('#buildbar [data-cat="raw"]');
     await page.waitForSelector('#buildmenu:not([hidden]) .card-btn');
@@ -283,18 +292,18 @@ async function run(device) {
     await page.waitForSelector('#menu:not([hidden])');
     check(name, touch ? 'menu shows touch controls' : 'menu shows keyboard controls', await page.locator(touch ? 'dl.for-touch' : 'dl.for-keys').isVisible());
     check(name, 'menu hides the other controls', await page.locator(touch ? 'dl.for-keys' : 'dl.for-touch').isHidden());
+    // The menu opens the encyclopedia, at the page that was open last.
+    await page.locator('#menu-help').scrollIntoViewIfNeeded();
+    await page.click('#menu-help');
+    await page.waitForSelector('#help:not([hidden])');
+    check(name, 'menu opens the encyclopedia where it was left', ((await help.locator('h1').textContent().catch(() => '')) ?? '') === 'Woodcutter');
+    await page.click('#help-close');
+    await page.waitForSelector('#help', { state: 'hidden' });
+    check(name, 'closing the encyclopedia returns to the menu', await page.locator('#menu').isVisible());
     await page.locator('#menu-close').scrollIntoViewIfNeeded();
     check(name, 'Back to the game reachable', await page.locator('#menu-close').isVisible());
     await shot('8-menu');
     await page.click('#menu-close');
-
-    // The book button in the top bar opens the encyclopedia's start page.
-    check(name, 'encyclopedia button on screen', await inView(page, '#help-btn'));
-    await page.click('#help-btn');
-    await page.waitForSelector('#help:not([hidden])');
-    check(name, 'encyclopedia keeps the page that was open', ((await help.locator('h1').textContent().catch(() => '')) ?? '') === 'Woodcutter');
-    await page.click('#help-close');
-    await page.waitForSelector('#help', { state: 'hidden' });
 
     check(name, 'no sideways scrolling', !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   } catch (e) {

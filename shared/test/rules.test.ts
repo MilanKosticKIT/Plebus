@@ -60,16 +60,16 @@ describe('balance from the spreadsheet', () => {
   it('has the documented costs', () => {
     expect(costFor('woodcutter', 1)).toEqual({ stone: 12, money: 10 });
     // The first upgrade costs 5 of each, every further level 5 more.
-    expect(costFor('woodcutter', 2)).toEqual({ stone: 5, money: 5 });
-    expect(costFor('woodcutter', 3)).toEqual({ stone: 10, money: 10, boards: 2 });
+    expect(costFor('woodcutter', 2)).toEqual({ stone: 5, money: 5, boards: 2 });
+    expect(costFor('woodcutter', 3)).toEqual({ stone: 10, money: 10, boards: 3, nails: 2 });
     expect(costFor('woodcutter', 5)).toEqual({ stone: 20, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 });
     expect(costFor('quarry', 1)).toEqual({ wood: 12, money: 10 });
-    expect(costFor('fishery', 2)).toEqual({ wood: 5, stone: 5, money: 5 });
+    expect(costFor('fishery', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 2 });
     expect(costFor('house', 1)).toEqual({ wood: 10, stone: 10 });
     expect(costFor('warehouse', 1)).toEqual({ wood: 10, stone: 10, money: 10 });
-    expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5 });
-    expect(costFor('house', 4)).toEqual({ wood: 15, stone: 15, boards: 4, nails: 2 });
-    expect(costFor('sawmill', 3)).toEqual({ wood: 10, stone: 8, money: 6, boards: 2 });
+    expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 2 });
+    expect(costFor('house', 4)).toEqual({ wood: 15, stone: 15, boards: 4, nails: 3, tiles: 2 });
+    expect(costFor('sawmill', 3)).toEqual({ wood: 10, stone: 8, money: 6, boards: 3, nails: 2 });
   });
 
   it('makes level times as much as level 1: 10 s at level 1, 2 s at level 5', () => {
@@ -153,8 +153,10 @@ describe('production', () => {
     expect(player.stock.wood).toBe(0);
     advance(world, 1);
     expect(player.stock.wood).toBe(1);
-    upgrade(world, 'p1', 1);
-    advance(world, 9_000);
+    player.libraryLevel = 1; // without a library buildings stay at level 1
+    player.stock.boards = 2;
+    expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
+    advance(world, 5_000);
     expect(player.stock.wood).toBe(2);
   });
 

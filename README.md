@@ -38,13 +38,14 @@ To delete everything including saves: `docker compose down -v`.
 | --- | --- |
 | Build bar | Open a category (raw materials, food, living, storage), pick a building; click on the map to place (stays active) |
 | `1`–`9` | Pick a building directly (workshops through the build bar) |
+| `B` / hammer button | Fold the build bar away or open it again |
 | Right click / `Esc` / ✕ | Cancel placing / deselect; `Esc` closes the build menu, with nothing selected it opens the menu |
 | Click a building | Show its details |
 | `U` / `P` / `Del` | Upgrade / pause or resume / demolish (press twice) the selected building |
 | Drag, mouse wheel, `+` `-` | Pan, zoom; `H` centres on your buildings |
 | `S` | Statistics: production and use per resource, every player |
 | `R` / `M` | Research book of your library / market of your harbor |
-| `E`, book button, `?` in a panel | Encyclopedia: every building, good and research with numbers and charts |
+| `E`, Menu → Encyclopedia, `?` in a panel | Encyclopedia: every building, good and research with numbers and charts |
 | Touch | Tap shows the spot, a second tap or Build places it; drag and pinch to pan and zoom |
 
 ## Rules
@@ -70,10 +71,11 @@ To delete everything including saves: `docker compose down -v`.
   nothing is eaten, paid or gained.
 - The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
   Everyone is told, and the game goes on. With both goals off the game is endless.
-- Ordinary buildings go up to level 2 at first. Once a player had 100 residents, they can build one **library**
-  (5 levels). Library level 2 allows building level 3, level 3 allows 4 and level 5 allows 5; each opens research,
-  paid at once in wood and stone, later also gold and paper. Upgrades to level 3 also cost boards, to 4 nails,
-  to 5 roof tiles and windows. Research and the level limit stay when the library is demolished.
+- Ordinary buildings stay at level 1 at first. Once a player had 100 residents, they can build one **library**
+  (5 levels). Library levels 1 to 4 each allow one more building level (up to 5) and the research for the material
+  it needs: upgrades from level 2 cost boards (sawmill, library 1), from 3 nails (library 2), from 4 roof tiles
+  (library 3), level 5 windows (library 4). Research is paid at once in wood and stone, later also gold and paper.
+  Library level 5 brings improvements: **Replanting** lets a woodcutter plant clearings in its reach by itself. Research and the level limit stay when the library is demolished.
 - **Workshops** (researched in the library) turn goods into building materials: sawmill (2 wood → 1 board),
   iron mine (next to mountains), smithy (1 iron → 2 nails), paper mill (2 wood → 1 paper), brickworks
   (2 wood → 2 roof tiles), glassworks (2 wood + 1 stone → 1 glass), window workshop (1 glass + 1 iron → 1 window).
@@ -83,7 +85,7 @@ To delete everything including saves: `docker compose down -v`.
   harbor level (5 levels, each researched). Prices are fixed and selling pays less than buying. Auto-sell sells
   surplus on arrival, keeping the higher of its minimum and your reserve. The market keeps a log of the last 100
   trades per player.
-- The **caravan post** (researched from library level 2, 4 levels) keeps 2×2 free land beside it for the wagon
+- The **caravan post** (researched from library level 1, 5 levels) keeps 2×2 free land beside it for the wagon
   (west if possible) and brings the same trader by land: half the goods,
   a smaller budget, and the goods of a harbor one level higher. With both built you choose the route; a change
   applies from the next visit and keeps the trader's times.

@@ -7,14 +7,23 @@ download. Patch releases (`x.y.z`) are for fixes.
 
 ## 1.1.0 – unreleased
 
-Balancing: five building levels, every level is worth as much as a new building.
+Balancing: five building levels, every level is worth as much as a new building, and every
+library level brings something.
 
-- Ordinary buildings go up to level 5 (was 10), with one picture per level.
+- Every building goes up to level 5: ordinary ones (was 10), library, harbor market and now also the
+  caravan post (new research Caravan guild, library 5). The caravan research moved one library level
+  down, parallel to the harbor.
 - Level L produces L times as much as level 1 (level 5: 5×); before, each level was only 1 s faster.
 - The first upgrade costs 5 of each resource (workshops a little more), every further level adds
   that again: upgrading is now about as good as building a second one.
-- Upgrades to level 3 need boards (library 2), to 4 nails (library 3), to 5 roof tiles and
-  windows (library 5).
+- Without a library buildings stay at level 1. Library levels 1 to 4 each allow one more level
+  and research the material it needs: level 2 boards (sawmill, library 1), level 3 nails
+  (library 2), level 4 roof tiles (library 3), level 5 windows (library 4). The workshops'
+  research moved one library level down accordingly.
+- Library level 5 brings improvements; the first is **Replanting**: a woodcutter can plant the
+  clearings in its reach by itself once nothing is left to fell (switch in its panel).
+- The encyclopedia moved from the top bar into the pause menu (key E and the panel's ? stay).
+- The build bar folds away to a hammer button (click it or press B) and opens again, like in Anno.
 - Saved games: buildings above level 5 become level 5.
 
 ## 1.0.0 – 2026-11-27

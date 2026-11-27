@@ -279,6 +279,29 @@ export function closeBuildMenu(): void {
 
 export const isBuildMenuOpen = () => openCategory !== null;
 
+const BAR_KEY = 'plebus.buildbar';
+const HAMMER = `<svg class="when-closed" viewBox="0 0 24 24"><g transform="rotate(45 12 12)" fill="currentColor"><rect x="5.5" y="2.5" width="13" height="5.5" rx="1.2"/><rect x="10.6" y="7.5" width="2.8" height="14" rx="1.4" opacity=".8"/></g></svg>`;
+const CHEVRON = `<svg class="when-open" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const isBuildBarOpen = () => !$('buildbar').classList.contains('collapsed');
+
+/** Shows the category tabs, or folds the bar down to its build button (like in Anno). */
+export function setBuildBarOpen(open: boolean): void {
+  const bar = $('buildbar');
+  bar.classList.toggle('collapsed', !open);
+  const toggle = bar.querySelector<HTMLElement>('.build-toggle');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.title = open ? 'Hide the build bar (B)' : 'Build (B)';
+  }
+  if (!open) closeBuildMenu();
+  try {
+    localStorage.setItem(BAR_KEY, open ? 'open' : 'closed');
+  } catch {
+    // Without storage the bar just opens again next time.
+  }
+}
+
 /**
  * Builds the category bar once; updateBuildBar keeps it current. A category opens its
  * buildings above the bar (onOpen); picking one starts placing it and closes the menu.
@@ -291,14 +314,24 @@ export function createBuildBar(
 ): void {
   buildingIcons = icons;
   const bar = $('buildbar');
-  bar.innerHTML = CATEGORIES.map(
-    (c) => `
+  bar.innerHTML =
+    `<button class="build-toggle" type="button" aria-label="Build bar" aria-expanded="true">${HAMMER}${CHEVRON}</button>` +
+    CATEGORIES.map(
+      (c) => `
       <button class="build-tab" data-cat="${c.id}" title="${c.name}">
         <img src="${icons[c.types[0]!]}" alt="" />
         <span>${c.name}</span>
       </button>`,
-  ).join('');
+    ).join('');
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(BAR_KEY);
+  } catch {
+    // Private mode or blocked storage: start open.
+  }
+  setBuildBarOpen(stored !== 'closed');
   bar.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.build-toggle')) return setBuildBarOpen(!isBuildBarOpen());
     const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
     if (!tab) return;
     const category = tab.dataset.cat as Category;
@@ -379,6 +412,7 @@ export type PanelAction =
   | 'market'
   | 'priority'
   | 'fullCut'
+  | 'autoPlant'
   | 'plant'
   | 'reserves'
   | 'help';
@@ -429,6 +463,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       ['Produces', `<span class="goods">${RESOURCE_ICONS.wood}</span> / ${per / 1000} s`],
       ['Forest in reach', `${reachableWood(world, b)} ${RESOURCE_ICONS.wood} to fell`],
       ['Mode', b.fullCut ? 'Full cut: fells cells bare' : `Sustainable: leaves ${SUSTAINABLE_WOOD_LEFT} wood per cell`],
+      ...(owner.research.includes('replanting') ? [['Replanting', b.autoPlant ? 'Automatic: plants clearings when nothing is left' : 'By hand'] as [string, string]] : []),
       ['Status', status],
     ];
   }
@@ -509,7 +544,11 @@ export function renderPanel(
     const woodcutter =
       b.type === 'woodcutter'
         ? `<button class="action" data-action="fullCut">${b.fullCut ? 'Switch to sustainable' : 'Switch to full cut'}</button>
-           <button class="action primary-action" data-action="plant" ${b.plantingMs ? 'disabled' : ''}>Plant trees <span class="cost">${RESOURCE_ICONS.wood}1</span></button>`
+           <button class="action primary-action" data-action="plant" ${b.plantingMs ? 'disabled' : ''}>Plant trees <span class="cost">${RESOURCE_ICONS.wood}1</span></button>${
+             me.research.includes('replanting')
+               ? `<button class="action" data-action="autoPlant">${b.autoPlant ? 'Stop replanting by itself' : 'Replant by itself'}</button>`
+               : ''
+           }`
         : '';
     const workshop =
       isProducer(b) && Object.keys(RECIPES[b.type].inputs).length

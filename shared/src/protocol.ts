@@ -30,6 +30,7 @@ export type ClientMessage =
   | { t: 'setReserve'; resource: Resource; amount: number }
   | { t: 'priority'; id: number }
   | { t: 'fullCut'; id: number }
+  | { t: 'autoPlant'; id: number }
   /** The woodcutter `id` plants trees on the cell (x, y). */
   | { t: 'reforest'; id: number; x: number; y: number }
   /** Replaces the running game for everyone (the running game is autosaved first). */

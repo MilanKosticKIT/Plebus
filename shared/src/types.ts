@@ -92,7 +92,12 @@ export type TechId =
   | 'caravanPost'
   | 'caravanRoutes'
   | 'caravanserai'
-  | 'tradeLeague';
+  | 'tradeLeague'
+  | 'caravanGuild'
+  | 'replanting';
+
+/** Improvements researched in the library (level 5) that change how buildings work. */
+export type Improvement = 'replanting';
 
 interface BuildingBase {
   id: number;
@@ -115,6 +120,8 @@ export interface Producer extends BuildingBase {
   priority?: boolean;
   /** Woodcutter: may clear forest cells completely instead of leaving some wood standing. */
   fullCut?: boolean;
+  /** Woodcutter (after the Replanting research): plants clearings in its reach by itself. */
+  autoPlant?: boolean;
   /** Woodcutter: no forest with wood in reach, so it gathers slowly. */
   slow?: boolean;
   /** Woodcutter: game time left of a planting, during which it does not fell. */

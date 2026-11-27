@@ -577,6 +577,18 @@ export function togglePriority(world: World, playerId: string, buildingId: numbe
 }
 
 /** Woodcutter: switches between sustainable felling and full cut. */
+/** Switches automatic replanting of a woodcutter on or off (needs the Replanting research). */
+export function toggleAutoPlant(world: World, playerId: string, buildingId: number): Result {
+  const player = findPlayer(world, playerId);
+  if (!player) return fail('Unknown player');
+  const building = findOwnBuilding(world, playerId, buildingId);
+  if ('ok' in building) return building;
+  if (building.type !== 'woodcutter') return fail('Only woodcutters plant trees');
+  if (!player.research.includes('replanting')) return fail('Research Replanting in the library');
+  building.autoPlant = !building.autoPlant;
+  return OK;
+}
+
 export function toggleFullCut(world: World, playerId: string, buildingId: number): Result {
   const building = findOwnBuilding(world, playerId, buildingId);
   if ('ok' in building) return building;
@@ -636,11 +648,30 @@ export function demolish(world: World, playerId: string, buildingId: number): Re
 }
 
 /** The woodcutter fells in its reach, or gathers slowly without forest; it rests while planting. */
+/**
+ * Replanting: a woodcutter with nothing left to fell plants the nearest clearing in its
+ * reach, as a player would (1 wood above the reserve, the woodcutter rests meanwhile).
+ */
+function autoPlant(world: World, player: Player, producer: Producer): boolean {
+  if (!producer.autoPlant || !player.research.includes('replanting')) return false;
+  if (nextTree(world, producer) !== undefined || !canAffordAuto(player, PLANTING_COST)) return false;
+  const spot = workArea(world, producer)
+    .filter(({ cell }) => plantLock(world, cell) === undefined)
+    .sort((a, b) => a.dist - b.dist || a.cell - b.cell)[0];
+  if (!spot) return false;
+  pay(player, PLANTING_COST);
+  plant(world, spot.cell, PLANTING_MS);
+  producer.plantingMs = PLANTING_MS;
+  producer.progressMs = 0;
+  return true;
+}
+
 function runWoodcutter(world: World, player: Player, producer: Producer, dt: number): void {
   if (producer.plantingMs) {
     producer.plantingMs = Math.max(0, producer.plantingMs - dt);
     return;
   }
+  if (autoPlant(world, player, producer)) return;
   const capacity = storageCapacity(world, player.id);
   producer.progressMs += dt;
   for (;;) {

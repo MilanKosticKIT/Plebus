@@ -108,13 +108,14 @@ describe('library', () => {
     expect(world.buildings[0]!.level).toBe(3);
   });
 
-  it('allows level 3 from library 2, level 4 from library 3 and level 5 from library 5', () => {
-    expect([0, 1, 2, 3, 4, 5].map(levelLimit)).toEqual([2, 2, 3, 4, 4, 5]);
-    expect([1, 2, 3, 4, 5].map(libraryFor)).toEqual([0, 0, 2, 3, 5]);
+  it('allows one more building level with each of the library levels 1 to 4', () => {
+    expect([0, 1, 2, 3, 4, 5].map(levelLimit)).toEqual([1, 2, 3, 4, 5, 5]);
+    expect([1, 2, 3, 4, 5].map(libraryFor)).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it('costs building materials on upgrades above level 2', () => {
-    expect(costFor('house', 3)).toEqual({ wood: 10, stone: 10, boards: 2 });
+  it('costs building materials on every upgrade', () => {
+    expect(costFor('house', 2)).toEqual({ wood: 5, stone: 5, boards: 2 });
+    expect(costFor('house', 3)).toEqual({ wood: 10, stone: 10, boards: 3, nails: 2 });
     expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70 });
     expect(costFor('harbor', 3)).toEqual(HARBOR_LEVELS[3]!.cost);
   });
@@ -126,8 +127,7 @@ describe('research', () => {
     expect(research(world, 'p1', 'sawmill')).toEqual({ ok: false, error: 'Build a library first' });
     player.libraryOpen = true;
     build(world, 'p1', 'library', 2, 3);
-    expect(research(world, 'p1', 'sawmill')).toEqual({ ok: false, error: 'Needs library level 2' });
-    upgrade(world, 'p1', 1);
+    expect(research(world, 'p1', 'brickworks')).toEqual({ ok: false, error: 'Needs library level 3' });
     upgrade(world, 'p1', 1);
     expect(research(world, 'p1', 'smithy')).toEqual({ ok: false, error: 'Research Iron mine first' });
     const wood = player.stock.wood;
@@ -137,7 +137,7 @@ describe('research', () => {
   });
 
   it('unlocks building a workshop', () => {
-    const { world } = withLibrary(2);
+    const { world } = withLibrary(1);
     expect(build(world, 'p1', 'sawmill', 6, 3)).toEqual({ ok: false, error: 'Research Sawmill in the library' });
     research(world, 'p1', 'sawmill');
     expect(build(world, 'p1', 'sawmill', 6, 3)).toEqual({ ok: true });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CARAVAN_LEVELS,
   EMPTY_STOCK,
   FOREST_REGROWTH_MS,
   PLANTING_MS,
@@ -12,6 +13,7 @@ import {
   build,
   buildingAt,
   checkPlacement,
+  costFor,
   demolish,
   reachableWood,
   reforest,
@@ -19,8 +21,11 @@ import {
   setAutoSell,
   setReserve,
   setRoute,
+  toggleAutoPlant,
   toggleFullCut,
   togglePriority,
+  techForLevel,
+  traderOffer,
   trade,
   upgrade,
   upgradeSavedWorld,
@@ -107,7 +112,9 @@ describe('woodcutter and forest', () => {
   it('gathers slowly without usable forest, at any level', () => {
     const { world, player } = setup(['....', '....', '....']);
     build(world, 'p1', 'woodcutter', 0, 0);
-    upgrade(world, 'p1', 1);
+    player.libraryLevel = 1;
+    player.stock.boards = 2;
+    expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
     advance(world, SLOW_GATHER_MS - 1);
     expect(player.stock.wood).toBe(0);
     advance(world, 1);
@@ -162,6 +169,56 @@ describe('woodcutter and forest', () => {
     expect(reforest(world, 'p1', 1, 1, 1)).toEqual({ ok: false, error: "Out of the woodcutter's reach" }); // own footprint
     setReserve(world, 'p1', 'wood', 5);
     expect(reforest(world, 'p1', 1, 2, 0)).toEqual({ ok: false, error: 'Not enough wood above your reserve' });
+  });
+});
+
+describe('replanting (library 5)', () => {
+  it('needs the research', () => {
+    const { world, player } = setup();
+    build(world, 'p1', 'woodcutter', 2, 2);
+    expect(toggleAutoPlant(world, 'p1', 1)).toEqual({ ok: false, error: 'Research Replanting in the library' });
+    player.research.push('replanting');
+    expect(toggleAutoPlant(world, 'p1', 1)).toEqual({ ok: true });
+    expect((world.buildings[0] as Producer).autoPlant).toBe(true);
+  });
+
+  it('plants the nearest clearing once nothing is left to fell, and fells again when it has grown', () => {
+    const { world, player, cell } = setup(['..f.', '....', '....']);
+    build(world, 'p1', 'woodcutter', 0, 1);
+    player.research.push('replanting');
+    toggleAutoPlant(world, 'p1', 1);
+    player.stock.wood = 0;
+    // Felling down to the sustainable 2 wood: six units, then nothing is left to fell.
+    advance(world, 60_000);
+    expect(woodAt(world, cell(2, 0))).toBe(2);
+    expect(player.stock.wood).toBe(6);
+    advance(world, 200);
+    const woodcutter = world.buildings[0] as Producer;
+    expect(woodcutter.plantingMs).toBeGreaterThan(0);
+    expect(player.stock.wood).toBe(5); // 1 wood for the planting
+    // The nearest free clearing: a cell next to the footprint, not the forest cell.
+    const planted = Object.keys(world.forest).map(Number).filter((c) => world.forest[c]!.plantMs !== undefined);
+    expect(planted).toHaveLength(1);
+    expect(planted[0]).not.toBe(cell(2, 0));
+    advance(world, PLANTING_MS);
+    expect(woodAt(world, planted[0]!)).toBe(4);
+  });
+
+  it('does not plant when switched off, or without wood above the reserve', () => {
+    const { world, player } = setup(['....', '....', '....']);
+    build(world, 'p1', 'woodcutter', 0, 0);
+    player.research.push('replanting');
+    player.stock.wood = 3;
+    advance(world, 1_000);
+    expect((world.buildings[0] as Producer).plantingMs).toBeFalsy();
+    toggleAutoPlant(world, 'p1', 1);
+    setReserve(world, 'p1', 'wood', 3);
+    advance(world, 1_000);
+    expect((world.buildings[0] as Producer).plantingMs).toBeFalsy();
+    setReserve(world, 'p1', 'wood', 0);
+    advance(world, 1_000);
+    expect((world.buildings[0] as Producer).plantingMs).toBeGreaterThan(0);
+    expect(player.stock.wood).toBe(2);
   });
 });
 
@@ -244,8 +301,8 @@ describe('workshop priority', () => {
 });
 
 describe('caravan post', () => {
-  it('is researched at library 2 and trades inland with half the supply', () => {
-    const { world, player } = town(2);
+  it('is researched at library 1 and trades inland with half the supply', () => {
+    const { world, player } = town(1);
     expect(build(world, 'p1', 'caravan', 4, 2)).toEqual({ ok: false, error: 'Research Caravan post in the library' });
     research(world, 'p1', 'caravanPost');
     expect(build(world, 'p1', 'caravan', 4, 2)).toEqual({ ok: true });
@@ -260,6 +317,14 @@ describe('caravan post', () => {
     player.stock.boards = 0;
     expect(trade(world, 'p1', 'boards', 1)).toEqual({ ok: true });
     expect(upgrade(world, 'p1', 2)).toEqual({ ok: false, error: 'Research Caravan routes in the library' });
+  });
+
+  it('goes up to level 5 like every building and then trades every good', () => {
+    expect(costFor('caravan', 5)).toEqual(CARAVAN_LEVELS[5]!.cost);
+    expect(techForLevel('caravan', 5)).toBe('caravanGuild');
+    const offer = traderOffer('caravan', 5);
+    expect(offer.budget).toBe(CARAVAN_LEVELS[5]!.budget);
+    expect(Object.keys(offer.stock).sort()).toEqual(Object.keys(traderOffer('harbor', 5).stock).sort());
   });
 
   it('switches the route from the next visit on, keeping the rhythm', () => {

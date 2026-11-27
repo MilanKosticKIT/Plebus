@@ -1,5 +1,5 @@
 // Names shown to players, shared so that server error messages and the client agree.
-import type { BuildingType, Resource, TechId } from './types.ts';
+import type { BuildingType, Improvement, Resource, TechId } from './types.ts';
 
 export const BUILDING_NAMES: Record<BuildingType, string> = {
   woodcutter: 'Woodcutter',
@@ -52,6 +52,14 @@ export const TECH_NAMES: Record<TechId, string> = {
   caravanRoutes: 'Caravan routes',
   caravanserai: 'Caravanserai',
   tradeLeague: 'Trade league',
+  caravanGuild: 'Caravan guild',
+  replanting: 'Replanting',
+};
+
+/** What an improvement does, for the research book and the encyclopedia. */
+export const IMPROVEMENT_TEXT: Record<Improvement, string> = {
+  replanting:
+    'Woodcutters can replant by themselves: switched on, a woodcutter with nothing left to fell plants the nearest clearing in its reach (1 wood, it rests meanwhile).',
 };
 
 /** One line on what each building is for (build menu, encyclopedia). */
@@ -62,14 +70,14 @@ export const BUILDING_TEXT: Record<BuildingType, string> = {
   farm: 'Bread for your houses.',
   house: 'Home for your residents. They eat fish or bread and pay money.',
   warehouse: 'More room for every good.',
-  library: 'Its levels let ordinary buildings go higher, up to level 5, and open new research.',
+  library: 'Library levels 1 to 4 each let ordinary buildings go one level higher; every level opens new research.',
   harbor: 'A trader ship calls every few minutes: buy what you lack, sell what you have too much of.',
   caravan: 'The same trader by land, for towns away from the sea: smaller budget, half the goods. You choose which post the trader visits.',
-  sawmill: 'Boards for upgrades from level 3.',
+  sawmill: 'Boards for upgrades from level 2.',
   mine: 'Iron for the smithy and the window workshop.',
-  smithy: 'Nails for upgrades from level 4.',
+  smithy: 'Nails for upgrades from level 3.',
   papermill: 'Paper for the later research.',
-  brickworks: 'Roof tiles for upgrades to level 5.',
+  brickworks: 'Roof tiles for upgrades from level 4.',
   glassworks: 'Glass for the window workshop.',
-  windowworks: 'Windows for upgrades to level 5.',
+  windowworks: 'Windows for upgrades to level 5, the top trade posts and the library\'s improvements.',
 };
