@@ -89,6 +89,46 @@ portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locall
 Roll back: pin the old tag in infra/gitops `apps/plebus/deployment.yaml` (README there). Anyone who
 can reach the page may start, load and save games, so it stays off the internet.
 
+### GitHub and GitLab
+
+GitHub (`MilanKosticKIT/Plebus`, branch `master`) is where cloud sessions work; GitLab `misc/plebus`
+(branch `main`) tests and deploys. Nothing syncs by itself, so changes go both ways by hand. In a clone
+with `origin` = GitLab and `github` = GitHub
+(`git remote add github https://github.com/MilanKosticKIT/Plebus.git`):
+
+```sh
+# 1. Fetch both sides
+git fetch origin
+git fetch github
+
+# 2. Branch from GitLab main and merge GitHub master into it
+git switch -c feature/github-sync origin/main
+git merge github/master            # on conflicts: fix the files, git add, git commit
+
+# 3. Optional: check locally
+npm ci && npm run typecheck && npm test
+
+# 4. Push to GitLab, open the merge request and merge it once the pipeline is green
+git push origin HEAD:refs/heads/feature/github-sync \
+  -o merge_request.create -o merge_request.target=main \
+  -o merge_request.merge_when_pipeline_succeeds \
+  -o merge_request.remove_source_branch
+```
+
+There is no separate deploy step: the merge runs the `main` pipeline, `release` tags the image and
+Flux rolls it out. Instead of the push options, the merge request can also be merged in GitLab.
+
+Afterwards bring GitHub up to date with the merged state:
+
+```sh
+git fetch origin
+git push github origin/main:master
+```
+
+That push needs a GitHub login: user name and a token as password, or an SSH key with write access
+on the repository (*Settings → Deploy keys*) and `git@github.com:MilanKosticKIT/Plebus.git` as the
+`github` remote. Never put the token into the remote URL, it would end up in `.git/config`.
+
 ## Develop
 
 ```bash
