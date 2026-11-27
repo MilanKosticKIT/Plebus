@@ -29,7 +29,9 @@ import { Connection, sessions } from './net.ts';
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
 import {
+  closeBuildMenu,
   createBuildBar,
+  isBuildMenuOpen,
   escapeHtml,
   renderPanel,
   renderStats,
@@ -109,6 +111,8 @@ const scene = await Scene.create($('stage'), {
   canPlace,
   onClick(x, y, touch) {
     if (screen !== 'game') return;
+    // A tap on the map closes the build menu, like stepping away from it.
+    if (isBuildMenuOpen()) return closeBuildMenu();
     if (placing) {
       // A finger has no hover: the first tap shows the spot, the second one builds.
       if (touch && (pending?.x !== x || pending?.y !== y)) setPending({ x, y });
@@ -136,7 +140,16 @@ const scene = await Scene.create($('stage'), {
 const icons = Object.fromEntries(
   await Promise.all(BUILDING_TYPES.map(async (t) => [t, await scene.iconFor(t)] as const)),
 ) as Record<BuildingType, string>;
-createBuildBar(icons, (type) => setPlacing(placing === type ? null : type));
+createBuildBar(
+  icons,
+  (type) => setPlacing(type),
+  () => {
+    // A category opened: whatever was selected or being placed steps aside.
+    setPlacing(null);
+    select(null);
+  },
+);
+$('placing-stop').addEventListener('click', () => setPlacing(null));
 // The info panel and toasts sit above the build bar, whose height depends on the screen.
 new ResizeObserver(() => {
   document.documentElement.style.setProperty('--buildbar-h', `${$('buildbar').offsetHeight}px`);
@@ -151,6 +164,7 @@ function showScreen(next: Screen): void {
   closeStats();
   for (const id of ['top', 'buildbar', 'zoom']) $(id).hidden = next !== 'game';
   if (next !== 'game') {
+    closeBuildMenu();
     $('panel').hidden = true;
     showTip(undefined, 0, 0);
     setPlacing(null);
@@ -516,6 +530,7 @@ $('panel').addEventListener('click', (e) => {
 function openStats(playerId: string | undefined = myId): void {
   if (!playerId) return;
   setPlacing(null);
+  closeBuildMenu();
   statsFor = playerId;
   $('stats').hidden = false;
   renderStatsView();
@@ -570,6 +585,7 @@ $('speed').addEventListener('click', (e) => {
 function openMenu(): void {
   setPlacing(null);
   closeStats();
+  closeBuildMenu();
   const name = $<HTMLInputElement>('save-name');
   name.value = `${MAP_TYPE_NAMES[world.settings.mapType]} ${new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`;
   $('menu').hidden = false;
@@ -605,9 +621,12 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 's' || e.key === 'S') return openStats();
   const type = BUILDING_TYPES[Number(e.key) - 1];
-  if (type) setPlacing(placing === type ? null : type);
-  else if (e.key === 'Escape') {
-    if (placing) setPlacing(null);
+  if (type) {
+    closeBuildMenu();
+    setPlacing(placing === type ? null : type);
+  } else if (e.key === 'Escape') {
+    if (isBuildMenuOpen()) closeBuildMenu();
+    else if (placing) setPlacing(null);
     else if (selectedId !== null) select(null);
     else openMenu();
   } else if (e.key === 'u' || e.key === 'U') act('upgrade');

@@ -36,11 +36,14 @@ To delete everything including saves: `docker compose down -v`.
 
 | Input | Action |
 | --- | --- |
-| `1`–`6` or build bar | Choose a building; click on the map to place (stays active) |
-| Right click / `Esc` | Cancel placing / deselect; `Esc` with nothing selected opens the menu |
+| Build bar | Open a category (raw materials, food, living, storage), pick a building; click on the map to place (stays active) |
+| `1`–`6` | Pick a building directly |
+| Right click / `Esc` / ✕ | Cancel placing / deselect; `Esc` closes the build menu, with nothing selected it opens the menu |
 | Click a building | Show its details |
 | `U` / `P` / `Del` | Upgrade / pause or resume / demolish (press twice) the selected building |
-| Drag, mouse wheel | Pan, zoom |
+| Drag, mouse wheel, `+` `-` | Pan, zoom; `H` centres on your buildings |
+| `S` | Statistics: production and use per resource, every player |
+| Touch | Tap shows the spot, a second tap or Build places it; drag and pinch to pan and zoom |
 
 ## Rules
 

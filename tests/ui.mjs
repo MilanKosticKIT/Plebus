@@ -175,21 +175,36 @@ async function run(device) {
     await page.fill('#name', name.slice(0, 16));
     await page.locator('#colors button:not(:disabled)').first().click();
     await page.click('#login-form button[type=submit]');
-    await page.waitForSelector('#buildbar:not([hidden]) .card-btn');
+    await page.waitForSelector('#buildbar:not([hidden]) .build-tab');
     await shot('3-game');
 
-    // Build bar: same height for every card; on the phone it scrolls and says so.
-    const heights = await page.$$eval('#buildbar .card-btn', (cards) => cards.map((c) => Math.round(c.getBoundingClientRect().height)));
-    check(name, `build bar cards share one height (${[...new Set(heights)].join(', ')} px)`, new Set(heights).size === 1);
-    const scrolls = await page.$eval('#buildbar', (b) => b.scrollWidth > b.clientWidth + 2);
-    if (scrolls) check(name, 'build bar fades where more cards are', await page.$eval('#buildbar', (b) => b.classList.contains('more-right')));
+    // Build bar: a tab per category, all on screen at the same height.
+    const heights = await page.$$eval('#buildbar .build-tab', (tabs) => tabs.map((t) => Math.round(t.getBoundingClientRect().height)));
+    check(name, `build tabs share one height (${[...new Set(heights)].join(', ')} px)`, heights.length === 4 && new Set(heights).size === 1);
+    check(name, 'build bar on screen without scrolling', await page.$eval('#buildbar', (b) => b.scrollWidth <= b.clientWidth + 1) && (await inView(page, '#buildbar')));
+
+    // Build menu: a category opens its buildings with what they make and need.
+    await page.click('#buildbar [data-cat="raw"]');
+    await page.waitForSelector('#buildmenu:not([hidden]) .card-btn');
+    check(name, 'build menu opens on screen', await inView(page, '#buildmenu'));
+    check(name, 'build menu shows woodcutter and quarry', (await page.locator('#buildmenu .card-btn').count()) === 2);
+    check(name, 'quarry says it needs mountains', ((await page.textContent('#buildmenu [data-type="quarry"] .needs')) ?? '').includes('mountains'));
+    if (!touch) {
+      await page.hover('#buildmenu [data-type="woodcutter"]');
+      check(name, 'hovering a card shows its chain', ((await page.textContent('#buildmenu .build-info h4')) ?? '') === 'Woodcutter');
+    }
+    await shot('3b-build-menu');
+    await page.click('#buildbar [data-cat="raw"]');
+    check(name, 'the same tab closes the menu', await page.locator('#buildmenu').isHidden());
 
     // Place a woodcutter.
     const spot = await inTurn(async () => {
       const before = await buildingCount(page);
       const spot = await freeSpot(page);
       check(name, 'a free spot near the middle', !!spot);
-      await page.locator('#buildbar [data-type="woodcutter"]').click();
+      await page.click('#buildbar [data-cat="raw"]');
+      await page.click('#buildmenu [data-type="woodcutter"]');
+      check(name, 'picking closes the menu and shows what is placed', (await page.locator('#buildmenu').isHidden()) && (await page.locator('#placing').isVisible()));
       await tap(spot);
       if (touch) {
         await page.waitForSelector('#confirm:not([hidden])', { timeout: 3000 }).catch(() => {});
@@ -207,9 +222,10 @@ async function run(device) {
     });
     check(name, 'confirm bar gone after building', await page.locator('#confirm').isHidden());
 
-    // Stop placing, open the building's panel (it shows once the state has the building).
-    await page.locator('#buildbar [data-type="woodcutter"]').click();
-    await page.waitForFunction(() => !document.querySelector('#buildbar .card-btn.active'));
+    // Stop placing with the pill's ✕, open the building's panel (it shows once the state has it).
+    check(name, 'placing pill on screen', await inView(page, '#placing'));
+    await page.click('#placing-stop');
+    await page.waitForSelector('#placing', { state: 'hidden' });
     await tap(spot);
     await page.waitForSelector('#panel:not([hidden])', { timeout: 3000 }).catch(() => {});
     check(name, 'panel opens and is fully on screen', (await page.locator('#panel').isVisible()) && (await inView(page, '#panel')));
