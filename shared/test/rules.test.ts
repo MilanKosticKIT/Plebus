@@ -17,9 +17,9 @@ import {
   type World,
 } from '../src/index.ts';
 
-/** Builds a world from rows: '.' grass, '~' ocean, '^' mountain. */
+/** Builds a world from rows: '.' grass, 'f' forest, '~' ocean, '^' mountain. */
 function worldFrom(rows: string[]): World {
-  const symbols: Record<string, Terrain> = { '.': 'grass', '~': 'ocean', '^': 'mountain' };
+  const symbols: Record<string, Terrain> = { '.': 'grass', f: 'forest', '~': 'ocean', '^': 'mountain' };
   const tiles = rows.flatMap((row) => [...row].map((c) => symbols[c]!));
   const settings = { seed: 0, mapType: 'island', mapSize: 'small', start: 'little', peopleGoal: 0, goldGoal: 0 } as const;
   return {
@@ -95,6 +95,12 @@ describe('placement', () => {
     expect(build(world, 'p1', 'woodcutter', 3, 2)).toEqual({ ok: true });
     expect(player.stock.stone).toBe(1000 - 12);
     expect(player.stock.money).toBe(1000 - 10);
+  });
+
+  it('allows construction on forest and mixed forest and grass footprints', () => {
+    const { world } = setup(['ff.f', 'fff.']);
+    expect(build(world, 'p1', 'woodcutter', 0, 0)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'house', 2, 0)).toEqual({ ok: true });
   });
 
   it('rejects mountains, ocean, the map border and overlaps', () => {

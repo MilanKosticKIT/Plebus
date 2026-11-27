@@ -12,7 +12,7 @@ describe('map generator', () => {
     expect(generateMap(W, H, 7, 'island')).not.toEqual(generateMap(W, H, 7, 'lakes'));
   });
 
-  // [type, min grass, min water, max water, min mountain]
+  // [type, min buildable land, min water, max water, min mountain]
   it.each([
     ['island', 0.35, 0.3, 0.6, 0.03],
     ['coast', 0.5, 0.2, 0.45, 0.04],
@@ -20,10 +20,11 @@ describe('map generator', () => {
     ['land', 0.75, 0.005, 0.08, 0.04],
   ] as [MapType, number, number, number, number][])(
     'has a playable mix of terrain for %s maps',
-    (type, minGrass, minWater, maxWater, minMountain) => {
+    (type, minBuildable, minWater, maxWater, minMountain) => {
       for (const seed of [1, 42, 777, 5829]) {
         const tiles = generateMap(W, H, seed, type);
-        expect(share(tiles, 'grass')).toBeGreaterThan(minGrass);
+        expect(share(tiles, 'grass') + share(tiles, 'forest')).toBeGreaterThan(minBuildable);
+        expect(share(tiles, 'forest')).toBeGreaterThan(0.03);
         expect(share(tiles, 'ocean')).toBeGreaterThan(minWater);
         expect(share(tiles, 'ocean')).toBeLessThan(maxWater);
         expect(share(tiles, 'mountain')).toBeGreaterThan(minMountain);
