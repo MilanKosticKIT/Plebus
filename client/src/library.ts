@@ -167,7 +167,7 @@ export function renderResearch(world: World, player: Player, library: Building |
     Array.from({ length: LIBRARY_MAX_LEVEL }, (_, i) => {
       const l = i + 1;
       const cls = l === level ? 'current' : l < level ? 'reached' : '';
-      return `<div class="tier ${cls}">${img(icons.library[i])}<div><b>Level ${l}</b><small>Levels ${levelLimit(l) - 1}–${levelLimit(l)}</small><small>${LIBRARY_LEVELS[l]!.material}</small></div></div>`;
+      return `<div class="tier ${cls}">${img(icons.library[i])}<div><b>Level ${l}</b><small>Buildings up to level ${levelLimit(l)}</small><small>${LIBRARY_LEVELS[l]!.material}</small></div></div>`;
     }).join(''),
   );
 

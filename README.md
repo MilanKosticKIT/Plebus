@@ -52,7 +52,9 @@ To delete everything including saves: `docker compose down -v`.
 - Buildings cover 2×2 grassland or forest cells. Mountains and water cannot be built on.
 - The first water cell that shares an edge with land is shallow. Shallow water is turquoise, and deep water is blue.
 - A **quarry** must share an edge with mountains, a **fishery** with water (ocean, lake or pond).
-- Woodcutter, quarry, fishery and farm make 1 unit every 10 s at level 1, 1 s faster per level (level 10: 1 s).
+- Woodcutter, quarry, fishery and farm make 1 unit every 10 s at level 1; level L works L times as fast (level 5: 2 s).
+  Buildings go up to level 5. The first upgrade costs 5 of each resource (workshops a little more), every
+  further level adds that again.
 - **Forest:** every forest cell holds 8 wood. A woodcutter fells free forest cells up to two steps from its
   footprint (water and mountains block the way), nearest first. In sustainable mode it leaves 2 wood per cell, in
   full cut it clears them. Cells with 1–7 wood regrow 1 wood every 90 s. Without forest in reach it gathers
@@ -69,9 +71,9 @@ To delete everything including saves: `docker compose down -v`.
 - The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
   Everyone is told, and the game goes on. With both goals off the game is endless.
 - Ordinary buildings go up to level 2 at first. Once a player had 100 residents, they can build one **library**
-  (5 levels). Each library level allows two more building levels (level 5: up to 10) and opens research,
-  paid at once in wood and stone, later also gold and paper. Upgrades from level 3 also cost boards, from 5 nails,
-  from 7 roof tiles and from 9 windows. Research and the level limit stay when the library is demolished.
+  (5 levels). Library level 2 allows building level 3, level 3 allows 4 and level 5 allows 5; each opens research,
+  paid at once in wood and stone, later also gold and paper. Upgrades to level 3 also cost boards, to 4 nails,
+  to 5 roof tiles and windows. Research and the level limit stay when the library is demolished.
 - **Workshops** (researched in the library) turn goods into building materials: sawmill (2 wood → 1 board),
   iron mine (next to mountains), smithy (1 iron → 2 nails), paper mill (2 wood → 1 paper), brickworks
   (2 wood → 2 roof tiles), glassworks (2 wood + 1 stone → 1 glass), window workshop (1 glass + 1 iron → 1 window).

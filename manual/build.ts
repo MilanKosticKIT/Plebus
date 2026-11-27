@@ -41,7 +41,6 @@ import {
   LIBRARY_LEVELS,
   LIBRARY_MAX_LEVEL,
   LIBRARY_RESIDENTS,
-  LEVELS_PER_LIBRARY_LEVEL,
   MAP_SIZES,
   MATERIAL_SURCHARGE,
   MAX_LEVEL,
@@ -309,10 +308,9 @@ function upgradeLevelsUsing(r: Resource): number[] {
 
 function artGallery(type: BuildingType): string {
   const n = artStages(type);
-  const perLevel = n === maxLevel(type);
-  const items = Array.from({ length: n }, (_, i) => {
-    const level = perLevel ? i + 1 : i * 2 + 1;
-    const label = perLevel ? `Level ${level}` : `Levels ${level}–${Math.min(level + 1, maxLevel(type))}`;
+  const items = Array.from({ length: Math.min(n, maxLevel(type)) }, (_, i) => {
+    const level = i + 1;
+    const label = `Level ${level}`;
     return `<figure>${buildingPic(type, level, 'pic big')}<figcaption>${label}</figcaption></figure>`;
   }).join('');
   return `<div class="gallery">${items}</div>`;
@@ -363,7 +361,7 @@ function producerSection(type: ProducerType): string {
   if (ups.length) uses.push(`is needed for upgrades to level ${ups[0]} and above`);
   if (entries(TECHS).some(([, t]) => t.cost[recipe.output] !== undefined)) uses.push('pays for research');
   return `<h2>Production</h2>
-<p class="recipe">${inText}${buildingPic(type, 1, 'pic tiny')} → ${recipe.amount} ${goodLink(recipe.output)} every ${recipe.seconds} s at level 1, 1 s faster per level.</p>
+<p class="recipe">${inText}${buildingPic(type, 1, 'pic tiny')} → ${recipe.amount} ${goodLink(recipe.output)} every ${recipe.seconds} s at level 1; level <i>L</i> works <i>L</i> times as fast.</p>
 ${wood}
 ${uses.length ? `<p>${RESOURCE_NAMES[recipe.output]} ${uses.join('; ')}.</p>` : ''}
 ${table(['Level', 'Batch', 'Output / min', 'Input / min'], rows)}
@@ -390,7 +388,7 @@ function librarySection(): string {
     return [String(l), esc(LIBRARY_LEVELS[l]!.material), `up to level ${levelLimit(l)}`, techs];
   });
   return `<h2>Library levels</h2>
-<p>Without a library ordinary buildings stop at level ${BASE_LEVEL_LIMIT}. Each library level raises that by ${LEVELS_PER_LIBRARY_LEVEL} and opens new research. Details in <a href="research.html">Library &amp; research</a>.</p>
+<p>Without a library ordinary buildings stop at level ${BASE_LEVEL_LIMIT}. The library raises that step by step and opens new research. Details in <a href="research.html">Library &amp; research</a>.</p>
 ${table(['Level', 'Brings', 'Ordinary buildings', 'Research from this level'], rows)}`;
 }
 
@@ -438,7 +436,7 @@ ${facts([
 ])}</div></div>
 ${special}
 <h2>Costs by level</h2>
-${type === 'library' || type === 'harbor' || type === 'caravan' ? '' : `<p>From level 3 upgrades need building materials on top, and from level ${BASE_LEVEL_LIMIT + 1} a library (see <a href="research.html">Library &amp; research</a>).</p>`}
+${type === 'library' || type === 'harbor' || type === 'caravan' ? '' : `<p>The first upgrade costs ${costHtml(costFor(type, 2))}; every further level adds that again. From level ${BASE_LEVEL_LIMIT + 1} upgrades need building materials on top and a library (see <a href="research.html">Library &amp; research</a>).</p>`}
 ${table(['Level', 'Cost', 'Needs', 'Total so far'], costRows(type))}
 ${costChart(type)}
 <h2>Pictures</h2>
@@ -497,7 +495,7 @@ const basicsPage: Page = {
 <h2>Storage and money</h2>
 <p>Each resource is stored up to the start amount (${Object.values(START_AMOUNTS).join(' / ')}) plus ${WAREHOUSE_CAPACITY_PER_LEVEL} per ${buildingLink('warehouse')} level. A producer waits while its good is full, so at the start wood and stone only grow once you spend some. Money is unlimited.</p>
 <h2>Levels</h2>
-<p>Upgrading makes a producer 1 s faster per batch and a house ${HOUSE_RESIDENTS_PER_LEVEL} residents bigger. Without a library buildings stop at level ${BASE_LEVEL_LIMIT}; from level 3 upgrades also need building materials (${upgradeMaterials()}).</p>
+<p>Each level makes a producer produce as much as level 1 again (level 3 = 3×) and a house ${HOUSE_RESIDENTS_PER_LEVEL} residents bigger. Without a library buildings stop at level ${BASE_LEVEL_LIMIT}; from level 3 upgrades also need building materials (${upgradeMaterials()}).</p>
 <h2>Controls</h2>
 ${table(
   ['Keys / mouse', 'Touch', 'What'],
@@ -655,7 +653,7 @@ function chainNeeds(type: ProducerType, level: number, count = 1, out = new Map<
   return out;
 }
 
-const SHOW_LEVELS = [1, 2, 4, 6, 8, 10];
+const SHOW_LEVELS = levels(MAX_LEVEL);
 
 const chainsPage: Page = {
   file: 'chains.html',
@@ -684,7 +682,7 @@ ${chainGraph()}
 ${table(['Workshop', 'needs', ...SHOW_LEVELS.map((l) => `Level ${l}`)], ratio, 'ratios')}
 <h2>Whole chains</h2>
 <ul>${full}</ul>
-<p class="note">Upgrading the producers first is cheaper than building more of them: a level 2 woodcutter makes ${fmt(perMinute('woodcutter', 2) / perMinute('woodcutter', 1))}× as much as a level 1 one, but every building adds wood, stone and money costs and takes ground.</p>`;
+<p class="note">Because every level adds the output of a level 1 building, the ratios are the same at every level, as long as the whole chain has the same level. A level 2 woodcutter makes ${fmt(perMinute('woodcutter', 2) / perMinute('woodcutter', 1))}× as much as a level 1 one.</p>`;
   },
 };
 
@@ -700,7 +698,7 @@ const peoplePage: Page = {
     const pops = [50, 100, 200, 500, 1000];
     const plan = pops.map((n) => [
       String(n),
-      ...[1, 2, 4, 6].map((l) => {
+      ...SHOW_LEVELS.map((l) => {
         const half = (n * foodPerResident) / 2;
         return `${Math.ceil(half / perMinute('fishery', l))} + ${Math.ceil(half / perMinute('farm', l))}`;
       }),
@@ -724,7 +722,7 @@ ${chart('line', 'Money per minute by residents', residents.map(String), [
 ${table(['Level', `Fishery ${icon('fish')}`, `Farm ${icon('bread')}`], feeds)}
 <h2>Food plan</h2>
 <p>Fisheries + farms needed to feed a town with both kinds (half each), all at the same level, and the money it pays:</p>
-${table(['Residents', 'Level 1', 'Level 2', 'Level 4', 'Level 6', 'Money / min'], plan)}
+${table(['Residents', ...SHOW_LEVELS.map((l) => `Level ${l}`), 'Money / min'], plan)}
 <h2>House growth</h2>
 ${chart('bar', 'Minutes until a house is full, from 1 resident', levels(MAX_LEVEL).map(String), [{ name: 'Minutes', values: levels(MAX_LEVEL).map(fill) }], ' min', 'house level')}
 <p class="note">Upgrading a house keeps its residents and lets it grow further, so a few big houses grow faster than many small ones only once the small ones are full.</p>`;
@@ -966,23 +964,23 @@ ${table(['Building', 'Cost'], startBuild)}
 <li>Place a ${buildingLink('woodcutter')} next to a large forest and a ${buildingLink('quarry')} at a mountain: everything costs wood and stone.</li>
 <li>Build a ${buildingLink('fishery')} and a ${buildingLink('farm')} before the food runs out: each resident eats ${fmt(foodPerResident)} food per minute, one level 1 fishery feeds ${fmt(perMinute('fishery', 1) / foodPerResident)} residents.</li>
 <li>Add ${buildingLink('house')}s. Feed them both fish and bread for ${fmt(BOTH_FOODS_MULTIPLIER)}× the money.</li>
-<li>Upgrade producers to level 2 before building many more: it costs only wood, stone and money.</li>
+<li>Upgrade producers to level 2 before building many more: level 2 makes twice as much, for ${costHtml(costFor('woodcutter', 2))} (woodcutter) instead of a new building's ${costHtml(costFor('woodcutter', 1))}, and needs no new ground or forest.</li>
 <li>A ${buildingLink('warehouse')} lifts the storage limit once wood or stone keep hitting it.</li>
 </ol>
 <h2>Stage 2 · ${LIBRARY_RESIDENTS} residents and the library</h2>
 <p>At ${LIBRARY_RESIDENTS} residents the ${buildingLink('library')} opens. It costs ${costHtml(lib1)}, so save up as you approach. Keep about ${Math.ceil((LIBRARY_RESIDENTS * foodPerResident) / 2 / perMinute('fishery', 2))} level 2 fisheries and as many farms for ${LIBRARY_RESIDENTS} residents.</p>
 <ul>
-<li>Library level 1 lifts the limit to level ${levelLimit(1)} and allows ${techLink('coastalTrade')}: the harbor market lets you buy what you lack.</li>
-<li>Level 2 brings the ${buildingLink('sawmill')}. One sawmill at level 1 needs ${sawNeeds}. Boards are needed for upgrades to level 3 and the later workshops.</li>
+<li>Library level 1 allows ${techLink('coastalTrade')}: the harbor market lets you buy what you lack.</li>
+<li>Level 2 brings the ${buildingLink('sawmill')} and lifts the limit to level ${levelLimit(2)}. One sawmill needs ${sawNeeds} of the same level. Boards are needed for upgrades to level ${upgradeLevelsUsing('boards')[0]} and the later workshops.</li>
 </ul>
 <h2>Stage 3 · Nails, paper and roof tiles</h2>
 <ul>
-<li>Library level 3: ${buildingLink('mine')} → ${buildingLink('smithy')} for nails (upgrades from level 5), and the ${buildingLink('papermill')}: paper pays for the research of levels 4 and 5.</li>
-<li>Library level 4: the ${buildingLink('brickworks')} for roof tiles (upgrades from level 7).</li>
+<li>Library level 3: ${buildingLink('mine')} → ${buildingLink('smithy')} for nails (upgrades to level ${upgradeLevelsUsing('nails')[0]}, limit level ${levelLimit(3)}), and the ${buildingLink('papermill')}: paper pays for the research of levels 4 and 5.</li>
+<li>Library level 4: the ${buildingLink('brickworks')} for roof tiles (upgrades to level ${upgradeLevelsUsing('tiles')[0]}).</li>
 <li>Use <b>priority</b> on the workshop that matters most, so it gets shared ingredients first, and set <b>reserves</b> so workshops do not eat the wood you need for the next upgrade.</li>
 </ul>
 <h2>Stage 4 · Glass and windows</h2>
-<p>Library level 5 opens the ${buildingLink('glassworks')} and the ${buildingLink('windowworks')}. Windows are the longest chain: ${[...chainNeeds('windowworks', 1)].map(([p, n]) => `${fmt(n)} × ${buildingLink(p)}`).join(', ')} per level 1 window workshop. Windows are needed for levels 9 and 10.</p>
+<p>Library level 5 opens the ${buildingLink('glassworks')} and the ${buildingLink('windowworks')}. Windows are the longest chain: ${[...chainNeeds('windowworks', 1)].map(([p, n]) => `${fmt(n)} × ${buildingLink(p)}`).join(', ')} per level 1 window workshop. Windows and roof tiles are needed for level ${upgradeLevelsUsing('windows')[0]}, the top level.</p>
 <h2>Trade for profit</h2>
 <p>Selling what a workshop makes earns more than selling its inputs. Value added per minute of one level 1 workshop when you sell its output instead of its inputs:</p>
 ${table(['Building', 'Output sells for (per batch)', 'Inputs would sell for', 'Gain / min'], valueAdded())}

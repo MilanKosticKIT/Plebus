@@ -143,6 +143,9 @@ export function upgradeSavedWorld(world: World): World {
   world.forest ??= {};
   world.players = world.players.map(upgradeSavedPlayer);
   for (const b of world.buildings) {
+    // Saves from the time of ten levels: higher buildings stay at the new top level.
+    b.level = Math.min(b.level, maxLevel(b.type));
+    if (b.type === 'house') b.residents = Math.min(b.residents, houseCapacity(b.level));
     // Trade posts from before the berths get one on their best side, as far as the map allows.
     if ((b.type === 'harbor' || b.type === 'caravan') && !b.dir) b.dir = savedBerthDir(world, b);
     if (b.type !== 'harbor' || !b.trader) continue;

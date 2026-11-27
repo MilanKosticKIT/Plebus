@@ -227,8 +227,8 @@ function infoHtml(category: (typeof CATEGORIES)[number]): string {
         : type === 'harbor' || type === 'caravan'
           ? 'Each level: a bigger budget, more goods per visit.'
           : type === 'woodcutter'
-            ? `Fells forest within 2 cells, 1 s faster per level; without forest 1 wood per ${SLOW_GATHER_MS / 1000} s.`
-            : `Each level 1 s faster, ${formatAmount(perMinute(type, maxLevel(type)))}/min at level ${maxLevel(type)}.`;
+            ? `Fells forest within 2 cells; each level makes as much as level 1 again; without forest 1 wood per ${SLOW_GATHER_MS / 1000} s.`
+            : `Each level makes as much as level 1 again: ${formatAmount(perMinute(type, maxLevel(type)))}/min at level ${maxLevel(type)}.`;
   const place =
     type === 'harbor'
       ? '2 shore cells with the shallow water in front, and 2×2 open water beyond for the ship'

@@ -26,6 +26,9 @@ import {
   type Producer,
   type Terrain,
   type World,
+  levelLimit,
+  upgradeSavedWorld,
+  libraryFor,
 } from '../src/index.ts';
 
 /** '.' grass, '~' ocean, '=' shallow, '^' mountain. */
@@ -92,7 +95,7 @@ describe('library', () => {
     expect(build(world, 'p1', 'library', 6, 3)).toEqual({ ok: false, error: 'You already have a library' });
   });
 
-  it('raises the level limit of ordinary buildings by two per level, and keeps it after demolition', () => {
+  it('raises the level limit of ordinary buildings step by step, and keeps it after demolition', () => {
     const { world, player } = withLibrary(1);
     build(world, 'p1', 'house', 6, 3);
     expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
@@ -101,12 +104,17 @@ describe('library', () => {
     expect(player.libraryLevel).toBe(2);
     expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
     expect(demolish(world, 'p1', 1)).toEqual({ ok: true });
-    expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
-    expect(world.buildings[0]!.level).toBe(4);
+    expect(upgrade(world, 'p1', 2)).toEqual({ ok: false, error: 'Needs library level 3' });
+    expect(world.buildings[0]!.level).toBe(3);
+  });
+
+  it('allows level 3 from library 2, level 4 from library 3 and level 5 from library 5', () => {
+    expect([0, 1, 2, 3, 4, 5].map(levelLimit)).toEqual([2, 2, 3, 4, 4, 5]);
+    expect([1, 2, 3, 4, 5].map(libraryFor)).toEqual([0, 0, 2, 3, 5]);
   });
 
   it('costs building materials on upgrades above level 2', () => {
-    expect(costFor('house', 3)).toEqual({ wood: 12, stone: 12, boards: 2 });
+    expect(costFor('house', 3)).toEqual({ wood: 10, stone: 10, boards: 2 });
     expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70 });
     expect(costFor('harbor', 3)).toEqual(HARBOR_LEVELS[3]!.cost);
   });
@@ -277,5 +285,18 @@ describe('old saves', () => {
     const player = upgradeSavedPlayer(old);
     expect(player.stock).toMatchObject({ wood: 1, boards: 0, windows: 0 });
     expect(player).toMatchObject({ research: [], libraryLevel: 0, libraryOpen: false, autoSell: [], trades: [] });
+  });
+});
+
+describe('saves from the time of ten levels', () => {
+  it('lowers buildings above level 5 to level 5 and houses to their capacity', () => {
+    const { world } = setup();
+    build(world, 'p1', 'house', 6, 3);
+    const house = world.buildings[0] as House;
+    house.level = 8;
+    house.residents = 80;
+    upgradeSavedWorld(world);
+    expect(house.level).toBe(5);
+    expect(house.residents).toBe(50);
   });
 });

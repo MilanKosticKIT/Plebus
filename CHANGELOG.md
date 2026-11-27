@@ -5,6 +5,18 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.1.0 – unreleased
+
+Balancing: five building levels, every level is worth as much as a new building.
+
+- Ordinary buildings go up to level 5 (was 10), with one picture per level.
+- Level L produces L times as much as level 1 (level 5: 5×); before, each level was only 1 s faster.
+- The first upgrade costs 5 of each resource (workshops a little more), every further level adds
+  that again: upgrading is now about as good as building a second one.
+- Upgrades to level 3 need boards (library 2), to 4 nails (library 3), to 5 roof tiles and
+  windows (library 5).
+- Saved games: buildings above level 5 become level 5.
+
 ## 1.0.0 – 2026-11-27
 
 The first release of the web remake.

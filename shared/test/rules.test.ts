@@ -59,20 +59,25 @@ function setup(rows = MAP) {
 describe('balance from the spreadsheet', () => {
   it('has the documented costs', () => {
     expect(costFor('woodcutter', 1)).toEqual({ stone: 12, money: 10 });
-    expect(costFor('woodcutter', 2)).toEqual({ stone: 10, money: 10 });
-    expect(costFor('woodcutter', 10)).toEqual({ stone: 18, money: 18, boards: 8, nails: 6, tiles: 6, windows: 4 });
+    // The first upgrade costs 5 of each, every further level 5 more.
+    expect(costFor('woodcutter', 2)).toEqual({ stone: 5, money: 5 });
+    expect(costFor('woodcutter', 3)).toEqual({ stone: 10, money: 10, boards: 2 });
+    expect(costFor('woodcutter', 5)).toEqual({ stone: 20, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 });
     expect(costFor('quarry', 1)).toEqual({ wood: 12, money: 10 });
-    expect(costFor('fishery', 2)).toEqual({ wood: 11, stone: 11, money: 11 });
+    expect(costFor('fishery', 2)).toEqual({ wood: 5, stone: 5, money: 5 });
     expect(costFor('house', 1)).toEqual({ wood: 10, stone: 10 });
     expect(costFor('warehouse', 1)).toEqual({ wood: 10, stone: 10, money: 10 });
     expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5 });
-    expect(costFor('house', 5)).toEqual({ wood: 14, stone: 14, boards: 4, nails: 2 });
+    expect(costFor('house', 4)).toEqual({ wood: 15, stone: 15, boards: 4, nails: 2 });
+    expect(costFor('sawmill', 3)).toEqual({ wood: 10, stone: 8, money: 6, boards: 2 });
   });
 
-  it('produces faster per level: 10 s at level 1, 1 s at level 10', () => {
+  it('makes level times as much as level 1: 10 s at level 1, 2 s at level 5', () => {
     expect(productionMs('woodcutter', 1)).toBe(10_000);
-    expect(productionMs('woodcutter', 10)).toBe(1_000);
-    expect(productionMs('sawmill', 10)).toBe(1_000);
+    expect(productionMs('woodcutter', 2)).toBe(5_000);
+    expect(productionMs('woodcutter', 3)).toBe(3_333);
+    expect(productionMs('woodcutter', 5)).toBe(2_000);
+    expect(productionMs('sawmill', 5)).toBe(1_600);
   });
 });
 
@@ -278,7 +283,7 @@ describe('ownership and demolition', () => {
     player.libraryLevel = 5;
     Object.assign(player.stock, { boards: 100, nails: 100, tiles: 100, windows: 100 });
     build(world, 'p1', 'woodcutter', 3, 2);
-    for (let i = 0; i < 9; i++) expect(upgrade(world, 'p1', 1).ok).toBe(true);
+    for (let i = 0; i < 4; i++) expect(upgrade(world, 'p1', 1).ok).toBe(true);
     expect(upgrade(world, 'p1', 1)).toEqual({ ok: false, error: 'Already at the highest level' });
   });
 });
