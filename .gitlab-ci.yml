@@ -1,20 +1,18 @@
-# plebus pipeline: test, build the image once, deploy it to the NUC.
+# plebus pipeline: test, build the image once, hand it to Flux in the k3s cluster.
 #
-#   merge request → main    test → build              (nothing deploys)
-#   merged into main        test → build → deploy     https://plebus.milan-kostic.ch
-#   any other branch        test → build
+#   merge request → main    test → build → ui-test                 (nothing deploys)
+#   merged into main        test → build → ui-test → release       https://plebus.milan-kostic.ch
+#   any other branch        test → build → ui-test
 #
-# Only main: one instance, nothing to stage. Keep main protected (merge via MR only),
-# since a direct push deploys too. Rolling back is Operate → Environments → homelab →
-# Re-deploy on an older deployment, which pulls that commit's image again; deploy.sh
-# snapshots the saves before every rollout (/srv/plebus/backups).
+# Every job runs in the k3s cluster (tags: [k3s], one pod per job), none on the NUC.
+# Nothing here talks to the cluster either: release gives the tested image a tag
+# Flux can order (main-<pipeline>-<sha>) and pings Flux, which writes the tag into
+# infra/gitops (apps/plebus/deployment.yaml), commits it and rolls it out. Keep main
+# protected (merge via MR only), since a merge deploys.
 #
 # The Dockerfile only packs what the node job built (client/dist, node_modules/ws),
-# so the build job takes that job's artifacts. ui-test then drives the built image in
-# real browser engines before anything deploys.
-#
-# The runner binds the host's Docker socket: `docker` in a job drives the NUC's own
-# daemon, no dind.
+# so the image builds take that job's artifacts. ui-test then drives the built image
+# in real browser engines before anything is released.
 
 workflow:
   rules:
@@ -24,18 +22,33 @@ workflow:
       when: never
     - if: $CI_COMMIT_BRANCH
 
-stages: [test, build, deploy]
+stages: [test, build, release]
 
 variables:
   APP_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
-  DEPLOY_ROOT: /srv/plebus
 
-# Builds pass --provenance=false: GitLab's filesystem registry rejects the
-# attestation's OCI subject ("blob unknown to registry").
-.docker:
-  image: docker:29-cli
+default:
+  tags: [k3s]
+
+# Rootless BuildKit (no Docker daemon in the cluster). The layer cache lives in the
+# registry (cache:app), so the release build only pushes a tag.
+.buildkit:
+  image:
+    name: moby/buildkit:v0.35.1-rootless
+    entrypoint: [""]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
   before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - export DOCKER_CONFIG="$(mktemp -d)"
+    - printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" "$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')" > "$DOCKER_CONFIG/config.json"
+    - |
+      bk() {
+        cache="$CI_REGISTRY_IMAGE/cache:app"
+        buildctl-daemonless.sh build --frontend dockerfile.v0 --local context=. --local dockerfile=. \
+          --import-cache "type=registry,ref=$cache" \
+          --export-cache "type=registry,ref=$cache,mode=max,image-manifest=true,oci-mediatypes=true" \
+          --output "type=image,name=$1,push=true"
+      }
 
 # --- test ----------------------------------------------------------------------
 
@@ -65,34 +78,32 @@ shellcheck:
   image: koalaman/shellcheck-alpine:v0.10.0
   interruptible: true
   script:
-    - shellcheck deploy/*.sh tests/*.sh
-
-compose-config:
-  stage: test
-  image: docker:29-cli
-  interruptible: true
-  script:
-    - docker compose -f compose.deploy.yml config --quiet
+    - shellcheck tests/*.sh
 
 # --- build ---------------------------------------------------------------------
 
 build:
-  extends: .docker
+  extends: .buildkit
   stage: build
   needs: [node]
   interruptible: true
   script:
-    - docker build --pull --provenance=false -t "$APP_IMAGE" .
-    - docker push "$APP_IMAGE"
+    - bk "$APP_IMAGE"
 
 # Browser test of the built image (tests/ui.sh): iPhone 17 Pro Max portrait and landscape,
-# 1080p in Firefox and WebKit. Runs the image and a Playwright container on the NUC's
-# daemon; the screenshots are kept as an artifact.
+# 1080p in Firefox and WebKit. The image runs as a service in the job's pod, so the
+# browsers reach it on 127.0.0.1:8080; the screenshots are kept as an artifact.
 ui-test:
-  extends: .docker
   stage: build
   needs: [build]
   interruptible: true
+  # Playwright's image and the npm package must have the same version (tests/ui.sh).
+  image: mcr.microsoft.com/playwright:v1.50.0-noble
+  services:
+    - name: $APP_IMAGE
+      alias: app
+  variables:
+    UI_BASE_URL: http://127.0.0.1:8080
   script:
     - sh tests/ui.sh
   artifacts:
@@ -100,18 +111,24 @@ ui-test:
     paths: [ui-shots/]
     expire_in: 7 days
 
-# --- deploy --------------------------------------------------------------------
+# --- release -------------------------------------------------------------------
 
-deploy:
-  extends: .docker
-  stage: deploy
+# The tested image again under main-<pipeline>-<sha> (all layers come from the cache),
+# then Flux is told to look now. Without FLUX_IMAGE_HOOK (group variable) Flux finds
+# the tag on its next scan, within 5 minutes.
+release:
+  extends: .buildkit
+  stage: release
+  needs: [node, ui-test]
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  variables:
-    KUMA_NOTIFY: '[]'
   script:
-    - sh deploy/deploy.sh
+    - bk "$CI_REGISTRY_IMAGE:main-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA"
+    - |
+      if [ -n "${FLUX_IMAGE_HOOK:-}" ]; then
+        wget -q -O- --post-data='' "$FLUX_IMAGE_HOOK" >/dev/null && echo "--> Flux notified"
+      fi
   environment:
-    name: homelab
+    name: k3s
     url: https://plebus.milan-kostic.ch
   resource_group: plebus
