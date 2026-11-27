@@ -18,9 +18,10 @@ import {
   type Resource,
   type TechId,
   type World,
+  BUILDING_TEXT,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, RESOURCE_ICONS, RESOURCE_NAMES, TECH_NAMES } from './art.ts';
-import { BUILDING_TEXT, canAfford, costHtml, setHtml } from './ui.ts';
+import { canAfford, costHtml, setHtml } from './ui.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 

@@ -53,3 +53,23 @@ export const TECH_NAMES: Record<TechId, string> = {
   caravanserai: 'Caravanserai',
   tradeLeague: 'Trade league',
 };
+
+/** One line on what each building is for (build menu, encyclopedia). */
+export const BUILDING_TEXT: Record<BuildingType, string> = {
+  woodcutter: 'Wood for building and upgrading.',
+  quarry: 'Stone for building and upgrading.',
+  fishery: 'Fish for your houses.',
+  farm: 'Bread for your houses.',
+  house: 'Home for your residents. They eat fish or bread and pay money.',
+  warehouse: 'More room for every good.',
+  library: 'Each level lets ordinary buildings go two levels higher and opens new research.',
+  harbor: 'A trader ship calls every few minutes: buy what you lack, sell what you have too much of.',
+  caravan: 'The same trader by land, for towns away from the sea: smaller budget, half the goods. You choose which post the trader visits.',
+  sawmill: 'Boards for upgrades from level 3.',
+  mine: 'Iron for the smithy and the window workshop.',
+  smithy: 'Nails for upgrades from level 5.',
+  papermill: 'Paper for the later research.',
+  brickworks: 'Roof tiles for upgrades from level 7.',
+  glassworks: 'Glass for the window workshop.',
+  windowworks: 'Windows for upgrades from level 9.',
+};

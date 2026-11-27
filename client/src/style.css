@@ -2233,3 +2233,60 @@ button.primary-action {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
 }
+
+/* Encyclopedia: the pages of manual/build.ts in a frame, above everything else. */
+.overlay.help {
+  z-index: 30;
+}
+
+.help-card {
+  margin: auto;
+  width: min(1100px, 100%);
+  height: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: rgba(11, 18, 32, 0.98);
+}
+
+.help-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.help-bar b {
+  flex: 1;
+}
+
+.help-bar a {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.help-card iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #0b1220;
+}
+
+.panel .help-link {
+  margin-left: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: transparent;
+  color: var(--muted);
+  font: 700 13px/1 inherit;
+  cursor: pointer;
+  vertical-align: 2px;
+}
+
+.panel .help-link:hover {
+  color: inherit;
+  border-color: currentColor;
+}

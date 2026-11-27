@@ -19,3 +19,7 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Browser-Test (Handy + 1080p, Playwright): lokal `APP_IMAGE=<image> sh tests/ui.sh` (Docker), in CI als
   `ui-test` mit der App als Service (`UI_BASE_URL`). Prüft Ergebnisse über den Spielzustand, nicht über Screenshots; Zoom steht in `canvas.dataset.zoom`.
 - Code, Kommentare und README auf Englisch wie bisher; Commits und MRs in GitLab auf Deutsch.
+- Versionen: `package.json` + Abschnitt in `CHANGELOG.md`. Job `version` auf main legt Tag `vX.Y.Z` und
+  GitLab-Release an (nur bei neuer Version), bei `X.Y.0` mit dem Handbuch als Download.
+- Handbuch/Enzyklopädie: `manual/build.ts` erzeugt die Seiten beim `npm run build` aus `shared/src/config.ts`;
+  im Spiel unter `/manual/` (Taste E, Buch-Knopf, `?` im Gebäude-Panel).
