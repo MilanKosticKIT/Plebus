@@ -1,4 +1,7 @@
-// Balance values, taken from Entwurf/Gebaeude_Tabellen.xlsx unless noted.
+// All balance values of the game live in this file: costs, production, food, storage,
+// library, research, harbor and trade. Rules, statistics and the client read them from here.
+// The values for the library, the new goods and the harbor are first suggestions from
+// Entwurf/Wirtschaftsausbau-und-Hafenhandel.md and are meant to be tuned.
 import type {
   BuildingType,
   Cost,
@@ -9,6 +12,7 @@ import type {
   Speed,
   StartLevel,
   Stock,
+  TechId,
 } from './types.ts';
 
 export const MAX_LEVEL = 10;
@@ -41,10 +45,28 @@ export const DEFAULT_SETTINGS: Omit<GameSettings, 'seed'> = {
   goldGoal: 0,
 };
 
+/** Goods a player owns nothing of; filled in for new players and old saves. */
+export const EMPTY_STOCK: Stock = {
+  wood: 0,
+  stone: 0,
+  fish: 0,
+  bread: 0,
+  boards: 0,
+  iron: 0,
+  nails: 0,
+  paper: 0,
+  tiles: 0,
+  glass: 0,
+  windows: 0,
+  money: 0,
+};
+
 export function startStock(start: StartLevel): Stock {
   const amount = START_AMOUNTS[start];
-  return { wood: amount, stone: amount, fish: START_FOOD, bread: START_FOOD, money: amount };
+  return { ...EMPTY_STOCK, wood: amount, stone: amount, fish: START_FOOD, bread: START_FOOD, money: amount };
 }
+
+// --- Houses, food, storage -----------------------------------------------------
 
 export const HOUSE_INTERVAL_MS = 60_000;
 export const HOUSE_RESIDENTS_PER_LEVEL = 10;
@@ -52,24 +74,6 @@ export const MONEY_PER_RESIDENT = 1;
 /** Money multiplier when a house is fed with both fish and bread. */
 export const BOTH_FOODS_MULTIPLIER = 1.5;
 export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
-
-export const PRODUCES: Record<ProducerType, Resource> = {
-  woodcutter: 'wood',
-  quarry: 'stone',
-  fishery: 'fish',
-  farm: 'bread',
-};
-
-/** A building of this type must share an edge with at least one matching cell. */
-export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water'>> = {
-  quarry: 'mountain',
-  fishery: 'water',
-};
-
-/** Level 1: 10 s per unit, each level 1 s faster, level 10: 1 s. */
-export function productionMs(level: number): number {
-  return (11 - level) * 1000;
-}
 
 export function houseCapacity(level: number): number {
   return level * HOUSE_RESIDENTS_PER_LEVEL;
@@ -79,20 +83,258 @@ export function warehouseCapacity(level: number): number {
   return level * WAREHOUSE_CAPACITY_PER_LEVEL;
 }
 
+// --- Production -------------------------------------------------------------------
+
+export interface Recipe {
+  /** Taken from storage for every batch; empty for raw materials. */
+  inputs: Cost;
+  output: Resource;
+  /** Units per batch. */
+  amount: number;
+  /** Seconds per batch at level 1; each level is 1 s faster, down to MIN_BATCH_SECONDS. */
+  seconds: number;
+}
+
+export const MIN_BATCH_SECONDS = 1;
+
+export const RECIPES: Record<ProducerType, Recipe> = {
+  woodcutter: { inputs: {}, output: 'wood', amount: 1, seconds: 10 },
+  quarry: { inputs: {}, output: 'stone', amount: 1, seconds: 10 },
+  fishery: { inputs: {}, output: 'fish', amount: 1, seconds: 10 },
+  farm: { inputs: {}, output: 'bread', amount: 1, seconds: 10 },
+  sawmill: { inputs: { wood: 2 }, output: 'boards', amount: 1, seconds: 8 },
+  mine: { inputs: {}, output: 'iron', amount: 1, seconds: 12 },
+  smithy: { inputs: { iron: 1 }, output: 'nails', amount: 2, seconds: 10 },
+  papermill: { inputs: { wood: 2 }, output: 'paper', amount: 1, seconds: 12 },
+  brickworks: { inputs: { wood: 2 }, output: 'tiles', amount: 2, seconds: 12 },
+  glassworks: { inputs: { wood: 2, stone: 1 }, output: 'glass', amount: 1, seconds: 15 },
+  windowworks: { inputs: { glass: 1, iron: 1 }, output: 'windows', amount: 1, seconds: 16 },
+};
+
+/** Milliseconds per batch at this level. */
+export function productionMs(type: ProducerType, level: number): number {
+  return Math.max(MIN_BATCH_SECONDS, RECIPES[type].seconds - (level - 1)) * 1000;
+}
+
+/** A building of this type must share an edge with at least one matching cell. */
+export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water'>> = {
+  quarry: 'mountain',
+  mine: 'mountain',
+  fishery: 'water',
+};
+
+// --- Building costs -----------------------------------------------------------------
+
+/**
+ * Ordinary buildings: what level 1 costs, and per resource the n in "target level + n"
+ * that every upgrade costs before the building material surcharge.
+ * The library and the harbor have their own tables below.
+ */
+export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor'>, { build: Cost; upgrade: Cost }> = {
+  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 8, money: 8 } },
+  quarry: { build: { wood: 12, money: 10 }, upgrade: { wood: 8, money: 8 } },
+  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 9, stone: 9, money: 9 } },
+  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 9, stone: 9, money: 9 } },
+  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 9, stone: 9 } },
+  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 3, stone: 3, money: 3 } },
+  sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 8, stone: 6, money: 5 } },
+  mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 10, stone: 8, money: 7 } },
+  smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 8, stone: 10, money: 7 } },
+  papermill: { build: { wood: 18, stone: 14, money: 16, boards: 3 }, upgrade: { wood: 9, stone: 8, money: 7 } },
+  brickworks: {
+    build: { wood: 20, stone: 22, money: 18, boards: 4, nails: 2 },
+    upgrade: { wood: 10, stone: 12, money: 8 },
+  },
+  glassworks: {
+    build: { wood: 24, stone: 28, money: 24, boards: 5, nails: 3, tiles: 2 },
+    upgrade: { wood: 12, stone: 14, money: 10 },
+  },
+  windowworks: {
+    build: { wood: 26, stone: 24, money: 26, boards: 5, nails: 3, tiles: 3 },
+    upgrade: { wood: 12, stone: 12, money: 10 },
+  },
+};
+
+/** Building materials an ordinary upgrade needs on top, by target level. */
+export const MATERIAL_SURCHARGE: Record<number, Cost> = {
+  3: { boards: 2 },
+  4: { boards: 4 },
+  5: { boards: 4, nails: 2 },
+  6: { boards: 5, nails: 4 },
+  7: { boards: 5, nails: 4, tiles: 2 },
+  8: { boards: 6, nails: 5, tiles: 4 },
+  9: { boards: 6, nails: 5, tiles: 4, windows: 2 },
+  10: { boards: 8, nails: 6, tiles: 6, windows: 4 },
+};
+
+// --- Library and research -------------------------------------------------------------
+
+/** Residents a player needs once before the library can be built. */
+export const LIBRARY_RESIDENTS = 100;
+/** Ordinary buildings go up to this level without a library ... */
+export const BASE_LEVEL_LIMIT = 2;
+/** ... and this many levels per library level. */
+export const LEVELS_PER_LIBRARY_LEVEL = 2;
+
+export interface LibraryLevel {
+  /** Build (level 1) or upgrade cost. */
+  cost: Cost;
+  /** The building material this level brings, for the research book. */
+  material: string;
+}
+
+export const LIBRARY_LEVELS: Record<number, LibraryLevel> = {
+  1: { cost: { wood: 65, stone: 60 }, material: 'Basics' },
+  2: { cost: { wood: 80, stone: 70 }, material: 'Boards' },
+  3: { cost: { wood: 105, stone: 85 }, material: 'Nails' },
+  4: { cost: { wood: 130, stone: 105 }, material: 'Roof tiles' },
+  5: { cost: { wood: 155, stone: 125 }, material: 'Glass · windows' },
+};
+export const LIBRARY_MAX_LEVEL = 5;
+
+/** The highest level ordinary buildings may reach with this library level (0 = no library yet). */
+export function levelLimit(libraryLevel: number): number {
+  return Math.max(BASE_LEVEL_LIMIT, libraryLevel * LEVELS_PER_LIBRARY_LEVEL);
+}
+
+/** The library level an ordinary upgrade to this level needs. */
+export function libraryFor(level: number): number {
+  return level <= BASE_LEVEL_LIMIT ? 0 : Math.ceil(level / LEVELS_PER_LIBRARY_LEVEL);
+}
+
+export interface Tech {
+  /** Library level needed (an existing library of at least this level). */
+  library: number;
+  /** Research needed first. */
+  requires?: TechId;
+  cost: Cost;
+  /** What the research allows: building a type, or upgrading the harbor to a level. */
+  unlocks: { building: BuildingType } | { harbor: number };
+}
+
+export const TECHS: Record<TechId, Tech> = {
+  coastalTrade: { library: 1, cost: { wood: 30, stone: 20 }, unlocks: { harbor: 1 } },
+  sawmill: { library: 2, cost: { wood: 24, stone: 16 }, unlocks: { building: 'sawmill' } },
+  quay: { library: 2, requires: 'coastalTrade', cost: { wood: 36, stone: 28 }, unlocks: { harbor: 2 } },
+  mine: { library: 3, cost: { wood: 32, stone: 24 }, unlocks: { building: 'mine' } },
+  smithy: { library: 3, requires: 'mine', cost: { wood: 36, stone: 30 }, unlocks: { building: 'smithy' } },
+  papermill: { library: 3, cost: { wood: 26, stone: 18 }, unlocks: { building: 'papermill' } },
+  storageQuay: { library: 3, requires: 'quay', cost: { wood: 48, stone: 36 }, unlocks: { harbor: 3 } },
+  brickworks: {
+    library: 4,
+    cost: { wood: 42, stone: 34, money: 18, paper: 2 },
+    unlocks: { building: 'brickworks' },
+  },
+  tradingPost: {
+    library: 4,
+    requires: 'storageQuay',
+    cost: { wood: 60, stone: 48, money: 22, paper: 3 },
+    unlocks: { harbor: 4 },
+  },
+  glassworks: {
+    library: 5,
+    cost: { wood: 54, stone: 44, money: 24, paper: 3 },
+    unlocks: { building: 'glassworks' },
+  },
+  windowworks: {
+    library: 5,
+    requires: 'glassworks',
+    cost: { wood: 48, stone: 38, money: 28, paper: 4 },
+    unlocks: { building: 'windowworks' },
+  },
+  merchantGuild: {
+    library: 5,
+    requires: 'tradingPost',
+    cost: { wood: 75, stone: 60, money: 35, paper: 5 },
+    unlocks: { harbor: 5 },
+  },
+};
+
+/** The research that allows building this type, if it needs one. */
+export function techForBuilding(type: BuildingType): TechId | undefined {
+  if (type === 'harbor') return 'coastalTrade';
+  return (Object.keys(TECHS) as TechId[]).find((id) => {
+    const unlocks = TECHS[id].unlocks;
+    return 'building' in unlocks && unlocks.building === type;
+  });
+}
+
+/** The research that allows this harbor level. */
+export function techForHarbor(level: number): TechId {
+  return (Object.keys(TECHS) as TechId[]).find((id) => {
+    const unlocks = TECHS[id].unlocks;
+    return 'harbor' in unlocks && unlocks.harbor === level;
+  })!;
+}
+
+// --- Harbor and trade -------------------------------------------------------------------
+
+export interface HarborLevel {
+  /** Build (level 1) or upgrade cost. */
+  cost: Cost;
+  /** Money the trader spends on the player's goods per visit. */
+  budget: number;
+  /** Units the trader brings per good on top of its base supply. */
+  extraSupply: number;
+}
+
+export const HARBOR_LEVELS: Record<number, HarborLevel> = {
+  1: { cost: { wood: 20, stone: 16, money: 20 }, budget: 120, extraSupply: 0 },
+  2: { cost: { wood: 18, stone: 16, money: 12, boards: 2 }, budget: 150, extraSupply: 2 },
+  3: { cost: { wood: 22, stone: 20, money: 16, boards: 4, nails: 2 }, budget: 180, extraSupply: 4 },
+  4: { cost: { wood: 26, stone: 24, money: 20, boards: 5, nails: 4, tiles: 2 }, budget: 215, extraSupply: 6 },
+  5: {
+    cost: { wood: 32, stone: 28, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 },
+    budget: 255,
+    extraSupply: 9,
+  },
+};
+export const HARBOR_MAX_LEVEL = 5;
+
+/** First trader visit after the harbor is built, how long it stays, and how long it is away. */
+export const TRADER_FIRST_VISIT_MS = 30_000;
+export const TRADER_DOCKED_MS = 60_000;
+export const TRADER_AWAY_MS = 300_000;
+
+export interface TradeGood {
+  /** Harbor level from which the good is bought and sold. */
+  harbor: number;
+  /** Price per unit when the player buys. */
+  buy: number;
+  /** Price per unit when the player sells; lower, so buying and selling back earns nothing. */
+  sell: number;
+  /** Units the trader brings per visit before the harbor level's extra supply. */
+  supply: number;
+}
+
+export const TRADE_GOODS: Partial<Record<Resource, TradeGood>> = {
+  wood: { harbor: 1, buy: 4, sell: 2, supply: 20 },
+  stone: { harbor: 1, buy: 5, sell: 3, supply: 16 },
+  fish: { harbor: 1, buy: 5, sell: 2, supply: 12 },
+  bread: { harbor: 1, buy: 6, sell: 3, supply: 12 },
+  boards: { harbor: 2, buy: 10, sell: 5, supply: 10 },
+  iron: { harbor: 3, buy: 12, sell: 6, supply: 8 },
+  nails: { harbor: 3, buy: 8, sell: 4, supply: 12 },
+  paper: { harbor: 3, buy: 10, sell: 5, supply: 8 },
+  tiles: { harbor: 4, buy: 9, sell: 4, supply: 8 },
+  glass: { harbor: 5, buy: 18, sell: 9, supply: 6 },
+  windows: { harbor: 5, buy: 32, sell: 16, supply: 4 },
+};
+
+// --- Costs by building and level ------------------------------------------------------
+
+/** The highest level of a building type. */
+export function maxLevel(type: BuildingType): number {
+  return type === 'library' ? LIBRARY_MAX_LEVEL : type === 'harbor' ? HARBOR_MAX_LEVEL : MAX_LEVEL;
+}
+
 /** Cost to build (level 1) or to upgrade to `level`. */
 export function costFor(type: BuildingType, level: number): Cost {
-  const n = level;
-  switch (type) {
-    case 'woodcutter':
-      return n === 1 ? { stone: 12, money: 10 } : { stone: n + 8, money: n + 8 };
-    case 'quarry':
-      return n === 1 ? { wood: 12, money: 10 } : { wood: n + 8, money: n + 8 };
-    case 'fishery':
-    case 'farm':
-      return { wood: n + 9, stone: n + 9, money: n + 9 };
-    case 'house':
-      return { wood: n + 9, stone: n + 9 };
-    case 'warehouse':
-      return n === 1 ? { wood: 10, stone: 10, money: 10 } : { wood: n + 3, stone: n + 3, money: n + 3 };
-  }
+  if (type === 'library') return LIBRARY_LEVELS[level]?.cost ?? {};
+  if (type === 'harbor') return HARBOR_LEVELS[level]?.cost ?? {};
+  const { build, upgrade } = ORDINARY_COSTS[type];
+  if (level === 1) return build;
+  const cost: Cost = {};
+  for (const [r, n] of Object.entries(upgrade) as [Resource, number][]) cost[r] = level + n;
+  return { ...cost, ...MATERIAL_SURCHARGE[level] };
 }

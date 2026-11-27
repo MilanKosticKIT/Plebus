@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EMPTY_STOCK,
+  HARBOR_LEVELS,
+  TRADER_AWAY_MS,
+  TRADER_DOCKED_MS,
+  TRADER_FIRST_VISIT_MS,
+  addPlayer,
+  advance,
+  build,
+  buildLock,
+  checkPlacement,
+  costFor,
+  demolish,
+  economy,
+  research,
+  setAutoSell,
+  trade,
+  upgrade,
+  upgradeSavedPlayer,
+  type Harbor,
+  type House,
+  type Player,
+  type Producer,
+  type Terrain,
+  type World,
+} from '../src/index.ts';
+
+/** '.' grass, '~' ocean, '=' shallow, '^' mountain. */
+function worldFrom(rows: string[]): World {
+  const symbols: Record<string, Terrain> = { '.': 'grass', f: 'forest', '~': 'ocean', '=': 'shallow', '^': 'mountain' };
+  return {
+    settings: { seed: 0, mapType: 'island', mapSize: 'small', start: 'much', peopleGoal: 0, goldGoal: 0 },
+    speed: 1,
+    width: rows[0]!.length,
+    height: rows.length,
+    tiles: rows.flatMap((row) => [...row].map((c) => symbols[c]!)),
+    time: 0,
+    nextId: 1,
+    players: [],
+    buildings: [],
+    winner: null,
+  };
+}
+
+// The sea at the bottom reaches the map border; the lake at the top right does not.
+const MAP = [
+  '^^..........',
+  '^^......===.',
+  '........=~=.',
+  '........===.',
+  '............',
+  '............',
+  '============',
+  '~~~~~~~~~~~~',
+];
+
+function setup(): { world: World; player: Player } {
+  const world = worldFrom(MAP);
+  const player = addPlayer(world, 'p1', 'Ann', '#fff');
+  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 1000, boards: 100, nails: 100, tiles: 100, windows: 100, paper: 100 };
+  return { world, player };
+}
+
+/** A player who reached 100 residents once and owns a library of this level. */
+function withLibrary(level: number) {
+  const { world, player } = setup();
+  player.libraryOpen = true;
+  expect(build(world, 'p1', 'library', 2, 3)).toEqual({ ok: true });
+  for (let l = 1; l < level; l++) expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
+  return { world, player, library: world.buildings[0]! };
+}
+
+describe('library', () => {
+  it('opens at 100 residents and stays open', () => {
+    const { world, player } = setup();
+    expect(buildLock(world, player, 'library')).toBe('Needs 100 residents');
+    for (let i = 0; i < 5; i++) expect(build(world, 'p1', 'house', 2 * i, 4)).toEqual({ ok: true });
+    for (const b of world.buildings) (b as House).residents = 20;
+    advance(world, 1);
+    expect(player.libraryOpen).toBe(true);
+    world.buildings = [];
+    expect(buildLock(world, player, 'library')).toBeUndefined();
+  });
+
+  it('allows one library per player', () => {
+    const { world } = withLibrary(1);
+    expect(build(world, 'p1', 'library', 6, 3)).toEqual({ ok: false, error: 'You already have a library' });
+  });
+
+  it('raises the level limit of ordinary buildings by two per level, and keeps it after demolition', () => {
+    const { world, player } = withLibrary(1);
+    build(world, 'p1', 'house', 6, 3);
+    expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
+    expect(upgrade(world, 'p1', 2)).toEqual({ ok: false, error: 'Needs library level 2' });
+    expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
+    expect(player.libraryLevel).toBe(2);
+    expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
+    expect(demolish(world, 'p1', 1)).toEqual({ ok: true });
+    expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
+    expect(world.buildings[0]!.level).toBe(4);
+  });
+
+  it('costs building materials on upgrades above level 2', () => {
+    expect(costFor('house', 3)).toEqual({ wood: 12, stone: 12, boards: 2 });
+    expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70 });
+    expect(costFor('harbor', 3)).toEqual(HARBOR_LEVELS[3]!.cost);
+  });
+});
+
+describe('research', () => {
+  it('needs a library of the right level and earlier research', () => {
+    const { world, player } = setup();
+    expect(research(world, 'p1', 'sawmill')).toEqual({ ok: false, error: 'Build a library first' });
+    player.libraryOpen = true;
+    build(world, 'p1', 'library', 2, 3);
+    expect(research(world, 'p1', 'sawmill')).toEqual({ ok: false, error: 'Needs library level 2' });
+    upgrade(world, 'p1', 1);
+    upgrade(world, 'p1', 1);
+    expect(research(world, 'p1', 'smithy')).toEqual({ ok: false, error: 'Research Iron mine first' });
+    const wood = player.stock.wood;
+    expect(research(world, 'p1', 'sawmill')).toEqual({ ok: true });
+    expect(player.stock.wood).toBe(wood - 24);
+    expect(research(world, 'p1', 'sawmill')).toEqual({ ok: false, error: 'Already researched' });
+  });
+
+  it('unlocks building a workshop', () => {
+    const { world } = withLibrary(2);
+    expect(build(world, 'p1', 'sawmill', 6, 3)).toEqual({ ok: false, error: 'Research Sawmill in the library' });
+    research(world, 'p1', 'sawmill');
+    expect(build(world, 'p1', 'sawmill', 6, 3)).toEqual({ ok: true });
+  });
+});
+
+describe('workshops', () => {
+  it('turns ingredients into goods and waits without them', () => {
+    const { world, player } = withLibrary(2);
+    research(world, 'p1', 'sawmill');
+    build(world, 'p1', 'sawmill', 6, 3);
+    const sawmill = world.buildings[1] as Producer;
+    player.stock.wood = 3;
+    player.stock.boards = 0;
+    advance(world, 8_000);
+    expect(player.stock).toMatchObject({ wood: 1, boards: 1 });
+    advance(world, 8_000);
+    expect(sawmill.starved).toBe(true);
+    expect(player.stock.boards).toBe(1);
+    expect(economy(world, 'p1').starved).toBe(1);
+    player.stock.wood = 2;
+    advance(world, 1);
+    expect(player.stock.boards).toBe(2);
+    expect(sawmill.starved).toBe(false);
+    expect(economy(world, 'p1').flows.wood.consumed).toBe(15);
+  });
+
+  it('needs mountains next to an iron mine', () => {
+    const { world } = withLibrary(3);
+    research(world, 'p1', 'mine');
+    expect(build(world, 'p1', 'mine', 6, 3)).toEqual({ ok: false, error: 'An iron mine must touch mountains' });
+    expect(build(world, 'p1', 'mine', 0, 2)).toEqual({ ok: true });
+  });
+});
+
+describe('harbor market', () => {
+  function withHarbor() {
+    const setupResult = withLibrary(1);
+    research(setupResult.world, 'p1', 'coastalTrade');
+    return setupResult;
+  }
+
+  it('stands on two shore cells and the shallow water in front of them, open to the sea', () => {
+    const { world } = withHarbor();
+    expect(checkPlacement(world, 'harbor', 4, 5)).toEqual({ ok: true });
+    expect(checkPlacement(world, 'harbor', 4, 4).ok).toBe(false);
+    expect(checkPlacement(world, 'harbor', 7, 1)).toEqual({ ok: false, error: 'This water does not reach the open sea' });
+    expect(checkPlacement(world, 'house', 4, 5)).toEqual({ ok: false, error: 'Buildings need grassland or forest' });
+  });
+
+  it('needs research and allows one per player', () => {
+    const { world } = withLibrary(1);
+    expect(build(world, 'p1', 'harbor', 4, 5)).toEqual({ ok: false, error: 'Research Coastal trade in the library' });
+    research(world, 'p1', 'coastalTrade');
+    expect(build(world, 'p1', 'harbor', 4, 5)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'harbor', 8, 5)).toEqual({ ok: false, error: 'You already have a harbor market' });
+    expect(upgrade(world, 'p1', 2)).toEqual({ ok: false, error: 'Research Quay in the library' });
+  });
+
+  it('gets trader visits with supply and budget of its level', () => {
+    const { world } = withHarbor();
+    build(world, 'p1', 'harbor', 4, 5);
+    const harbor = world.buildings[1] as Harbor;
+    expect(trade(world, 'p1', 'wood', 1)).toEqual({ ok: false, error: 'The trader is not in port' });
+    advance(world, TRADER_FIRST_VISIT_MS);
+    expect(harbor.trader).toMatchObject({ docked: true, budget: 120, stock: { wood: 20, stone: 16, fish: 12, bread: 12 } });
+    expect(harbor.trader.stock.boards).toBeUndefined();
+    advance(world, TRADER_DOCKED_MS);
+    expect(harbor.trader.docked).toBe(false);
+    advance(world, TRADER_AWAY_MS);
+    expect(harbor.trader.docked).toBe(true);
+  });
+
+  it('buys and sells at fixed prices within supply, money, storage and budget', () => {
+    const { world, player } = withHarbor();
+    build(world, 'p1', 'harbor', 4, 5);
+    advance(world, TRADER_FIRST_VISIT_MS);
+    player.stock.wood = 0;
+    player.stock.money = 100;
+    expect(trade(world, 'p1', 'wood', 5)).toEqual({ ok: true });
+    expect(player.stock).toMatchObject({ wood: 5, money: 80 });
+    expect(trade(world, 'p1', 'wood', 16)).toEqual({ ok: false, error: 'The trader has only 15 left' });
+    expect(trade(world, 'p1', 'boards', 1)).toEqual({ ok: false, error: 'The trader does not deal in boards here' });
+    expect(trade(world, 'p1', 'wood', -5)).toEqual({ ok: true });
+    expect(player.stock).toMatchObject({ wood: 0, money: 90 });
+    player.stock.stone = 100;
+    expect(trade(world, 'p1', 'stone', -36)).toEqual({ ok: true });
+    expect(trade(world, 'p1', 'stone', -1)).toEqual({ ok: false, error: 'The trader has only 2 money left' });
+  });
+
+  it('sells surplus automatically on arrival, in order, within the budget', () => {
+    const { world, player } = withHarbor();
+    build(world, 'p1', 'harbor', 4, 5);
+    const harbor = world.buildings[1] as Harbor;
+    harbor.level = 3;
+    Object.assign(player.stock, { boards: 33, nails: 12, money: 0 });
+    expect(setAutoSell(world, 'p1', [{ resource: 'boards', keep: 5, max: 0 }, { resource: 'nails', keep: 0, max: 0 }])).toEqual({ ok: true });
+    advance(world, TRADER_FIRST_VISIT_MS);
+    expect(player.stock).toMatchObject({ boards: 5, nails: 2, money: 180 });
+    expect(harbor.trader.budget).toBe(0);
+    expect(harbor.trader.stock.boards).toBe(14);
+  });
+});
+
+describe('old saves', () => {
+  it('get the new goods and empty research', () => {
+    const old = { id: 'p', name: 'Old', color: '#000', stock: { wood: 1, stone: 2, fish: 3, bread: 4, money: 5 } } as unknown as Player;
+    const player = upgradeSavedPlayer(old);
+    expect(player.stock).toMatchObject({ wood: 1, boards: 0, windows: 0 });
+    expect(player).toMatchObject({ research: [], libraryLevel: 0, libraryOpen: false, autoSell: [] });
+  });
+});
