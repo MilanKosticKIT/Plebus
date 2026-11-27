@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { economy, type Building, type World } from '../src/index.ts';
+import { EMPTY_STOCK, economy, type Building, type World } from '../src/index.ts';
 
 function world(buildings: Building[]): World {
   return {
@@ -10,7 +10,7 @@ function world(buildings: Building[]): World {
     tiles: Array(100).fill('grass'),
     time: 0,
     nextId: 1,
-    players: [{ id: 'a', name: 'A', color: '#000', stock: { wood: 0, stone: 0, fish: 0, bread: 0, money: 0 } }],
+    players: [{ id: 'a', name: 'A', color: '#000', stock: { ...EMPTY_STOCK }, research: [], libraryLevel: 0, libraryOpen: false, autoSell: [] }],
     buildings,
     winner: null,
   };

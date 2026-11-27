@@ -174,17 +174,18 @@
         <h3 class="for-keys">Controls</h3>
         <dl class="controls for-keys">
           <dt>Build bar</dt><dd>Open a category, pick a building, click the map to place it</dd>
-          <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Pick a building directly</dd>
+          <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Pick a building directly (workshops via the build bar)</dd>
           <dt>Right click, <kbd>Esc</kbd></dt><dd>Stop placing / deselect</dd>
           <dt><kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd></dt><dd>Upgrade, pause, demolish the selected building</dd>
           <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
           <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>H</kbd></dt><dd>Zoom, centre on your buildings</dd>
           <dt><kbd>S</kbd></dt><dd>Statistics: production and use per resource, every player</dd>
+          <dt><kbd>R</kbd> <kbd>M</kbd></dt><dd>Research book of your library, market of your harbor</dd>
         </dl>
         <h3 class="for-touch">Touch</h3>
         <dl class="controls for-touch">
           <dt>Tap</dt><dd>Open a category and pick a building; tap the map to show the spot, tap again or Build to place it; ✕ stops</dd>
-          <dt>Tap a building</dt><dd>Details, upgrade, pause and demolish in the panel</dd>
+          <dt>Tap a building</dt><dd>Details, upgrade, pause and demolish in the panel; the library opens the research book, the harbor the market</dd>
           <dt>Drag, pinch</dt><dd>Move and zoom the map; the buttons on the right zoom and centre</dd>
         </dl>
         <div class="row">
@@ -207,6 +208,39 @@
           bread when they can, and pay 1.5× when they got both.
         </p>
         <button id="stats-close" type="button" class="primary">Back to the game</button>
+      </div>
+    </div>
+
+    <!-- Research book: opened from the library -->
+    <div id="research" class="overlay" hidden>
+      <div class="card book">
+        <div class="book-top">
+          <div><span class="kicker">Plebus</span><h2>Research book</h2></div>
+          <div id="book-stock" class="book-stock"></div>
+        </div>
+        <div class="book-frame">
+          <header id="book-head" class="book-head"></header>
+          <div id="book-tiers" class="book-tiers"></div>
+          <div class="book-body">
+            <div id="book-list" class="book-list"></div>
+            <aside id="book-detail" class="book-detail"></aside>
+          </div>
+        </div>
+        <button id="research-close" type="button" class="primary">Back to the game</button>
+      </div>
+    </div>
+
+    <!-- Harbor market: trade with the trader ship -->
+    <div id="market" class="overlay" hidden>
+      <div class="glass card wide market">
+        <h2 id="market-title">Harbor market</h2>
+        <p id="market-status" class="sub"></p>
+        <div id="market-goods" class="market-goods"></div>
+        <p class="hint">
+          Prices are fixed; selling pays less than buying. Auto-sell runs when the trader arrives, from #1 down,
+          keeps the amount you set and sells at most “max” per visit. Changes apply from the next visit.
+        </p>
+        <button id="market-close" type="button" class="primary">Back to the game</button>
       </div>
     </div>
 

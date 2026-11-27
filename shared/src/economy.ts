@@ -1,7 +1,7 @@
 // A player's economy at this moment, for the statistics view: what the buildings make and
 // use per minute of game time, and what holds them back. Read-only; the simulation itself
 // is in rules.ts.
-import { BOTH_FOODS_MULTIPLIER, HOUSE_INTERVAL_MS, MONEY_PER_RESIDENT, PRODUCES, productionMs } from './config.ts';
+import { BOTH_FOODS_MULTIPLIER, HOUSE_INTERVAL_MS, MONEY_PER_RESIDENT, RECIPES, productionMs } from './config.ts';
 import { population, storageCapacity } from './rules.ts';
 import { BUILDING_TYPES, RESOURCES, type BuildingType, type Resource, type World } from './types.ts';
 
@@ -10,7 +10,7 @@ const MINUTE_MS = 60_000;
 export interface Flow {
   /** Units per minute of game time from running producers, or money from houses. */
   produced: number;
-  /** Units per minute eaten by houses. */
+  /** Units per minute eaten by houses or used up by workshops. */
   consumed: number;
 }
 
@@ -22,6 +22,8 @@ export interface Economy {
   buildings: Record<BuildingType, { count: number; levels: number }>;
   /** Producers waiting for storage space. */
   blocked: number;
+  /** Workshops waiting for their ingredients. */
+  starved: number;
   paused: number;
   /** Houses that did not get enough food at their last meal. */
   hungry: number;
@@ -31,6 +33,7 @@ export function economy(world: World, playerId: string): Economy {
   const flows = Object.fromEntries(RESOURCES.map((r) => [r, { produced: 0, consumed: 0 }])) as Record<Resource, Flow>;
   const buildings = Object.fromEntries(BUILDING_TYPES.map((t) => [t, { count: 0, levels: 0 }])) as Economy['buildings'];
   let blocked = 0;
+  let starved = 0;
   let paused = 0;
   let hungry = 0;
   const meals = MINUTE_MS / HOUSE_INTERVAL_MS;
@@ -39,7 +42,7 @@ export function economy(world: World, playerId: string): Economy {
     if (b.owner !== playerId) continue;
     buildings[b.type].count++;
     buildings[b.type].levels += b.level;
-    if (b.type === 'warehouse') continue;
+    if (b.type === 'warehouse' || b.type === 'library' || b.type === 'harbor') continue;
     if (b.type === 'house') {
       const n = b.residents;
       if (b.lastMeal === 'hungry') {
@@ -55,8 +58,23 @@ export function economy(world: World, playerId: string): Economy {
     }
     if (b.paused) paused++;
     else if (b.blocked) blocked++;
-    else flows[PRODUCES[b.type]].produced += MINUTE_MS / productionMs(b.level);
+    else if (b.starved) starved++;
+    else {
+      const recipe = RECIPES[b.type];
+      const batches = MINUTE_MS / productionMs(b.type, b.level);
+      flows[recipe.output].produced += batches * recipe.amount;
+      for (const [r, n] of Object.entries(recipe.inputs) as [Resource, number][]) flows[r].consumed += batches * n;
+    }
   }
 
-  return { flows, residents: population(world, playerId), capacity: storageCapacity(world, playerId), buildings, blocked, paused, hungry };
+  return {
+    flows,
+    residents: population(world, playerId),
+    capacity: storageCapacity(world, playerId),
+    buildings,
+    blocked,
+    starved,
+    paused,
+    hungry,
+  };
 }

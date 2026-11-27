@@ -37,12 +37,13 @@ To delete everything including saves: `docker compose down -v`.
 | Input | Action |
 | --- | --- |
 | Build bar | Open a category (raw materials, food, living, storage), pick a building; click on the map to place (stays active) |
-| `1`–`6` | Pick a building directly |
+| `1`–`9` | Pick a building directly (workshops through the build bar) |
 | Right click / `Esc` / ✕ | Cancel placing / deselect; `Esc` closes the build menu, with nothing selected it opens the menu |
 | Click a building | Show its details |
 | `U` / `P` / `Del` | Upgrade / pause or resume / demolish (press twice) the selected building |
 | Drag, mouse wheel, `+` `-` | Pan, zoom; `H` centres on your buildings |
 | `S` | Statistics: production and use per resource, every player |
+| `R` / `M` | Research book of your library / market of your harbor |
 | Touch | Tap shows the spot, a second tap or Build places it; drag and pinch to pan and zoom |
 
 ## Rules
@@ -57,9 +58,23 @@ To delete everything including saves: `docker compose down -v`.
   A fed house gains a resident (up to 10 per level). If there is not enough food, nothing is eaten, paid or gained.
 - The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
   Everyone is told, and the game goes on. With both goals off the game is endless.
+- Ordinary buildings go up to level 2 at first. Once a player had 100 residents, they can build one **library**
+  (5 levels). Each library level allows two more building levels (level 5: up to 10) and opens research,
+  paid at once in wood and stone, later also gold and paper. Upgrades from level 3 also cost boards, from 5 nails,
+  from 7 roof tiles and from 9 windows. Research and the level limit stay when the library is demolished.
+- **Workshops** (researched in the library) turn goods into building materials: sawmill (2 wood → 1 board),
+  iron mine (next to mountains), smithy (1 iron → 2 nails), paper mill (2 wood → 1 paper), brickworks
+  (2 wood → 2 roof tiles), glassworks (2 wood + 1 stone → 1 glass), window workshop (1 glass + 1 iron → 1 window).
+  A workshop waits while an ingredient is missing.
+- One **harbor market** per player stands on two shore cells and the two shallow water cells in front, with water
+  to the map edge. A trader ship docks for 60 s every 5 min, with goods and a budget that grow with the
+  harbor level (5 levels, each researched). Prices are fixed and selling pays less than buying. Auto-sell sells
+  surplus on arrival, keeping a minimum.
 - Players share the map but do not interact yet.
 
-Balance values are in `shared/src/config.ts` (from `Entwurf/Gebaeude_Tabellen.xlsx`).
+All balance values are in `shared/src/config.ts`, the only place for them. The values for the library,
+the workshops and the harbor are first suggestions from `Entwurf/Wirtschaftsausbau-und-Hafenhandel.md`
+and will be tuned with a simulator (GitLab #14).
 
 ## Homelab
 

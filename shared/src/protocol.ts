@@ -1,4 +1,4 @@
-import type { Building, BuildingType, GameSettings, Player, Speed, Terrain, Winner } from './types.ts';
+import type { AutoSell, Building, BuildingType, GameSettings, Player, Resource, Speed, TechId, Terrain, Winner } from './types.ts';
 
 /** What the load list shows about a saved game. */
 export interface SaveInfo {
@@ -21,6 +21,10 @@ export type ClientMessage =
   | { t: 'toggle'; id: number }
   | { t: 'demolish'; id: number }
   | { t: 'setSpeed'; speed: Speed }
+  | { t: 'research'; tech: TechId }
+  /** Buy from (amount > 0) or sell to (amount < 0) the trader at the own harbor. */
+  | { t: 'trade'; resource: Resource; amount: number }
+  | { t: 'autoSell'; rules: AutoSell[] }
   /** Replaces the running game for everyone (the running game is autosaved first). */
   | { t: 'newGame'; settings: GameSettings }
   | { t: 'loadGame'; id: string }

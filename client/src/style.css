@@ -222,7 +222,10 @@ button {
 
 .build-cards {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  /* At most four cards per row (workshops), so the details keep their column. */
+  max-width: calc(4 * 104px + 3 * 8px);
 }
 
 .card-btn .yield,
@@ -1318,7 +1321,8 @@ button.chip.active {
 
   .build-cards {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    max-width: none;
   }
 
   /* Info above the cards: the sheet grows upwards, so the cards stay under the finger or
@@ -1460,4 +1464,624 @@ button.chip.active {
     width: 30px;
     height: 30px;
   }
+}
+
+/* --- Locked buildings, library and harbor in the panel ------------------------------- */
+
+.card-btn.locked {
+  opacity: 0.55;
+}
+
+.card-btn .needs.lock,
+.build-info .lock {
+  color: #fcd34d;
+}
+
+.panel dd .goods,
+.panel dd .goods b {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.panel dd svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+button.primary-action {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.14);
+}
+
+.chain b {
+  font-weight: 700;
+}
+
+/* --- Research book: dark pages in a wooden frame with brass, after Entwurf/forschungsmenue */
+
+.book {
+  --ink: #efe6d2;
+  --ink-soft: #b9ad92;
+  --parchment: #16221d;
+  --parchment-deep: #1b2a23;
+  --line: rgba(180, 138, 74, 0.28);
+  --forest: #1f3d33;
+  --brass: #b48a4a;
+  width: min(1040px, 100%);
+  padding: 22px;
+  background: linear-gradient(160deg, #13221d, #0d1714) !important;
+  border: 1px solid rgba(180, 138, 74, 0.35);
+  border-radius: var(--radius);
+  color: #efe6d2;
+  gap: 14px;
+}
+
+.book .kicker,
+.book-detail .kicker {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.book-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.book-top h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 34px;
+}
+
+.book-stock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.book-stock span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid rgba(180, 138, 74, 0.4);
+  border-radius: 8px;
+  background: rgba(31, 61, 51, 0.6);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-stock svg {
+  width: 16px;
+  height: 16px;
+}
+
+.book-frame {
+  border: 3px solid #5b4126;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--brass);
+  overflow: hidden;
+  background: var(--parchment);
+  color: var(--ink);
+}
+
+.book-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+  background: linear-gradient(100deg, #173b31, #1f4a3d 60%, #173b31);
+  color: #f3ead6;
+}
+
+.book-emblem img {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.book-title h3 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+}
+
+.book-title p {
+  margin: 4px 0 0;
+  color: #d9cfb8;
+}
+
+.book-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-left: 18px;
+  border-left: 1px solid rgba(180, 138, 74, 0.5);
+  text-align: right;
+  font-size: 13px;
+  color: #e6d8b4;
+}
+
+.book-next b {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  color: #f3ead6;
+}
+
+.book-next button.primary,
+.book-detail button.primary {
+  width: auto;
+  padding: 8px 18px;
+  background: var(--forest);
+  color: #f3ead6;
+  border: 1px solid var(--brass);
+}
+
+.book-next button.primary:disabled,
+.book-detail button.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.book .cost {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.book .cost span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.book .cost svg {
+  width: 15px;
+  height: 15px;
+}
+
+.book .status-bad {
+  color: var(--bad);
+}
+
+.book-head .status-bad {
+  color: #fca5a5;
+}
+
+.book-tiers {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--parchment-deep);
+  border-bottom: 1px solid var(--line);
+}
+
+.tier {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  opacity: 0.6;
+  font-size: 12px;
+}
+
+.tier.reached {
+  opacity: 1;
+}
+
+.tier.current {
+  opacity: 1;
+  background: var(--forest);
+  color: #f3ead6;
+  border-color: var(--brass);
+}
+
+.tier img {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.tier b {
+  display: block;
+  font-size: 14px;
+}
+
+.tier small {
+  display: block;
+}
+
+.book-body {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 18px;
+  padding: 16px;
+}
+
+.book-list h3 {
+  margin: 4px 0 8px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 22px;
+}
+
+.tech-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tech {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  font: inherit;
+  color: var(--ink);
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+
+.tech img {
+  width: 54px;
+  height: 54px;
+}
+
+.tech b {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  line-height: 1.15;
+}
+
+.tech small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.tech.done small {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.tech.open small {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tech.locked img {
+  filter: grayscale(0.8);
+  opacity: 0.7;
+}
+
+.tech.selected {
+  border: 2px solid var(--brass);
+  background: rgba(74, 222, 128, 0.12);
+}
+
+.tech:hover:not(.selected) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.book-detail {
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+
+.book-detail .kicker {
+  margin: 4px 0 8px;
+  color: var(--ink-soft);
+}
+
+.detail-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.detail-head img {
+  width: 72px;
+  height: 72px;
+  flex: none;
+}
+
+.detail-head h3 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+}
+
+.detail-head p,
+.book-detail .requires {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.book-detail .facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.book-detail .facts div {
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.book-detail .facts b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 16px;
+}
+
+.book-detail .facts svg {
+  width: 16px;
+  height: 16px;
+}
+
+.book-detail .facts small {
+  color: var(--ink-soft);
+}
+
+.book-detail .requires {
+  padding-top: 10px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.detail-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.detail-foot p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+/* --- Harbor market ------------------------------------------------------------------- */
+
+.market .sub svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: -3px;
+}
+
+.market-goods {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.trade-row {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  grid-template-areas:
+    'good main'
+    'good auto';
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.trade-row.locked {
+  opacity: 0.5;
+}
+
+.trade-good {
+  grid-area: good;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trade-good svg {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.trade-main,
+.trade-auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trade-main {
+  grid-area: main;
+}
+
+.trade-auto {
+  grid-area: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.trade-auto:empty {
+  display: none;
+}
+
+.trade-main .have {
+  min-width: 64px;
+  font-weight: 700;
+}
+
+.trade-main .have small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.trade-main .offer {
+  min-width: 56px;
+  color: var(--muted);
+}
+
+.trade-main .price {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.trade-main .price svg {
+  width: 14px;
+  height: 14px;
+}
+
+.trade-main .btns {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.trade-main button.action {
+  padding: 4px 9px;
+}
+
+.trade-main .later {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.trade-auto label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trade-auto input[type='number'] {
+  width: 64px;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+}
+
+.trade-auto .order {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+}
+
+.trade-auto button.action {
+  padding: 2px 8px;
+}
+
+@media (max-width: 700px) {
+  .book {
+    padding: 16px 12px;
+  }
+
+  .book-top h2 {
+    font-size: 26px;
+  }
+
+  .book-head {
+    grid-template-columns: auto 1fr;
+    padding: 12px;
+  }
+
+  .book-emblem img {
+    width: 60px;
+    height: 60px;
+  }
+
+  .book-title h3 {
+    font-size: 21px;
+  }
+
+  .book-next {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    padding: 10px 0 0;
+    border-left: none;
+    border-top: 1px solid rgba(180, 138, 74, 0.5);
+    text-align: left;
+  }
+
+  .book-tiers {
+    display: flex;
+    overflow-x: auto;
+    padding: 10px;
+  }
+
+  .tier {
+    flex: none;
+  }
+
+  /* Details under the list on narrow screens. */
+  .book-body {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+
+  .book-detail {
+    padding: 12px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .tech-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+
+  .tech img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .trade-row {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'good'
+      'main'
+      'auto';
+  }
+
+  .trade-auto input[type='number'] {
+    font-size: 16px;
+  }
+}
+
+/* The build menu holds up to seven cards; the map behind it must not compete with them. */
+.buildmenu {
+  background: rgba(15, 23, 42, 0.93);
 }

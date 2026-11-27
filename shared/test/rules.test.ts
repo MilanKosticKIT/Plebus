@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EMPTY_STOCK,
   addPlayer,
   advance,
   build,
@@ -47,7 +48,7 @@ const MAP = [
 function setup(rows = MAP) {
   const world = worldFrom(rows);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
-  player.stock = { wood: 1000, stone: 1000, fish: 0, bread: 0, money: 1000 };
+  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, fish: 0, bread: 0, money: 1000 };
   return { world, player };
 }
 
@@ -55,18 +56,19 @@ describe('balance from the spreadsheet', () => {
   it('has the documented costs', () => {
     expect(costFor('woodcutter', 1)).toEqual({ stone: 12, money: 10 });
     expect(costFor('woodcutter', 2)).toEqual({ stone: 10, money: 10 });
-    expect(costFor('woodcutter', 10)).toEqual({ stone: 18, money: 18 });
+    expect(costFor('woodcutter', 10)).toEqual({ stone: 18, money: 18, boards: 8, nails: 6, tiles: 6, windows: 4 });
     expect(costFor('quarry', 1)).toEqual({ wood: 12, money: 10 });
-    expect(costFor('fishery', 10)).toEqual({ wood: 19, stone: 19, money: 19 });
+    expect(costFor('fishery', 2)).toEqual({ wood: 11, stone: 11, money: 11 });
     expect(costFor('house', 1)).toEqual({ wood: 10, stone: 10 });
     expect(costFor('warehouse', 1)).toEqual({ wood: 10, stone: 10, money: 10 });
     expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5 });
-    expect(costFor('warehouse', 10)).toEqual({ wood: 13, stone: 13, money: 13 });
+    expect(costFor('house', 5)).toEqual({ wood: 14, stone: 14, boards: 4, nails: 2 });
   });
 
   it('produces faster per level: 10 s at level 1, 1 s at level 10', () => {
-    expect(productionMs(1)).toBe(10_000);
-    expect(productionMs(10)).toBe(1_000);
+    expect(productionMs('woodcutter', 1)).toBe(10_000);
+    expect(productionMs('woodcutter', 10)).toBe(1_000);
+    expect(productionMs('sawmill', 10)).toBe(1_000);
   });
 });
 
@@ -78,7 +80,7 @@ describe('start settings', () => {
   ] as const)('gives %s players %i wood, stone, money and storage', (start, amount) => {
     const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start, peopleGoal: 0, goldGoal: 0 });
     const player = addPlayer(world, 'p1', 'Ann', '#fff');
-    expect(player.stock).toEqual({ wood: amount, stone: amount, fish: 5, bread: 5, money: amount });
+    expect(player.stock).toEqual({ ...EMPTY_STOCK, wood: amount, stone: amount, fish: 5, bread: 5, money: amount });
     expect(storageCapacity(world, 'p1')).toBe(amount);
   });
 
@@ -183,7 +185,7 @@ describe('houses', () => {
   function houseWorld(fish: number, bread: number) {
     const { world, player } = setup();
     build(world, 'p1', 'house', 3, 2);
-    player.stock = { wood: 0, stone: 0, fish, bread, money: 0 };
+    player.stock = { ...EMPTY_STOCK, wood: 0, stone: 0, fish, bread, money: 0 };
     return { world, player, house: world.buildings[0] as House };
   }
 
@@ -239,14 +241,16 @@ describe('ownership and demolition', () => {
   it('refuses to demolish a warehouse whose storage is still needed', () => {
     const { world, player } = setup();
     build(world, 'p1', 'warehouse', 3, 2);
-    player.stock = { wood: 55, stone: 0, fish: 0, bread: 0, money: 0 };
+    player.stock = { ...EMPTY_STOCK, wood: 55, stone: 0, fish: 0, bread: 0, money: 0 };
     expect(demolish(world, 'p1', 1).ok).toBe(false);
     player.stock.wood = 50;
     expect(demolish(world, 'p1', 1).ok).toBe(true);
   });
 
   it('stops at the highest level', () => {
-    const { world } = setup();
+    const { world, player } = setup();
+    player.libraryLevel = 5;
+    Object.assign(player.stock, { boards: 100, nails: 100, tiles: 100, windows: 100 });
     build(world, 'p1', 'woodcutter', 3, 2);
     for (let i = 0; i < 9; i++) expect(upgrade(world, 'p1', 1).ok).toBe(true);
     expect(upgrade(world, 'p1', 1)).toEqual({ ok: false, error: 'Already at the highest level' });
