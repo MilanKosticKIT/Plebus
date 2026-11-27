@@ -15,7 +15,7 @@ import {
   type Result,
   type Terrain,
 } from '../../shared/src/index.ts';
-import { TILE, drawPlate, loadBuildingArt, loadShipArt, type BuildingArt } from './art.ts';
+import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
@@ -26,15 +26,13 @@ const CHUNK = 32;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
 
-/** The trader ship comes into view this long before it docks. */
+/** The trader's ship or wagon comes into view this long before it arrives. */
 const SHIP_APPROACH_MS = 12_000;
-
-type ShipArt = Awaited<ReturnType<typeof loadShipArt>>;
 
 interface BuildingView {
   root: Container;
   art: Sprite;
-  /** Harbor only: the trader ship, in the water in front of the quay. */
+  /** Harbor and caravan post: the trader's ship in the water, or its wagon beside the post. */
   ship?: Sprite;
   level: Text;
   bar: Graphics;
@@ -57,7 +55,7 @@ export class Scene {
   private readonly handlers: SceneHandlers;
   private readonly buildingArt: BuildingArt;
   private readonly terrainArt: TerrainArt;
-  private readonly shipArt: ShipArt;
+  private readonly shipArt: TraderArt;
   private tiles: Terrain[] = [];
   private readonly camera = new Container();
   private readonly groundLayer = new Container();
@@ -97,7 +95,7 @@ export class Scene {
     handlers: SceneHandlers,
     buildingArt: BuildingArt,
     terrainArt: TerrainArt,
-    shipArt: ShipArt,
+    shipArt: TraderArt,
   ) {
     this.shipArt = shipArt;
     this.app = app;
@@ -119,7 +117,7 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt, shipArt] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadShipArt()]);
+    const [buildingArt, terrainArt, shipArt] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadTraderArt()]);
     host.appendChild(app.canvas);
     return new Scene(app, handlers, buildingArt, terrainArt, shipArt);
   }
@@ -202,11 +200,14 @@ export class Scene {
       }
       if (view.art.texture !== texture) view.art.texture = texture;
       view.level.text = String(b.level);
-      if (b.type === 'harbor' && !view.ship) {
-        view.ship = new Sprite({ texture: this.shipArt.docked, width: SIZE, height: SIZE, visible: false });
-        const [dx, dy] = this.seaSide(b);
+      if ((b.type === 'harbor' || b.type === 'caravan') && !view.ship) {
+        const art = b.type === 'harbor' ? this.shipArt.ship : this.shipArt.wagon;
+        view.ship = new Sprite({ texture: art.here, width: SIZE, height: SIZE, visible: false });
+        const [dx, dy] = this.traderSide(b);
         view.ship.position.set(dx * SIZE * 0.75, dy * SIZE * 0.75);
-        view.root.addChildAt(view.ship, 0);
+        // The ship lies behind the quay; the wagon stands in front of its neighbours.
+        if (b.type === 'harbor') view.root.addChildAt(view.ship, 0);
+        else view.root.addChild(view.ship);
       }
     }
     for (const [id, view] of this.views) {
@@ -217,6 +218,19 @@ export class Scene {
     }
     this.syncCoveredTrees(buildings);
     this.drawSelection();
+  }
+
+  /** Where the trader stops: the sea side of a harbor, the free side of a caravan post. */
+  private traderSide(b: Building): [number, number] {
+    if (b.type !== 'caravan') return this.seaSide(b);
+    // The wagon is drawn driving east, so it arrives from the west when there is room there.
+    const free = (x: number, y: number) =>
+      ['grass', 'forest'].includes(this.tiles[y * this.width + x] ?? '') &&
+      !this.buildings.some((o) => o.id !== b.id && x >= o.x && x < o.x + FOOTPRINT && y >= o.y && y < o.y + FOOTPRINT);
+    const sides: [number, number][] = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+    return (
+      sides.find(([dx, dy]) => free(b.x + (dx > 0 ? 2 : dx < 0 ? -1 : 0), b.y + (dy > 0 ? 2 : dy < 0 ? -1 : 0))) ?? [-1, 0]
+    );
   }
 
   /** The direction from a harbor's quay to the open water: one of the four unit steps. */
@@ -432,10 +446,11 @@ export class Scene {
     const ship = view.ship;
     const left = trader.timerMs - elapsed;
     if (ship) {
-      const [dx, dy] = this.seaSide(b);
+      const [dx, dy] = this.traderSide(b);
       const approaching = !trader.docked && left < SHIP_APPROACH_MS;
+      const art = b.type === 'harbor' ? this.shipArt.ship : this.shipArt.wagon;
       ship.visible = trader.docked || approaching;
-      ship.texture = trader.docked ? this.shipArt.docked : this.shipArt.sailing;
+      ship.texture = trader.docked ? art.here : art.coming;
       // Sails in from further out, along the direction away from the quay.
       const out = approaching ? 0.75 + (3 * Math.max(0, left)) / SHIP_APPROACH_MS : 0.75;
       ship.position.set(dx * SIZE * out, dy * SIZE * out);
