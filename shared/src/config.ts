@@ -123,6 +123,22 @@ export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water
   fishery: 'water',
 };
 
+// --- Forestry -------------------------------------------------------------------------
+
+/** Wood on a fully grown forest cell, and on a young forest after planting. */
+export const FOREST_WOOD = 8;
+export const YOUNG_FOREST_WOOD = 4;
+/** A forest cell with 1 to 7 wood gains 1 wood this often. */
+export const FOREST_REGROWTH_MS = 90_000;
+/** Cells a woodcutter reaches, counted in steps across cell edges from its footprint. */
+export const WOODCUTTER_RANGE = 2;
+/** In sustainable mode the woodcutter leaves this much wood on every cell. */
+export const SUSTAINABLE_WOOD_LEFT = 2;
+/** Without forest in reach, a woodcutter of any level gathers 1 wood this often. */
+export const SLOW_GATHER_MS = 30_000;
+export const PLANTING_COST: Cost = { wood: 1 };
+export const PLANTING_MS = 60_000;
+
 // --- Building costs -----------------------------------------------------------------
 
 /**
@@ -130,7 +146,7 @@ export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water
  * that every upgrade costs before the building material surcharge.
  * The library and the harbor have their own tables below.
  */
-export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor'>, { build: Cost; upgrade: Cost }> = {
+export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' | 'caravan'>, { build: Cost; upgrade: Cost }> = {
   woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 8, money: 8 } },
   quarry: { build: { wood: 12, money: 10 }, upgrade: { wood: 8, money: 8 } },
   fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 9, stone: 9, money: 9 } },
@@ -208,8 +224,8 @@ export interface Tech {
   /** Research needed first. */
   requires?: TechId;
   cost: Cost;
-  /** What the research allows: building a type, or upgrading the harbor to a level. */
-  unlocks: { building: BuildingType } | { harbor: number };
+  /** What the research allows: building a type, or the harbor or caravan post at a level. */
+  unlocks: { building: BuildingType } | { harbor: number } | { caravan: number };
 }
 
 export const TECHS: Record<TechId, Tech> = {
@@ -248,24 +264,42 @@ export const TECHS: Record<TechId, Tech> = {
     cost: { wood: 75, stone: 60, money: 35, paper: 5 },
     unlocks: { harbor: 5 },
   },
+  caravanPost: { library: 2, cost: { wood: 32, stone: 24 }, unlocks: { caravan: 1 } },
+  caravanRoutes: { library: 3, requires: 'caravanPost', cost: { wood: 42, stone: 32 }, unlocks: { caravan: 2 } },
+  caravanserai: {
+    library: 4,
+    requires: 'caravanRoutes',
+    cost: { wood: 54, stone: 42, money: 18, paper: 2 },
+    unlocks: { caravan: 3 },
+  },
+  tradeLeague: {
+    library: 5,
+    requires: 'caravanserai',
+    cost: { wood: 66, stone: 52, money: 26, paper: 3 },
+    unlocks: { caravan: 4 },
+  },
 };
 
 /** The research that allows building this type, if it needs one. */
 export function techForBuilding(type: BuildingType): TechId | undefined {
   if (type === 'harbor') return 'coastalTrade';
+  if (type === 'caravan') return 'caravanPost';
   return (Object.keys(TECHS) as TechId[]).find((id) => {
     const unlocks = TECHS[id].unlocks;
     return 'building' in unlocks && unlocks.building === type;
   });
 }
 
-/** The research that allows this harbor level. */
-export function techForHarbor(level: number): TechId {
+/** The research that allows this level of the harbor or the caravan post. */
+export function techForLevel(type: 'harbor' | 'caravan', level: number): TechId {
   return (Object.keys(TECHS) as TechId[]).find((id) => {
-    const unlocks = TECHS[id].unlocks;
-    return 'harbor' in unlocks && unlocks.harbor === level;
+    const unlocks = TECHS[id].unlocks as Record<string, unknown>;
+    return unlocks[type] === level;
   })!;
 }
+
+/** The research that allows this harbor level. */
+export const techForHarbor = (level: number) => techForLevel('harbor', level);
 
 // --- Harbor and trade -------------------------------------------------------------------
 
@@ -295,6 +329,26 @@ export const HARBOR_MAX_LEVEL = 5;
 export const TRADER_FIRST_VISIT_MS = 30_000;
 export const TRADER_DOCKED_MS = 60_000;
 export const TRADER_AWAY_MS = 300_000;
+
+export interface CaravanLevel {
+  /** Build (level 1) or upgrade cost. */
+  cost: Cost;
+  budget: number;
+  /** Units per good on top of half the base supply (rounded down). */
+  extraSupply: number;
+}
+
+/** The caravan post: an inland route to the same trader, smaller than the harbor. */
+export const CARAVAN_LEVELS: Record<number, CaravanLevel> = {
+  1: { cost: { wood: 22, stone: 18, money: 15, boards: 2 }, budget: 65, extraSupply: 0 },
+  2: { cost: { wood: 20, stone: 18, money: 12, boards: 3, nails: 2 }, budget: 90, extraSupply: 1 },
+  3: { cost: { wood: 24, stone: 22, money: 16, boards: 4, nails: 3, tiles: 2 }, budget: 115, extraSupply: 2 },
+  4: { cost: { wood: 28, stone: 26, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 }, budget: 140, extraSupply: 3 },
+};
+export const CARAVAN_MAX_LEVEL = 4;
+
+/** A caravan post of this level trades the goods a harbor of one level higher trades. */
+export const caravanTradesLike = (level: number) => level + 1;
 /** Trades kept per player for the market's log; older ones drop out. */
 export const TRADE_LOG_SIZE = 100;
 
@@ -327,6 +381,7 @@ export const TRADE_GOODS: Partial<Record<Resource, TradeGood>> = {
 
 /** The highest level of a building type. */
 export function maxLevel(type: BuildingType): number {
+  if (type === 'caravan') return CARAVAN_MAX_LEVEL;
   return type === 'library' ? LIBRARY_MAX_LEVEL : type === 'harbor' ? HARBOR_MAX_LEVEL : MAX_LEVEL;
 }
 
@@ -334,6 +389,7 @@ export function maxLevel(type: BuildingType): number {
 export function costFor(type: BuildingType, level: number): Cost {
   if (type === 'library') return LIBRARY_LEVELS[level]?.cost ?? {};
   if (type === 'harbor') return HARBOR_LEVELS[level]?.cost ?? {};
+  if (type === 'caravan') return CARAVAN_LEVELS[level]?.cost ?? {};
   const { build, upgrade } = ORDINARY_COSTS[type];
   if (level === 1) return build;
   const cost: Cost = {};

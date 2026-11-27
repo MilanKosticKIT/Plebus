@@ -34,6 +34,7 @@ function worldFrom(rows: string[]): World {
     players: [],
     buildings: [],
     winner: null,
+    forest: {},
   };
 }
 
@@ -44,6 +45,9 @@ const MAP = [
   '..........',
   '..........',
 ];
+
+/** MAP with forest right below a woodcutter at (3, 2). */
+const WOODS = [...MAP.slice(0, 4), '...ff.....'];
 
 function setup(rows = MAP) {
   const world = worldFrom(rows);
@@ -137,7 +141,7 @@ describe('placement', () => {
 
 describe('production', () => {
   it('produces one unit per cycle and goes faster after an upgrade', () => {
-    const { world, player } = setup();
+    const { world, player } = setup(WOODS);
     player.stock.wood = 0;
     build(world, 'p1', 'woodcutter', 3, 2);
     advance(world, 9_999);
@@ -150,7 +154,7 @@ describe('production', () => {
   });
 
   it('stops while paused and continues where it left off', () => {
-    const { world, player } = setup();
+    const { world, player } = setup(WOODS);
     player.stock.wood = 0;
     build(world, 'p1', 'woodcutter', 3, 2);
     advance(world, 6_000);
@@ -163,7 +167,7 @@ describe('production', () => {
   });
 
   it('blocks when storage is full and a warehouse adds capacity', () => {
-    const { world, player } = setup();
+    const { world, player } = setup(WOODS);
     player.stock.wood = 50; // base storage = start amount, 50 for "little"
     build(world, 'p1', 'woodcutter', 3, 2);
     advance(world, 20_000);
