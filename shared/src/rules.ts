@@ -4,6 +4,7 @@ import {
   EMPTY_STOCK,
   FOOTPRINT,
   HARBOR_LEVELS,
+  FOOD_PER_RESIDENT,
   HOUSE_INTERVAL_MS,
   LIBRARY_RESIDENTS,
   MONEY_PER_RESIDENT,
@@ -726,27 +727,35 @@ function runTrader(world: World, player: Player, dt: number): void {
 }
 
 /**
- * Every interval each resident eats 1 food (fish or bread, split evenly when
- * possible) and pays money; with both kinds the house pays 1.5x. A fed house
- * gains a resident up to its capacity. If there is not enough food for all
- * residents, nothing is eaten, no money is paid and nobody moves in.
+ * Every interval each resident eats FOOD_PER_RESIDENT (fish and bread split
+ * evenly, an odd unit alternating between them; fractions are carried to the
+ * next meal) and pays money; with both kinds the house pays 1.5x. A fed house
+ * gains a resident up to its capacity. If there is not enough food for the
+ * meal, nothing is eaten, no money is paid and nobody moves in.
  */
 function feedHouse(player: Player, house: House): void {
   const n = house.residents;
   const { fish, bread } = player.stock;
-  if (fish + bread < n) {
+  const due = n * FOOD_PER_RESIDENT + (house.foodOwed ?? 0);
+  const food = Math.floor(due);
+  if (fish + bread < food) {
     house.lastMeal = 'hungry';
     return;
   }
-  let fishEaten = Math.min(fish, Math.ceil(n / 2));
-  let breadEaten = n - fishEaten;
+  const fishFirst = house.fishNext !== false;
+  const fishWanted = fishFirst ? Math.ceil(food / 2) : Math.floor(food / 2);
+  let fishEaten = Math.min(fish, fishWanted);
+  let breadEaten = food - fishEaten;
   if (breadEaten > bread) {
     breadEaten = bread;
-    fishEaten = n - bread;
+    fishEaten = food - bread;
   }
   player.stock.fish -= fishEaten;
   player.stock.bread -= breadEaten;
-  const bothKinds = fishEaten > 0 && breadEaten > 0;
+  house.foodOwed = due - food;
+  if (food % 2 === 1) house.fishNext = !fishFirst;
+  // Both kinds: the house got its even share of each (with one unit or none, both had to be in store).
+  const bothKinds = fish > 0 && bread > 0 && fishEaten === fishWanted;
   house.lastMeal = bothKinds ? 'both-kinds' : 'one-kind';
   player.stock.money += n * MONEY_PER_RESIDENT * (bothKinds ? BOTH_FOODS_MULTIPLIER : 1);
   if (n < houseCapacity(house.level)) house.residents++;

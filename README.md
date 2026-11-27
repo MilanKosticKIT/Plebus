@@ -61,8 +61,10 @@ To delete everything including saves: `docker compose down -v`.
   research and sales may use them. Workshops with *priority* get shared ingredients first, the others take turns.
 - Storage per resource is the starting amount (50, 75 or 100) plus 10 per warehouse level; money is unlimited.
   A producer waits when storage is full, so at the start wood and stone only grow once you spend some.
-- Every 60 s each resident of a house eats 1 fish or bread and pays 1 money, or 1.5 if the house got both kinds.
-  A fed house gains a resident (up to 10 per level). If there is not enough food, nothing is eaten, paid or gained.
+- Every 30 s each resident of a house eats ½ fish or bread and pays ½ money, or ¾ if the house got both kinds
+  (per minute: 1 food, 1 or 1.5 money). Halves are carried to the next meal, and an odd unit alternates between
+  fish and bread. A fed house gains a resident per meal (up to 10 per level). If there is not enough food,
+  nothing is eaten, paid or gained.
 - The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
   Everyone is told, and the game goes on. With both goals off the game is endless.
 - Ordinary buildings go up to level 2 at first. Once a player had 100 residents, they can build one **library**

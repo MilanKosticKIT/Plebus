@@ -68,9 +68,13 @@ export function startStock(start: StartLevel): Stock {
 
 // --- Houses, food, storage -----------------------------------------------------
 
-export const HOUSE_INTERVAL_MS = 60_000;
+/** Time between two meals of a house; a fed house gains one resident per meal. */
+export const HOUSE_INTERVAL_MS = 30_000;
 export const HOUSE_RESIDENTS_PER_LEVEL = 10;
-export const MONEY_PER_RESIDENT = 1;
+/** Food each resident eats per meal (1 per minute); halves are carried to the next meal. */
+export const FOOD_PER_RESIDENT = 0.5;
+/** Money each resident pays per meal (1 per minute). */
+export const MONEY_PER_RESIDENT = 0.5;
 /** Money multiplier when a house is fed with both fish and bread. */
 export const BOTH_FOODS_MULTIPLIER = 1.5;
 export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;

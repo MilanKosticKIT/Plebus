@@ -193,37 +193,59 @@ describe('houses', () => {
     return { world, player, house: world.buildings[0] as House };
   }
 
-  it('pays 1 money per resident fed with one kind of food and grows by one', () => {
+  it('eats half a food and pays half a money per resident every 30 s, and grows by one', () => {
     const { world, player, house } = houseWorld(5, 0);
-    advance(world, 60_000);
-    expect(player.stock).toMatchObject({ fish: 4, money: 1 });
+    advance(world, 30_000);
+    // Half a fish is owed for the next meal.
+    expect(player.stock).toMatchObject({ fish: 5, money: 0.5 });
     expect(house.residents).toBe(2);
     advance(world, 60_000);
+    // 2.5 residents' meals: 1.5 fish, then 2 more; money 1 + 1.5.
     expect(player.stock).toMatchObject({ fish: 2, money: 3 });
+    expect(house.residents).toBe(4);
     expect(house.lastMeal).toBe('one-kind');
   });
 
-  it('pays 1.5 per resident when fed with both fish and bread', () => {
+  it('pays 1.5x when fed with both fish and bread', () => {
     const { world, player, house } = houseWorld(10, 10);
     house.residents = 4;
-    advance(world, 60_000);
-    expect(player.stock).toMatchObject({ fish: 8, bread: 8, money: 6 });
+    advance(world, 30_000);
+    expect(player.stock).toMatchObject({ fish: 9, bread: 9, money: 3 });
     expect(house.lastMeal).toBe('both-kinds');
+  });
+
+  it('eats as much per minute as before and alternates an odd unit between fish and bread', () => {
+    const { world, player, house } = houseWorld(100, 100);
+    house.residents = 10;
+    advance(world, 30_000);
+    expect(player.stock).toMatchObject({ fish: 97, bread: 98 });
+    advance(world, 30_000);
+    expect(player.stock).toMatchObject({ fish: 95, bread: 95, money: 15 });
+    expect(house.lastMeal).toBe('both-kinds');
+  });
+
+  it('counts a one-unit meal as both kinds only when both are in store', () => {
+    const { world, player, house } = houseWorld(5, 0);
+    house.residents = 2;
+    house.level = 2;
+    advance(world, 30_000);
+    expect(player.stock).toMatchObject({ fish: 4, money: 1 });
+    expect(house.lastMeal).toBe('one-kind');
   });
 
   it('eats nothing, pays nothing and does not grow when food is short', () => {
     const { world, player, house } = houseWorld(1, 1);
-    house.residents = 3;
-    advance(world, 60_000);
+    house.residents = 6;
+    advance(world, 30_000);
     expect(player.stock).toMatchObject({ fish: 1, bread: 1, money: 0 });
-    expect(house.residents).toBe(3);
+    expect(house.residents).toBe(6);
     expect(house.lastMeal).toBe('hungry');
   });
 
   it('stops growing at 10 residents per level', () => {
     const { world, house } = houseWorld(1000, 1000);
     house.residents = 10;
-    advance(world, 60_000);
+    advance(world, 30_000);
     expect(house.residents).toBe(10);
     upgrade(world, 'p1', house.id); // fails: no wood/stone, so still level 1
     expect(house.level).toBe(1);
