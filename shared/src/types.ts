@@ -130,6 +130,10 @@ export interface House extends BuildingBase {
   /** Time since the last meal, in milliseconds of game time. */
   timerMs: number;
   lastMeal: Meal;
+  /** Food left over from earlier meals (a fraction below 1), eaten with the next one. */
+  foodOwed?: number;
+  /** Whether an odd unit of food is taken as fish next (else bread); alternates. */
+  fishNext?: boolean;
 }
 
 export interface Warehouse extends BuildingBase {

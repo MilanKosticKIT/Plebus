@@ -3,6 +3,7 @@ import {
   BOTH_FOODS_MULTIPLIER,
   BUILDING_TYPES,
   HARBOR_LEVELS,
+  FOOD_PER_RESIDENT,
   HOUSE_INTERVAL_MS,
   HOUSE_RESIDENTS_PER_LEVEL,
   CARAVAN_LEVELS,
@@ -142,13 +143,13 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
     id: 'food',
     name: 'Food',
     types: ['fishery', 'farm'],
-    about: `Every minute each resident eats 1 fish or bread. Houses that get both kinds pay ${BOTH_FOODS_MULTIPLIER}× the money.`,
+    about: `Every minute each resident eats 1 fish or bread, half at each meal. Houses that get both kinds pay ${BOTH_FOODS_MULTIPLIER}× the money.`,
   },
   {
     id: 'living',
     name: 'Living',
     types: ['house'],
-    about: `Residents pay money at every meal, and a fed house gains one, up to ${HOUSE_RESIDENTS_PER_LEVEL} per level.`,
+    about: `Residents pay money at every meal (every ${HOUSE_INTERVAL_MS / 1000} s), and a fed house gains one, up to ${HOUSE_RESIDENTS_PER_LEVEL} per level.`,
   },
   {
     id: 'storage',
@@ -463,7 +464,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     }[b.lastMeal];
     return [
       ['Residents', `${b.residents} / ${houseCapacity(b.level)}`],
-      ['Eats', '1 fish or bread each'],
+      ['Eats', `${FOOD_PER_RESIDENT} fish or bread each`],
       ['Next meal', `in <span data-k="countdown"></span> s`],
       ['Last meal', meal],
     ];

@@ -38,10 +38,10 @@ describe('economy', () => {
     expect(e.blocked).toBe(1);
   });
 
-  it('splits food between fish and bread and pays money by the last meal', () => {
+  it('splits food per minute evenly between fish and bread and pays money by the last meal', () => {
     const e = economy(world([house(5, 'both-kinds'), house(2, 'one-kind')]), 'a');
-    expect(e.flows.fish.consumed).toBe(3 + 1);
-    expect(e.flows.bread.consumed).toBe(2 + 1);
+    expect(e.flows.fish.consumed).toBe(2.5 + 1);
+    expect(e.flows.bread.consumed).toBe(2.5 + 1);
     expect(e.flows.money.produced).toBe(5 * 1.5 + 2);
     expect(e.residents).toBe(7);
   });
