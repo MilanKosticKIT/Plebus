@@ -114,7 +114,7 @@ export function checkPlacement(world: World, type: BuildingType, x: number, y: n
     for (let dx = 0; dx < FOOTPRINT; dx++) {
       const terrain = terrainAt(world, x + dx, y + dy);
       if (terrain === undefined) return fail('Outside the map');
-      if (terrain !== 'grass') return fail('Buildings need grassland');
+      if (terrain !== 'grass' && terrain !== 'forest') return fail('Buildings need grassland or forest');
       if (buildingAt(world, x + dx, y + dy)) return fail('Space is taken');
     }
   }

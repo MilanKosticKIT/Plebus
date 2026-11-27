@@ -75,18 +75,18 @@ async function waitForBuildings(page, count) {
   return false;
 }
 
-/** A free 2×2 grass spot near the middle of the screen, as screen coordinates of its centre. */
+/** A free 2×2 buildable spot near the middle of the screen, as screen coordinates of its centre. */
 async function freeSpot(page) {
   const { map, state } = await serverGame(page);
   const { width: sw, height: sh } = page.viewportSize();
-  const grass = (x, y) => map.tiles[y * map.width + x] === 'g';
+  const buildable = (x, y) => ['g', 'f'].includes(map.tiles[y * map.width + x]);
   // Keep a cell of distance to every building, so taps cannot hit a neighbour.
   const taken = (x, y) => state.buildings.some((b) => x > b.x - 3 && x < b.x + 3 && y > b.y - 3 && y < b.y + 3);
   const screen = (x, y) => ({ x: sw / 2 + (x + 1 - map.width / 2) * CELL_PX, y: sh / 2 + (y + 1 - map.height / 2) * CELL_PX });
   const spots = [];
   for (let y = 0; y < map.height - 1; y++) {
     for (let x = 0; x < map.width - 1; x++) {
-      if (!grass(x, y) || !grass(x + 1, y) || !grass(x, y + 1) || !grass(x + 1, y + 1) || taken(x, y)) continue;
+      if (!buildable(x, y) || !buildable(x + 1, y) || !buildable(x, y + 1) || !buildable(x + 1, y + 1) || taken(x, y)) continue;
       const p = screen(x, y);
       // Clear of the top bar, the build bar and the zoom buttons.
       if (p.x < sw * 0.2 || p.x > sw * 0.75 || p.y < sh * 0.35 || p.y > sh * 0.6) continue;

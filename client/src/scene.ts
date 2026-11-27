@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, TilingSprite, type Texture } from 'pixi.js';
 import {
   FOOTPRINT,
   HOUSE_INTERVAL_MS,
@@ -10,7 +10,7 @@ import {
   type Terrain,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, type BuildingArt } from './art.ts';
-import { drawTerrainChunk, loadMountainArt, type MountainArt, type TerrainChunk } from './terrain.ts';
+import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
 const SIZE = TILE * FOOTPRINT;
 const BAR_W = 44;
@@ -42,11 +42,11 @@ export class Scene {
   private readonly app: Application;
   private readonly handlers: SceneHandlers;
   private readonly buildingArt: BuildingArt;
-  private readonly mountainArt: MountainArt;
+  private readonly terrainArt: TerrainArt;
   private readonly camera = new Container();
   private readonly groundLayer = new Container();
   private readonly ridgeLayer = new Container();
-  private readonly peakLayer = new Container();
+  private readonly terrainFeatures = new Container();
   private readonly grid = new Graphics();
   private readonly buildingLayer = new Container();
   private readonly selection = new Graphics();
@@ -55,6 +55,8 @@ export class Scene {
   private readonly ghostArt = new Sprite({ width: SIZE, height: SIZE, alpha: 0.7 });
   private readonly views = new Map<number, BuildingView>();
   private chunks: TerrainChunk[] = [];
+  private readonly treesByCell = new Map<number, Sprite>();
+  private coveredTrees = new Set<number>();
   private buildings: Building[] = [];
   private receivedAt = 0;
   private speed = 1;
@@ -66,16 +68,16 @@ export class Scene {
   /** A spot chosen by touch, waiting to be confirmed; the footprint stays there. */
   private pinned: { x: number; y: number } | undefined;
 
-  private constructor(app: Application, handlers: SceneHandlers, buildingArt: BuildingArt, mountainArt: MountainArt) {
+  private constructor(app: Application, handlers: SceneHandlers, buildingArt: BuildingArt, terrainArt: TerrainArt) {
     this.app = app;
     this.handlers = handlers;
     this.buildingArt = buildingArt;
-    this.mountainArt = mountainArt;
+    this.terrainArt = terrainArt;
     this.ghost.addChild(this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.ridgeLayer, this.peakLayer, this.grid, this.buildingLayer, this.selection, this.ghost,
+      this.groundLayer, this.ridgeLayer, this.terrainFeatures, this.grid, this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
     app.ticker.add(() => this.animate());
@@ -85,9 +87,9 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, mountainArt] = await Promise.all([loadBuildingArt(), loadMountainArt()]);
+    const [buildingArt, terrainArt] = await Promise.all([loadBuildingArt(), loadTerrainArt()]);
     host.appendChild(app.canvas);
-    return new Scene(app, handlers, buildingArt, mountainArt);
+    return new Scene(app, handlers, buildingArt, terrainArt);
   }
 
   /** Renders a building type to a data URL for the HTML build bar. */
@@ -98,19 +100,27 @@ export class Scene {
   setMap(width: number, height: number, tiles: Terrain[]): void {
     this.width = width;
     this.height = height;
-    for (const layer of [this.groundLayer, this.ridgeLayer, this.peakLayer]) {
+    for (const layer of [this.groundLayer, this.ridgeLayer, this.terrainFeatures]) {
       for (const chunk of layer.removeChildren()) chunk.destroy({ children: true });
     }
     this.chunks = [];
-    // All ridges sit behind all peaks, including where a mountain range crosses chunk boundaries.
+    this.treesByCell.clear();
+    this.coveredTrees.clear();
+    this.groundLayer.addChild(new TilingSprite({
+      texture: this.terrainArt.meadow,
+      width: width * TILE,
+      height: height * TILE,
+    }));
+    // Keep ridge connections behind peaks and trees, even across chunk boundaries.
     for (let cy = 0; cy < height; cy += CHUNK) {
       for (let cx = 0; cx < width; cx += CHUNK) {
         const chunk = drawTerrainChunk(
-          width, height, tiles, this.mountainArt, cx, cy, Math.min(cx + CHUNK, width), Math.min(cy + CHUNK, height),
+          width, height, tiles, this.terrainArt, this.treesByCell,
+          cx, cy, Math.min(cx + CHUNK, width), Math.min(cy + CHUNK, height),
         );
         this.groundLayer.addChild(chunk.ground);
         this.ridgeLayer.addChild(chunk.ridges);
-        this.peakLayer.addChild(chunk.peaks);
+        this.terrainFeatures.addChild(chunk.features);
         this.chunks.push(chunk);
       }
     }
@@ -160,7 +170,28 @@ export class Scene {
         this.views.delete(id);
       }
     }
+    this.syncCoveredTrees(buildings);
     this.drawSelection();
+  }
+
+  private syncCoveredTrees(buildings: Building[]): void {
+    const covered = new Set<number>();
+    for (const { x, y } of buildings) {
+      for (let dy = 0; dy < FOOTPRINT; dy++) {
+        for (let dx = 0; dx < FOOTPRINT; dx++) {
+          const cell = (y + dy) * this.width + x + dx;
+          const tree = this.treesByCell.get(cell);
+          if (!tree) continue;
+          tree.visible = false;
+          covered.add(cell);
+        }
+      }
+    }
+    // Trees are visual only: a demolished building reveals the original forest tile.
+    for (const cell of this.coveredTrees) {
+      if (!covered.has(cell)) this.treesByCell.get(cell)!.visible = true;
+    }
+    this.coveredTrees = covered;
   }
 
   setPlacing(type: BuildingType | null): void {
@@ -222,14 +253,14 @@ export class Scene {
     const right = left + this.app.screen.width / scale;
     const bottom = top + this.app.screen.height / scale;
     const size = CHUNK * TILE;
-    for (const { ground, ridges, peaks, x, y } of this.chunks) {
+    for (const { ground, ridges, features, x, y } of this.chunks) {
       ground.visible = x < right && x + size > left && y < bottom && y + size > top;
       // Summits and shared ridges can extend beyond the cells that own them.
       const margin = TILE;
-      const mountainVisible = x - margin < right && x + size + margin > left
+      const featuresVisible = x - margin < right && x + size + margin > left
         && y - margin < bottom && y + size + margin > top;
-      ridges.visible = mountainVisible;
-      peaks.visible = mountainVisible;
+      ridges.visible = featuresVisible;
+      features.visible = featuresVisible;
     }
   }
 

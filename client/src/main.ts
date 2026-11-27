@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   MAP_SIZES,
   PLAYER_COLORS,
+  TERRAIN_CODES,
   buildingAt,
   checkPlacement,
   costFor,
@@ -42,7 +43,9 @@ import {
 } from './ui.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const TERRAIN: Record<string, Terrain> = { g: 'grass', o: 'ocean', m: 'mountain' };
+const TERRAIN = Object.fromEntries(Object.entries(TERRAIN_CODES).map(([terrain, code]) => [code, terrain])) as Record<
+  string, Terrain | undefined
+>;
 const CONFIRM_MS = 3000;
 const MAP_TYPE_NAMES: Record<MapType, string> = { island: 'Island', coast: 'Coast', lakes: 'Lakes', land: 'Land' };
 /** Same breakpoint as the phone layout in style.css. */

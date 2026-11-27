@@ -44,7 +44,7 @@ To delete everything including saves: `docker compose down -v`.
 
 ## Rules
 
-- Buildings cover 2×2 grassland cells. Mountains and water cannot be built on.
+- Buildings cover 2×2 grassland or forest cells. Mountains and water cannot be built on.
 - A **quarry** must share an edge with mountains, a **fishery** with water (ocean, lake or pond).
 - Woodcutter, quarry, fishery and farm make 1 unit every 10 s at level 1, 1 s faster per level (level 10: 1 s).
 - Storage per resource is the starting amount (50, 75 or 100) plus 10 per warehouse level; money is unlimited.

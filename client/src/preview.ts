@@ -1,7 +1,8 @@
 import { MAP_SIZES, generateTiles, type GameSettings, type Terrain } from '../../shared/src/index.ts';
 
 const COLORS: Record<Terrain, [number, number, number]> = {
-  grass: [83, 161, 79],
+  grass: [109, 144, 65],
+  forest: [54, 92, 48],
   ocean: [31, 111, 168],
   mountain: [123, 135, 148],
 };
