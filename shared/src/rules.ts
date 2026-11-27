@@ -15,6 +15,7 @@ import {
   TRADER_DOCKED_MS,
   TRADER_FIRST_VISIT_MS,
   TRADE_GOODS,
+  TRADE_LOG_SIZE,
   costFor,
   houseCapacity,
   levelLimit,
@@ -82,6 +83,7 @@ export function addPlayer(world: World, id: string, name: string, color: string)
     libraryLevel: 0,
     libraryOpen: false,
     autoSell: [],
+    trades: [],
   };
   world.players.push(player);
   return player;
@@ -96,7 +98,13 @@ export function upgradeSavedPlayer(player: Player): Player {
     libraryLevel: player.libraryLevel ?? 0,
     libraryOpen: player.libraryOpen ?? false,
     autoSell: player.autoSell ?? [],
+    trades: player.trades ?? [],
   };
+}
+
+function logTrade(world: World, player: Player, resource: Resource, amount: number, money: number, auto: boolean): void {
+  player.trades.push({ time: world.time, resource, amount, money, auto });
+  if (player.trades.length > TRADE_LOG_SIZE) player.trades.splice(0, player.trades.length - TRADE_LOG_SIZE);
 }
 
 export function terrainAt(world: World, x: number, y: number): Terrain | undefined {
@@ -363,6 +371,7 @@ export function trade(world: World, playerId: string, resource: Resource, amount
     player.stock.money -= amount * good.buy;
     player.stock[resource] += amount;
     trader.stock[resource] = left - amount;
+    logTrade(world, player, resource, amount, -amount * good.buy, false);
   } else {
     const n = -amount;
     if (player.stock[resource] < n) return fail('You do not have that many');
@@ -370,6 +379,7 @@ export function trade(world: World, playerId: string, resource: Resource, amount
     player.stock[resource] -= n;
     player.stock.money += n * good.sell;
     trader.budget -= n * good.sell;
+    logTrade(world, player, resource, -n, n * good.sell, false);
   }
   return OK;
 }
@@ -438,7 +448,7 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
 }
 
 /** Sells the player's surplus by the auto-sell rules, in their order, within the trader's budget. */
-function autoSell(player: Player, harbor: Harbor): void {
+function autoSell(world: World, player: Player, harbor: Harbor): void {
   const { trader } = harbor;
   for (const rule of player.autoSell) {
     const good = TRADE_GOODS[rule.resource];
@@ -450,28 +460,29 @@ function autoSell(player: Player, harbor: Harbor): void {
     player.stock[rule.resource] -= n;
     player.stock.money += n * good.sell;
     trader.budget -= n * good.sell;
+    logTrade(world, player, rule.resource, -n, n * good.sell, true);
   }
 }
 
 /** The trader arrives with the supply and budget of the harbor's current level. */
-function traderArrives(player: Player, harbor: Harbor): void {
+function traderArrives(world: World, player: Player, harbor: Harbor): void {
   const level = HARBOR_LEVELS[harbor.level]!;
   const stock: Partial<Record<Resource, number>> = {};
   for (const [r, good] of Object.entries(TRADE_GOODS) as [Resource, (typeof TRADE_GOODS)[Resource] & {}][]) {
     if (good.harbor <= harbor.level) stock[r] = good.supply + level.extraSupply;
   }
   harbor.trader = { docked: true, timerMs: harbor.trader.timerMs + TRADER_DOCKED_MS, stock, budget: level.budget };
-  autoSell(player, harbor);
+  autoSell(world, player, harbor);
 }
 
-function runHarbor(player: Player, harbor: Harbor, dt: number): void {
+function runHarbor(world: World, player: Player, harbor: Harbor, dt: number): void {
   const { trader } = harbor;
   trader.timerMs -= dt;
   while (harbor.trader.timerMs <= 0) {
     if (harbor.trader.docked) {
       harbor.trader = { docked: false, timerMs: harbor.trader.timerMs + TRADER_AWAY_MS, stock: {}, budget: 0 };
     } else {
-      traderArrives(player, harbor);
+      traderArrives(world, player, harbor);
     }
   }
 }
@@ -518,7 +529,7 @@ export function advance(world: World, dt: number): void {
     const player = findPlayer(world, building.owner);
     if (!player) continue;
     if (building.type === 'house') runHouse(player, building, dt);
-    else if (building.type === 'harbor') runHarbor(player, building, dt);
+    else if (building.type === 'harbor') runHarbor(world, player, building, dt);
     else if (isProducer(building)) runProducer(world, player, building, dt);
   }
   for (const player of world.players) {

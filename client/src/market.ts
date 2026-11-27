@@ -7,6 +7,7 @@ import {
   type Harbor,
   type Player,
   type Resource,
+  type TradeRecord,
 } from '../../shared/src/index.ts';
 import { RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 import { setHtml } from './ui.ts';
@@ -29,7 +30,35 @@ function buildRows(level: number): void {
   ).join('');
 }
 
+/** Game time as a clock: 4:05, or 1:04:05 after an hour. */
+function clock(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  const mm = String(Math.floor(s / 60) % 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${mm.padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+}
+
+function logHtml(trades: TradeRecord[]): string {
+  if (!trades.length) return '<p class="empty">No trades yet. Buys, sales and automatic sales show up here.</p>';
+  const spent = trades.reduce((sum, t) => sum + Math.max(0, -t.money), 0);
+  const earned = trades.reduce((sum, t) => sum + Math.max(0, t.money), 0);
+  const auto = trades.filter((t) => t.auto).reduce((sum, t) => sum + t.money, 0);
+  const rows = [...trades]
+    .reverse()
+    .map((t) => {
+      const what = t.amount > 0 ? 'Bought' : 'Sold';
+      const cls = t.money >= 0 ? 'status-good' : 'status-bad';
+      return `<li><time>${clock(t.time)}</time>
+        <span class="what">${what} <b>${Math.abs(t.amount)}</b> ${RESOURCE_ICONS[t.resource]} ${RESOURCE_NAMES[t.resource]}${t.auto ? ' <i class="tag">auto</i>' : ''}</span>
+        <span class="money ${cls}">${t.money > 0 ? '+' : '−'}${Math.abs(t.money)} ${RESOURCE_ICONS.money}</span></li>`;
+    })
+    .join('');
+  return `<p class="totals">Last ${trades.length} trades: spent <b>${spent}</b> ${RESOURCE_ICONS.money} · earned <b>${earned}</b> ${RESOURCE_ICONS.money}${auto ? ` (auto-sell ${auto})` : ''}</p>
+    <ol class="log">${rows}</ol>`;
+}
+
 export function renderMarket(harbor: Harbor, player: Player, capacity: number): void {
+  setHtml($('market-log'), logHtml(player.trades));
   if (builtFor !== harbor.level || !$('market-goods').firstElementChild) buildRows(harbor.level);
   const { trader } = harbor;
   setHtml($('market-title'), `Harbor market · Level ${harbor.level}`);

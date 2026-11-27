@@ -140,6 +140,17 @@ export interface Harbor extends BuildingBase {
 
 export type Building = Producer | House | Warehouse | Library | Harbor;
 
+/** One trade with the trader: amount > 0 bought, < 0 sold; money is what the player paid or got. */
+export interface TradeRecord {
+  /** Game time of the trade, in milliseconds. */
+  time: number;
+  resource: Resource;
+  amount: number;
+  money: number;
+  /** Sold by the auto-sell rules when the trader arrived. */
+  auto: boolean;
+}
+
 /** Sell a good automatically when the trader arrives, keeping `keep` units; `max` 0 means no limit per visit. */
 export interface AutoSell {
   resource: Resource;
@@ -160,6 +171,8 @@ export interface Player {
   libraryOpen: boolean;
   /** Goods the harbor sells by itself when the trader arrives, in this order. */
   autoSell: AutoSell[];
+  /** The latest trades, oldest first (TRADE_LOG_SIZE at most). */
+  trades: TradeRecord[];
 }
 
 export type MapType = 'island' | 'coast' | 'lakes' | 'land';

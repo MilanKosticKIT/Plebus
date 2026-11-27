@@ -2085,3 +2085,73 @@ button.primary-action {
 .buildmenu {
   background: rgba(15, 23, 42, 0.93);
 }
+
+/* Trade log in the market: newest first, scrolls on its own. */
+.market h3 {
+  margin: 12px 0 0;
+  font-size: 15px;
+}
+
+.market-log .totals {
+  margin: 4px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.market-log .totals b {
+  color: var(--text);
+}
+
+.market-log svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: -3px;
+}
+
+.market-log .log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.market-log li {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--glass-border);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-log li:last-child {
+  border-bottom: none;
+}
+
+.market-log time {
+  color: var(--muted);
+}
+
+.market-log .tag {
+  font-style: normal;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--accent);
+}
+
+.market-log .money {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.market-log .empty {
+  color: var(--muted);
+  font-size: 13px;
+}

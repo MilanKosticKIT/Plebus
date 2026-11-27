@@ -295,6 +295,8 @@ export const HARBOR_MAX_LEVEL = 5;
 export const TRADER_FIRST_VISIT_MS = 30_000;
 export const TRADER_DOCKED_MS = 60_000;
 export const TRADER_AWAY_MS = 300_000;
+/** Trades kept per player for the market's log; older ones drop out. */
+export const TRADE_LOG_SIZE = 100;
 
 export interface TradeGood {
   /** Harbor level from which the good is bought and sold. */
