@@ -9,6 +9,7 @@ import {
   WOODCUTTER_RANGE,
   YOUNG_FOREST_WOOD,
 } from './config.ts';
+import { footprintCells } from './footprint.ts';
 import type { Building, Producer, Terrain, World } from './types.ts';
 
 /** Grass and forest can be walked across and planted; water and mountains cannot. */
@@ -22,14 +23,10 @@ export function woodAt(world: World, cell: number): number {
 
 export const isPlanting = (world: World, cell: number) => world.forest[cell]?.plantMs !== undefined;
 
-/** Cells under buildings. */
+/** Cells under buildings and their berths. */
 function coveredCells(world: World): Set<number> {
   const covered = new Set<number>();
-  for (const b of world.buildings) {
-    for (let dy = 0; dy < FOOTPRINT; dy++) {
-      for (let dx = 0; dx < FOOTPRINT; dx++) covered.add((b.y + dy) * world.width + b.x + dx);
-    }
-  }
+  for (const b of world.buildings) for (const [x, y] of footprintCells(b)) covered.add(y * world.width + x);
   return covered;
 }
 
@@ -102,15 +99,13 @@ export function fell(world: World, cell: number): void {
   else world.forest[cell] = { wood: woodAt(world, cell) - 1, growMs: 0 };
 }
 
-/** A new building clears the cells under it: no wood for the store, any planting ends. */
+/** A new building clears the cells under it and its berth: no wood for the store, any planting ends. */
 export function clearForest(world: World, b: Building): void {
-  for (let dy = 0; dy < FOOTPRINT; dy++) {
-    for (let dx = 0; dx < FOOTPRINT; dx++) {
-      const cell = (b.y + dy) * world.width + b.x + dx;
-      // A clearing on the map's forest needs an entry; meadow without one is empty already.
-      if (world.tiles[cell] === 'forest') world.forest[cell] = { wood: 0, growMs: 0 };
-      else delete world.forest[cell];
-    }
+  for (const [x, y] of footprintCells(b)) {
+    const cell = y * world.width + x;
+    // A clearing on the map's forest needs an entry; meadow without one is empty already.
+    if (world.tiles[cell] === 'forest') world.forest[cell] = { wood: 0, growMs: 0 };
+    else delete world.forest[cell];
   }
 }
 

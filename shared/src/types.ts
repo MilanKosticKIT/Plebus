@@ -47,6 +47,9 @@ export type ProducerType =
   | 'glassworks'
   | 'windowworks';
 export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor' | 'caravan';
+/** A side of a building: where the berth of a harbor market or caravan post lies. */
+export type Dir = 'n' | 'e' | 's' | 'w';
+
 /** The two ways to the trader: by ship to the harbor market, or by caravan to the caravan post. */
 export type TradeRoute = 'harbor' | 'caravan';
 /** Also the order of the number keys 1-9 in the client. */
@@ -152,12 +155,16 @@ export interface Trader {
 
 export interface Harbor extends BuildingBase {
   type: 'harbor';
+  /** The side of the berth, the 2 × 2 water where the ship lies. */
+  dir?: Dir;
   /** Saves from before the caravan post kept the trader here; now it is Player.trader. */
   trader?: Trader;
 }
 
 export interface Caravan extends BuildingBase {
   type: 'caravan';
+  /** The side of the berth, the 2 × 2 land where the wagon stands. */
+  dir?: Dir;
 }
 
 export type Building = Producer | House | Warehouse | Library | Harbor | Caravan;

@@ -5,6 +5,7 @@ import {
   MAP_SIZES,
   PLAYER_COLORS,
   TERRAIN_CODES,
+  berthDir,
   buildLock,
   buildingAt,
   checkPlacement,
@@ -130,6 +131,7 @@ const conn = new Connection(onMessage, (online) => {
 
 const scene = await Scene.create($('stage'), {
   canPlace,
+  berthFor: (type, x, y) => berthDir(world, type, x, y),
   onClick(x, y, touch) {
     if (screen !== 'game') return;
     // A tap on the map closes the build menu, like stepping away from it.

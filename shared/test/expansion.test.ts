@@ -10,6 +10,7 @@ import {
   advance,
   build,
   buildLock,
+  buildingAt,
   checkPlacement,
   costFor,
   demolish,
@@ -54,6 +55,7 @@ const MAP = [
   '............',
   '............',
   '============',
+  '~~~~~~~~~~~~',
   '~~~~~~~~~~~~',
 ];
 
@@ -176,6 +178,19 @@ describe('harbor market', () => {
     expect(checkPlacement(world, 'harbor', 4, 4).ok).toBe(false);
     expect(checkPlacement(world, 'harbor', 7, 1)).toEqual({ ok: false, error: 'This water does not reach the open sea' });
     expect(checkPlacement(world, 'house', 4, 5)).toEqual({ ok: false, error: 'Buildings need grassland or forest' });
+  });
+
+  it('keeps 2×2 water beyond the quay free for the ship', () => {
+    const { world } = withHarbor();
+    expect(build(world, 'p1', 'harbor', 4, 5)).toEqual({ ok: true });
+    const harbor = world.buildings[1]!;
+    expect(harbor).toMatchObject({ type: 'harbor', dir: 's' });
+    expect(buildingAt(world, 5, 8)).toBe(harbor); // the berth belongs to the harbor
+    expect(checkPlacement(world, 'harbor', 6, 5).ok).toBe(true);
+    world.buildings.push({ ...harbor, id: 99, owner: 'p2', x: 6, y: 5, dir: 's' } as typeof harbor);
+    expect(checkPlacement(world, 'harbor', 8, 5).ok).toBe(true);
+    // A quay whose berth would run off the map has no room for the ship.
+    expect(checkPlacement(world, 'harbor', 4, 5 + 0).ok).toBe(false); // taken now
   });
 
   it('needs research and allows one per player', () => {

@@ -32,6 +32,7 @@ import {
   techForLevel,
   warehouseCapacity,
 } from './config.ts';
+import { DIRS, DIR_STEP, berthOrigin, footprintCells, hasBerth } from './footprint.ts';
 import { clearForest, fell, growForest, nextTree, plant, plantLock, workArea } from './forest.ts';
 import { generateMap } from './mapgen.ts';
 import { RESOURCE_NAMES, TECH_NAMES } from './names.ts';
@@ -42,6 +43,7 @@ import type {
   BuildingType,
   Caravan,
   Cost,
+  Dir,
   GameSettings,
   Harbor,
   House,
@@ -116,11 +118,32 @@ export function upgradeSavedPlayer(player: Player): Player {
   };
 }
 
+function savedBerthDir(world: World, b: Building): Dir {
+  const others = world.buildings;
+  world.buildings = others.filter((o) => o !== b);
+  try {
+    return berthDir(world, b.type, b.x, b.y) ?? (b.type === 'harbor' ? harborSea(world, b) : 'w');
+  } finally {
+    world.buildings = others;
+  }
+}
+
+/** The side of a harbor where its quay meets the shallow water. */
+function harborSea(world: World, b: Building): Dir {
+  const shallow = (x: number, y: number) => terrainAt(world, x, y) === 'shallow';
+  if (shallow(b.x, b.y + 1) && shallow(b.x + 1, b.y + 1)) return 's';
+  if (shallow(b.x, b.y) && shallow(b.x + 1, b.y)) return 'n';
+  if (shallow(b.x + 1, b.y) && shallow(b.x + 1, b.y + 1)) return 'e';
+  return 'w';
+}
+
 /** Brings an older saved world up to date: forest state, and the trader from the harbor to its owner. */
 export function upgradeSavedWorld(world: World): World {
   world.forest ??= {};
   world.players = world.players.map(upgradeSavedPlayer);
   for (const b of world.buildings) {
+    // Trade posts from before the berths get one on their best side, as far as the map allows.
+    if ((b.type === 'harbor' || b.type === 'caravan') && !b.dir) b.dir = savedBerthDir(world, b);
     if (b.type !== 'harbor' || !b.trader) continue;
     const owner = world.players.find((p) => p.id === b.owner);
     if (owner && !owner.trader) owner.trader = { ...b.trader, at: b.trader.docked ? 'harbor' : null };
@@ -139,8 +162,13 @@ export function terrainAt(world: World, x: number, y: number): Terrain | undefin
   return world.tiles[y * world.width + x];
 }
 
+/** The building on a cell, its berth included. */
 export function buildingAt(world: World, x: number, y: number): Building | undefined {
-  return world.buildings.find((b) => x >= b.x && x < b.x + FOOTPRINT && y >= b.y && y < b.y + FOOTPRINT);
+  return world.buildings.find(
+    (b) =>
+      (x >= b.x && x < b.x + FOOTPRINT && y >= b.y && y < b.y + FOOTPRINT) ||
+      (hasBerth(b.type) && footprintCells(b).some(([cx, cy]) => cx === x && cy === y)),
+  );
 }
 
 /** All residents of a player's houses. */
@@ -217,26 +245,64 @@ function openSea(world: World): Uint8Array {
   return sea;
 }
 
-/** The footprint's two halves: [land cells, water cells] for each way a harbor can face the water. */
-const HARBOR_SIDES: [number, number][][][] = [
-  [[[0, 0], [1, 0]], [[0, 1], [1, 1]]], // water to the south
-  [[[0, 1], [1, 1]], [[0, 0], [1, 0]]], // water to the north
-  [[[0, 0], [0, 1]], [[1, 0], [1, 1]]], // water to the east
-  [[[1, 0], [1, 1]], [[0, 0], [0, 1]]], // water to the west
-];
+const isLandTerrain = (t: Terrain | undefined) => t === 'grass' || t === 'forest';
 
-/** A harbor stands on two beach cells and the two shallow water cells in front of them. */
-function checkHarborPlacement(world: World, x: number, y: number): Result {
-  const isLand = (t: Terrain | undefined) => t === 'grass' || t === 'forest';
-  let shore = false;
-  for (const [land, water] of HARBOR_SIDES) {
-    if (!land!.every(([dx, dy]) => isLand(terrainAt(world, x + dx, y + dy)))) continue;
-    if (!water!.every(([dx, dy]) => terrainAt(world, x + dx, y + dy) === 'shallow')) continue;
-    shore = true;
-    const [dx, dy] = water![0]!;
-    if (openSea(world)[(y + dy) * world.width + x + dx]) return OK;
+/** The 2 × 2 berth at `dir` is inside the map, free, and of the right ground. */
+function berthFits(world: World, x: number, y: number, dir: Dir, ground: (t: Terrain | undefined) => boolean): boolean {
+  const o = berthOrigin(x, y, dir);
+  for (let dy = 0; dy < FOOTPRINT; dy++) {
+    for (let dx = 0; dx < FOOTPRINT; dx++) {
+      if (!ground(terrainAt(world, o.x + dx, o.y + dy)) || buildingAt(world, o.x + dx, o.y + dy)) return false;
+    }
   }
-  return fail(shore ? 'This water does not reach the open sea' : 'A harbor needs two shore cells and the shallow water in front');
+  return true;
+}
+
+/**
+ * A harbor market stands on the shore: its land half on beach cells, its quay half on the
+ * shallow water in front. Beyond the quay lies its berth, 2 × 2 water open to the sea.
+ */
+function harborPlacement(world: World, x: number, y: number): { dir?: Dir; error?: string } {
+  let shore = false;
+  let berth = false;
+  for (const dir of DIRS) {
+    const [dx, dy] = DIR_STEP[dir];
+    // The quay row (or column) is the half towards the berth.
+    const quay: [number, number][] = [];
+    const land: [number, number][] = [];
+    for (let j = 0; j < FOOTPRINT; j++) {
+      for (let i = 0; i < FOOTPRINT; i++) {
+        const along = dx !== 0 ? i : j; // position in the direction of the berth
+        const near = (dx || dy) > 0 ? along === FOOTPRINT - 1 : along === 0;
+        (near ? quay : land).push([x + i, y + j]);
+      }
+    }
+    if (!land.every(([cx, cy]) => isLandTerrain(terrainAt(world, cx, cy)))) continue;
+    if (!quay.every(([cx, cy]) => terrainAt(world, cx, cy) === 'shallow')) continue;
+    shore = true;
+    if (!berthFits(world, x, y, dir, isWaterTerrain)) continue;
+    berth = true;
+    const o = berthOrigin(x, y, dir);
+    if (openSea(world)[o.y * world.width + o.x]) return { dir };
+  }
+  if (berth) return { error: 'This water does not reach the open sea' };
+  if (shore) return { error: 'The ship needs 2×2 free water in front of the quay' };
+  return { error: 'A harbor needs two shore cells and the shallow water in front' };
+}
+
+/** A caravan post keeps 2 × 2 free land beside it for the wagon, preferably to the west. */
+const CARAVAN_SIDES: readonly Dir[] = ['w', 's', 'n', 'e'];
+
+function caravanPlacement(world: World, x: number, y: number): { dir?: Dir; error?: string } {
+  const dir = CARAVAN_SIDES.find((d) => berthFits(world, x, y, d, isLandTerrain));
+  return dir ? { dir } : { error: 'The wagon needs 2×2 free land beside the post' };
+}
+
+/** Where the berth of a harbor market or caravan post at (x, y) would lie, if it fits. */
+export function berthDir(world: World, type: BuildingType, x: number, y: number): Dir | undefined {
+  if (type === 'harbor') return harborPlacement(world, x, y).dir;
+  if (type === 'caravan') return caravanPlacement(world, x, y).dir;
+  return undefined;
 }
 
 /** Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership. */
@@ -249,7 +315,10 @@ export function checkPlacement(world: World, type: BuildingType, x: number, y: n
       if (type !== 'harbor' && terrain !== 'grass' && terrain !== 'forest') return fail('Buildings need grassland or forest');
     }
   }
-  if (type === 'harbor') return checkHarborPlacement(world, x, y);
+  if (hasBerth(type)) {
+    const { error } = type === 'harbor' ? harborPlacement(world, x, y) : caravanPlacement(world, x, y);
+    return error ? fail(error) : OK;
+  }
   const needed = REQUIRED_NEIGHBOR[type];
   if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => {
     const terrain = terrainAt(world, nx, ny);
@@ -384,7 +453,7 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
     // The first trade post brings the trader; the first one built is the route.
     if (!tradePostOf(world, playerId, type === 'harbor' ? 'caravan' : 'harbor')) player.route = type;
     player.trader ??= { docked: false, at: null, timerMs: TRADER_FIRST_VISIT_MS, stock: {}, budget: 0 };
-    world.buildings.push({ ...base, type });
+    world.buildings.push({ ...base, type, dir: berthDir(world, type, x, y) });
   } else {
     world.buildings.push({ ...base, type, paused: false, progressMs: 0, blocked: false });
   }

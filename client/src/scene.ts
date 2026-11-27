@@ -6,9 +6,13 @@ import {
   SLOW_GATHER_MS,
   TRADER_AWAY_MS,
   TRADER_DOCKED_MS,
+  DIR_STEP,
+  footprintCells,
+  hasBerth,
   isProducer,
   productionMs,
   type Building,
+  type Dir,
   type ForestCell,
   type BuildingType,
   type Player,
@@ -48,6 +52,8 @@ export interface SceneHandlers {
   /** Pointer moved over a cell; undefined when it left the map. */
   onHover(x: number | undefined, y: number | undefined, clientX: number, clientY: number): void;
   canPlace(type: BuildingType, x: number, y: number): Result;
+  /** Harbor market and caravan post: the side their berth would take at (x, y), if it fits. */
+  berthFor(type: BuildingType, x: number, y: number): Dir | undefined;
 }
 
 export class Scene {
@@ -74,6 +80,8 @@ export class Scene {
   private players = new Map<string, Player>();
   private readonly ghost = new Container();
   private readonly ghostPlate = new Graphics();
+  /** The berth of a harbor market or caravan post being placed. */
+  private readonly ghostBerth = new Graphics();
   private readonly ghostArt = new Sprite({ width: SIZE, height: SIZE, alpha: 0.7 });
   private readonly views = new Map<number, BuildingView>();
   private chunks: TerrainChunk[] = [];
@@ -102,7 +110,7 @@ export class Scene {
     this.handlers = handlers;
     this.buildingArt = buildingArt;
     this.terrainArt = terrainArt;
-    this.ghost.addChild(this.ghostPlate, this.ghostArt);
+    this.ghost.addChild(this.ghostBerth, this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
     this.grid.visible = false;
     this.camera.addChild(
@@ -202,12 +210,16 @@ export class Scene {
       view.level.text = String(b.level);
       if ((b.type === 'harbor' || b.type === 'caravan') && !view.ship) {
         const art = b.type === 'harbor' ? this.shipArt.ship : this.shipArt.wagon;
-        view.ship = new Sprite({ texture: art.here, width: SIZE, height: SIZE, visible: false });
         const [dx, dy] = this.traderSide(b);
-        view.ship.position.set(dx * SIZE * 0.75, dy * SIZE * 0.75);
-        // The ship lies behind the quay; the wagon stands in front of its neighbours.
-        if (b.type === 'harbor') view.root.addChildAt(view.ship, 0);
-        else view.root.addChild(view.ship);
+        // The berth: the 2 × 2 the ship or wagon keeps free beside the post, in the owner's colour.
+        const berth = new Graphics()
+          .roundRect(dx * SIZE + 4, dy * SIZE + 4, SIZE - 8, SIZE - 8, 10)
+          .fill({ color, alpha: 0.12 })
+          .stroke({ width: 2, color, alpha: 0.55 });
+        view.ship = new Sprite({ texture: art.here, width: SIZE, height: SIZE, visible: false });
+        view.ship.position.set(dx * SIZE, dy * SIZE);
+        view.root.addChildAt(berth, 0);
+        view.root.addChildAt(view.ship, 1);
       }
     }
     for (const [id, view] of this.views) {
@@ -220,17 +232,10 @@ export class Scene {
     this.drawSelection();
   }
 
-  /** Where the trader stops: the sea side of a harbor, the free side of a caravan post. */
+  /** The side of a trade post's berth, where the ship or wagon waits. */
   private traderSide(b: Building): [number, number] {
-    if (b.type !== 'caravan') return this.seaSide(b);
-    // The wagon is drawn driving east, so it arrives from the west when there is room there.
-    const free = (x: number, y: number) =>
-      ['grass', 'forest'].includes(this.tiles[y * this.width + x] ?? '') &&
-      !this.buildings.some((o) => o.id !== b.id && x >= o.x && x < o.x + FOOTPRINT && y >= o.y && y < o.y + FOOTPRINT);
-    const sides: [number, number][] = [[-1, 0], [0, 1], [1, 0], [0, -1]];
-    return (
-      sides.find(([dx, dy]) => free(b.x + (dx > 0 ? 2 : dx < 0 ? -1 : 0), b.y + (dy > 0 ? 2 : dy < 0 ? -1 : 0))) ?? [-1, 0]
-    );
+    const dir = (b.type === 'harbor' || b.type === 'caravan') && b.dir;
+    return dir ? DIR_STEP[dir] : this.seaSide(b);
   }
 
   /** The direction from a harbor's quay to the open water: one of the four unit steps. */
@@ -244,11 +249,7 @@ export class Scene {
 
   private syncCoveredTrees(buildings: Building[]): void {
     const covered = new Set<number>();
-    for (const { x, y } of buildings) {
-      for (let dy = 0; dy < FOOTPRINT; dy++) {
-        for (let dx = 0; dx < FOOTPRINT; dx++) covered.add((y + dy) * this.width + x + dx);
-      }
-    }
+    for (const b of buildings) for (const [x, y] of footprintCells(b)) covered.add(y * this.width + x);
     // Trees are visual only: a demolished building reveals what grows there now.
     const changed = new Set([...covered, ...this.coveredTrees]);
     this.coveredTrees = covered;
@@ -352,8 +353,14 @@ export class Scene {
     this.selection.clear();
     const b = this.buildings.find((x) => x.id === this.selectedId);
     if (!b) return;
+    // Around the whole footprint, a berth included.
+    const cells = footprintCells(b);
+    const xs = cells.map(([x]) => x);
+    const ys = cells.map(([, y]) => y);
+    const x0 = Math.min(...xs) * TILE;
+    const y0 = Math.min(...ys) * TILE;
     this.selection
-      .roundRect(b.x * TILE - 1, b.y * TILE - 1, SIZE + 2, SIZE + 2, 11)
+      .roundRect(x0 - 1, y0 - 1, (Math.max(...xs) + 1) * TILE - x0 + 2, (Math.max(...ys) + 1) * TILE - y0 + 2, 11)
       .stroke({ width: 3, color: 0xffffff, alpha: 0.95 });
   }
 
@@ -369,6 +376,16 @@ export class Scene {
       .roundRect(1, 1, SIZE - 2, SIZE - 2, 10)
       .fill({ color: ok ? 0x22c55e : 0xef4444, alpha: 0.3 })
       .stroke({ width: 2, color: ok ? 0x4ade80 : 0xf87171 });
+    // A trade post shows the berth it would keep free for the ship or wagon.
+    this.ghostBerth.clear();
+    const dir = hasBerth(placing) ? this.handlers.berthFor(placing, cell.x, cell.y) : undefined;
+    if (dir) {
+      const [dx, dy] = DIR_STEP[dir];
+      this.ghostBerth
+        .roundRect(dx * SIZE + 3, dy * SIZE + 3, SIZE - 6, SIZE - 6, 10)
+        .fill({ color: 0x22c55e, alpha: 0.12 })
+        .stroke({ width: 2, color: 0x4ade80, alpha: 0.8 });
+    }
   }
 
   /** Hides offscreen terrain chunks, with room for mountain overhangs. */
@@ -451,8 +468,8 @@ export class Scene {
       const art = b.type === 'harbor' ? this.shipArt.ship : this.shipArt.wagon;
       ship.visible = trader.docked || approaching;
       ship.texture = trader.docked ? art.here : art.coming;
-      // Sails in from further out, along the direction away from the quay.
-      const out = approaching ? 0.75 + (3 * Math.max(0, left)) / SHIP_APPROACH_MS : 0.75;
+      // Comes in from further out, along the direction away from the post, and stops on the berth.
+      const out = approaching ? 1 + (3 * Math.max(0, left)) / SHIP_APPROACH_MS : 1;
       ship.position.set(dx * SIZE * out, dy * SIZE * out);
       ship.alpha = approaching ? Math.min(1, 1.5 - left / SHIP_APPROACH_MS) : 1;
     }
