@@ -14,9 +14,10 @@ describe.each(CHECK.seeds)(`balance, ${CHECK.mapType} ${CHECK.start}, seed %i`, 
     expect(minute!, `${milestone} at minute ${minute}`).toBeLessThanOrEqual(latest);
   });
 
-  it('keeps houses fed and workshops supplied', () => {
+  it('keeps houses fed, workshops supplied and upkeep paid', () => {
     expect(result.bottlenecks.hungryHouses).toBeLessThanOrEqual(LIMITS.hungryHouses);
     expect(result.bottlenecks.starvedWorkshops).toBeLessThanOrEqual(LIMITS.starvedWorkshops);
+    expect(result.bottlenecks.unpaidBuildings).toBeLessThanOrEqual(LIMITS.unpaidBuildings);
   });
 });
 

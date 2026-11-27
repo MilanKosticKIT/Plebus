@@ -11,6 +11,7 @@ import {
   productionMs,
   storageCapacity,
   togglePause,
+  upkeepPerMinute,
   upgrade,
   type House,
   type Producer,
@@ -83,13 +84,13 @@ describe('balance from the spreadsheet', () => {
 
 describe('start settings', () => {
   it.each([
-    ['little', 50],
-    ['middle', 75],
-    ['much', 100],
-  ] as const)('gives %s players %i wood, stone, money and storage', (start, amount) => {
+    ['little', 50, 150],
+    ['middle', 75, 225],
+    ['much', 100, 300],
+  ] as const)('gives %s players %i wood, stone and storage and %i money', (start, amount, money) => {
     const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start, peopleGoal: 0, goldGoal: 0 });
     const player = addPlayer(world, 'p1', 'Ann', '#fff');
-    expect(player.stock).toEqual({ ...EMPTY_STOCK, wood: amount, stone: amount, fish: 5, bread: 5, money: amount });
+    expect(player.stock).toEqual({ ...EMPTY_STOCK, wood: amount, stone: amount, fish: 5, bread: 5, money });
     expect(storageCapacity(world, 'p1')).toBe(amount);
   });
 
@@ -256,6 +257,45 @@ describe('houses', () => {
     expect(house.residents).toBe(10);
     upgrade(world, 'p1', house.id); // fails: no wood/stone, so still level 1
     expect(house.level).toBe(1);
+  });
+});
+
+describe('upkeep', () => {
+  it('costs every building its upkeep per level every 30 s, houses nothing', () => {
+    const { world, player } = setup(WOODS);
+    build(world, 'p1', 'woodcutter', 3, 2);
+    expect(upkeepPerMinute('house', 3)).toBe(0); // residents pay instead
+    player.stock.money = 10;
+    advance(world, 29_999);
+    expect(player.stock.money).toBe(10);
+    advance(world, 1);
+    expect(player.stock.money).toBe(9.5); // woodcutter level 1: 1 per minute
+    player.libraryLevel = 1;
+    player.stock.boards = 2;
+    player.stock.money = 10 + costFor('woodcutter', 2).money!;
+    upgrade(world, 'p1', 1);
+    advance(world, 30_000);
+    expect(player.stock.money).toBe(9); // level 2: twice as much
+  });
+
+  it('stops a producer it cannot pay until money is there again; paused ones cost nothing', () => {
+    const { world, player } = setup(WOODS);
+    build(world, 'p1', 'woodcutter', 3, 2);
+    player.stock.money = 0;
+    player.stock.wood = 0;
+    advance(world, 30_000);
+    const woodcutter = world.buildings[0] as Producer;
+    expect(woodcutter.unpaid).toBe(true);
+    const wood = player.stock.wood;
+    advance(world, 20_000);
+    expect(player.stock.wood).toBe(wood); // stands still
+    player.stock.money = 5;
+    advance(world, 10_000);
+    expect(woodcutter.unpaid).toBeUndefined();
+    expect(player.stock.money).toBe(4.5);
+    togglePause(world, 'p1', woodcutter.id);
+    advance(world, 30_000);
+    expect(player.stock.money).toBe(4.5);
   });
 });
 

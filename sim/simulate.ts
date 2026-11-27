@@ -52,6 +52,8 @@ export interface SimResult {
     hungryHouses: number;
     blockedProducers: number;
     starvedWorkshops: number;
+    /** Buildings whose upkeep could not be paid. */
+    unpaidBuildings: number;
     /** Minutes the bot saved up for a good, by good. */
     waitingFor: Partial<Record<Resource, number>>;
   };
@@ -83,7 +85,7 @@ export function simulate(options: SimOptions): SimResult {
   milestones.firstWorkshop = null;
   for (const g of GOLD_MILESTONES) milestones[`gold${g}`] = null;
 
-  const bottlenecks: SimResult['bottlenecks'] = { hungryHouses: 0, blockedProducers: 0, starvedWorkshops: 0, waitingFor: {} };
+  const bottlenecks: SimResult['bottlenecks'] = { hungryHouses: 0, blockedProducers: 0, starvedWorkshops: 0, unpaidBuildings: 0, waitingFor: {} };
   const actions: [number, string][] = [];
   const timeline: TimelineRow[] = [];
   const reach = (key: string, minute: number) => {
@@ -134,6 +136,7 @@ export function simulate(options: SimOptions): SimResult {
       if (b.type === 'house' && b.lastMeal === 'hungry') bottlenecks.hungryHouses += stepMs / 60_000;
       if ('blocked' in b && b.blocked) bottlenecks.blockedProducers += stepMs / 60_000;
       if ('starved' in b && b.starved) bottlenecks.starvedWorkshops += stepMs / 60_000;
+      if (b.unpaid) bottlenecks.unpaidBuildings += stepMs / 60_000;
       if (['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'].includes(b.type)) reach('firstWorkshop', minute);
     }
     for (const l of [2, 3, 4, 5]) if (top >= l) reach(`level${l}`, minute);
@@ -144,6 +147,7 @@ export function simulate(options: SimOptions): SimResult {
   bottlenecks.hungryHouses = round(bottlenecks.hungryHouses);
   bottlenecks.blockedProducers = round(bottlenecks.blockedProducers);
   bottlenecks.starvedWorkshops = round(bottlenecks.starvedWorkshops);
+  bottlenecks.unpaidBuildings = round(bottlenecks.unpaidBuildings);
   for (const r of Object.keys(bottlenecks.waitingFor) as Resource[]) bottlenecks.waitingFor[r] = round(bottlenecks.waitingFor[r]!);
 
   return {

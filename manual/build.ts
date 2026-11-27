@@ -38,6 +38,11 @@ import {
   HARBOR_MAX_LEVEL,
   HOUSE_INTERVAL_MS,
   IMPROVEMENT_BUILDING,
+  START_MONEY,
+  type StartLevel,
+  UPKEEP_INTERVAL_MS,
+  UPKEEP_PER_LEVEL,
+  upkeepPerMinute,
   IMPROVEMENT_TEXT,
   HOUSE_RESIDENTS_PER_LEVEL,
   LIBRARY_LEVELS,
@@ -324,7 +329,8 @@ function costRows(type: BuildingType): string[][] {
     const c = costFor(type, l);
     total = sumCosts([total, c]);
     const lib = type === 'library' ? '–' : type === 'harbor' || type === 'caravan' ? techLink(techForLevel(type, l)) : libraryFor(l) ? `Library ${libraryFor(l)}` : '–';
-    return [l === 1 ? '1 (build)' : String(l), costHtml(c), lib, costHtml(total)];
+    const upkeep = upkeepPerMinute(type, l);
+    return [l === 1 ? '1 (build)' : String(l), costHtml(c), lib, upkeep ? `${fmt(upkeep)} ${icon('money')}` : '–', costHtml(total)];
   });
 }
 
@@ -435,11 +441,12 @@ ${facts([
   ['Available', unlockOf(type)],
   ['Highest level', String(maxLevel(type))],
   ['Build cost', costHtml(costFor(type, 1))],
+  ['Upkeep', UPKEEP_PER_LEVEL[type] ? `${fmt(UPKEEP_PER_LEVEL[type])} ${icon('money')} per minute and level, every ${sec(UPKEEP_INTERVAL_MS)} s${isProducer(type) ? '; none while paused' : ''}` : 'None: the residents pay'],
 ])}</div></div>
 ${special}
 <h2>Costs by level</h2>
 ${type === 'library' || type === 'harbor' || type === 'caravan' ? '' : `<p>The first upgrade costs ${costHtml(costFor(type, 2))}; every further level adds that again. From level ${BASE_LEVEL_LIMIT + 1} upgrades need building materials on top and a library (see <a href="research.html">Library &amp; research</a>).</p>`}
-${table(['Level', 'Cost', 'Needs', 'Total so far'], costRows(type))}
+${table(['Level', 'Cost', 'Needs', 'Upkeep / min', 'Total so far'], costRows(type))}
 ${costChart(type)}
 <h2>Pictures</h2>
 ${artGallery(type)}`;
@@ -477,7 +484,7 @@ const startPage: Page = {
 ${facts([
   ['Players', `1 to ${MAX_PLAYERS} on one map`],
   ['Maps', Object.entries(MAP_SIZES).map(([k, v]) => `${k} ${v.width}×${v.height}`).join(', ')],
-  ['Start', `${Object.entries(START_AMOUNTS).map(([k, v]) => `${k}: ${v}`).join(', ')} wood, stone and money; ${START_FOOD} fish and bread`],
+  ['Start', `${Object.entries(START_AMOUNTS).map(([k, v]) => `${k}: ${v} wood and stone, ${START_MONEY[k as StartLevel]} money`).join('; ')}; ${START_FOOD} fish and bread`],
   ['Buildings', `${BUILDING_TYPES.length} types, ordinary ones up to level ${MAX_LEVEL}`],
   ['Goods', `${GOODS.length} goods plus money`],
   ['Victory', `residents (${PEOPLE_GOALS.filter(Boolean).join(', ')}) or money (${GOLD_GOALS.filter(Boolean).join(', ')}), or endless`],
@@ -494,6 +501,8 @@ const basicsPage: Page = {
 <p>The first player whose residents reach the people goal, or whose money reaches the gold goal, wins; everyone is told and the game goes on. With both goals off the game is endless. One host creates the game, the others join with the link and a name.</p>
 <h2>The map</h2>
 <p>The map has grass, forest, mountains, shallow water and sea. Buildings cover ${FOOTPRINT}×${FOOTPRINT} cells on grass or forest (forest under a new building is cleared). Quarry and iron mine must touch a mountain, the fishery must touch water, the harbor market stands on the coast.</p>
+<h2>Upkeep</h2>
+<p>Every building except houses costs money every ${sec(UPKEEP_INTERVAL_MS)} s, more for each level (see each building's page). Buildings are paid in the order they were built; one you cannot pay for is <b>unpaid</b> until the next time, and a producer stands still meanwhile. Paused producers cost nothing. Houses pay for everything: keep your residents fed.</p>
 <h2>Storage and money</h2>
 <p>Each resource is stored up to the start amount (${Object.values(START_AMOUNTS).join(' / ')}) plus ${WAREHOUSE_CAPACITY_PER_LEVEL} per ${buildingLink('warehouse')} level. A producer waits while its good is full, so at the start wood and stone only grow once you spend some. Money is unlimited.</p>
 <h2>Levels</h2>
@@ -863,7 +872,7 @@ ${traderTimeline()}
 <li>The trader's <b>budget</b> limits how much it buys from you per visit; what you buy is limited by its stock and your money and storage.</li>
 <li>Buying is always dearer than selling, so trading back and forth earns nothing.</li>
 <li><b>Auto-sell</b> sells a good on arrival down to a minimum you set (and at most a number per visit). It never touches your storage <b>reserve</b>.</li>
-<li><b>Reserves</b> (statistics, <kbd>S</kbd>) keep goods back from workshops, planting and auto-sell; your own building, research and sales may still use them.</li>
+<li><b>Reserves</b> (statistics, <kbd>S</kbd>) protect goods from auto-sell: the trader never buys them below the reserve. Workshops and building use everything; selling by hand is still possible.</li>
 <li>The market logs your last ${TRADE_LOG_SIZE} trades.</li>
 </ul>
 <h2>Goods and prices</h2>
@@ -1002,7 +1011,7 @@ ${table(
 <ul>
 <li>Library level 2: ${buildingLink('mine')} → ${buildingLink('smithy')} for nails, and the ${buildingLink('papermill')}: paper pays for the later research.</li>
 <li>Library level 3: the ${buildingLink('brickworks')} for roof tiles.</li>
-<li>Use <b>priority</b> on the workshop that matters most, so it gets shared ingredients first, and set <b>reserves</b> so workshops do not eat the wood you need for the next upgrade.</li>
+<li>Use <b>priority</b> on the workshop that matters most, so it gets shared ingredients first, and set <b>reserves</b> so auto-sell does not sell what you need for the next upgrade.</li>
 </ul>
 <h2>Stage 4 · Glass and windows</h2>
 <p>Library level 4 opens the ${buildingLink('glassworks')} and the ${buildingLink('windowworks')}: windows for level ${upgradeLevelsUsing('windows')[0]}, the top trade post levels and the improvements of library level 5, such as ${techLink('replanting')} for woodcutters. Windows are the longest chain: ${[...chainNeeds('windowworks', 1)].map(([p, n]) => `${fmt(n)} × ${buildingLink(p)}`).join(', ')} per level 1 window workshop.</p>

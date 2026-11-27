@@ -61,9 +61,14 @@ To delete everything including saves: `docker compose down -v`.
   full cut it clears them. Cells with 1–7 wood regrow 1 wood every 90 s. Without forest in reach it gathers
   1 wood every 30 s, at any level. *Plant trees* costs 1 wood: the woodcutter rests 60 s, then the cell is a
   young forest with 4 wood. A new building clears the forest under it without yield.
-- **Reserves** per good (statistics) are kept back from workshops, planting and auto-sell; your own building,
-  research and sales may use them. Workshops with *priority* get shared ingredients first, the others take turns.
+- **Reserves** per good (statistics) protect goods from auto-sell: the trader never buys them below the reserve.
+  Workshops, planting, building and research use everything; selling by hand is still possible. Workshops with
+  *priority* get shared ingredients first, the others take turns.
 - Storage per resource is the starting amount (50, 75 or 100) plus 10 per warehouse level; money is unlimited.
+- Start money is 150, 225 or 300. Every building except houses costs **upkeep** every 30 s: per minute and
+  level 1 money (woodcutter, quarry, fishery, farm, warehouse), 2 (sawmill, mine, smithy, paper mill, caravan
+  post), 3 (brickworks, glassworks, window workshop, harbor) or 5 (library). Without money a building is unpaid
+  until the next time, and producers stand still meanwhile; paused producers cost nothing.
   A producer waits when storage is full, so at the start wood and stone only grow once you spend some.
 - Every 30 s each resident of a house eats ½ fish or bread and pays ½ money, or ¾ if the house got both kinds
   (per minute: 1 food, 1 or 1.5 money). Halves are carried to the next meal, and an odd unit alternates between
@@ -71,7 +76,7 @@ To delete everything including saves: `docker compose down -v`.
   nothing is eaten, paid or gained.
 - The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
   Everyone is told, and the game goes on. With both goals off the game is endless.
-- Ordinary buildings stay at level 1 at first. Once a player had 100 residents, they can build one **library**
+- Ordinary buildings stay at level 1 at first. Once a player had 50 residents, they can build one **library**
   (5 levels). Library levels 1 to 4 each allow one more building level (up to 5) and the research for the material
   it needs: upgrades from level 2 cost boards (sawmill, library 1), from 3 nails (library 2), from 4 roof tiles
   (library 3), level 5 windows (library 4). Research is paid at once in wood and stone, later also gold and paper.
@@ -149,7 +154,7 @@ it reached each milestone (residents, library levels, building levels, trade pos
 back (hungry houses, blocked producers, starved workshops, saving up for a good) and a timeline per minute.
 
 - Every pipeline: `sim/test/balance.test.ts` (part of `npm test`, a few seconds) plays island / little start
-  with three seeds for 90 minutes; each milestone must stay within its range in `sim/targets.ts`. After an
+  with three seeds for 120 minutes; each milestone must stay within its range in `sim/targets.ts`. After an
   intended balancing change, move the ranges on purpose.
 - Report: `node sim/cli.ts [--seeds 1-5] [--maps …] [--starts …] [--minutes 120] [--out sim-report]`, or the
   manual CI job `balance-report` (artifact `sim-report/`: `summary.md`, `report.json`, CSV per game).

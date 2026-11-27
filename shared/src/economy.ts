@@ -1,7 +1,7 @@
 // A player's economy at this moment, for the statistics view: what the buildings make and
 // use per minute of game time, and what holds them back. Read-only; the simulation itself
 // is in rules.ts.
-import { BOTH_FOODS_MULTIPLIER, FOOD_PER_RESIDENT, HOUSE_INTERVAL_MS, MONEY_PER_RESIDENT, RECIPES, SLOW_GATHER_MS, productionMs } from './config.ts';
+import { BOTH_FOODS_MULTIPLIER, FOOD_PER_RESIDENT, HOUSE_INTERVAL_MS, MONEY_PER_RESIDENT, RECIPES, SLOW_GATHER_MS, productionMs, upkeepPerMinute } from './config.ts';
 import { population, storageCapacity } from './rules.ts';
 import { BUILDING_TYPES, RESOURCES, type BuildingType, type Resource, type World } from './types.ts';
 
@@ -27,6 +27,8 @@ export interface Economy {
   paused: number;
   /** Houses that did not get enough food at their last meal. */
   hungry: number;
+  /** Buildings whose last upkeep could not be paid. */
+  unpaid: number;
 }
 
 export function economy(world: World, playerId: string): Economy {
@@ -36,12 +38,16 @@ export function economy(world: World, playerId: string): Economy {
   let starved = 0;
   let paused = 0;
   let hungry = 0;
+  let unpaid = 0;
   const meals = MINUTE_MS / HOUSE_INTERVAL_MS;
 
   for (const b of world.buildings) {
     if (b.owner !== playerId) continue;
     buildings[b.type].count++;
     buildings[b.type].levels += b.level;
+    // Upkeep is money spent every minute; paused producers cost nothing.
+    if (!('paused' in b && b.paused)) flows.money.consumed += upkeepPerMinute(b.type, b.level);
+    if (b.unpaid) unpaid++;
     if (b.type === 'warehouse' || b.type === 'library' || b.type === 'harbor' || b.type === 'caravan') continue;
     if (b.type === 'house') {
       const n = b.residents;
@@ -58,6 +64,7 @@ export function economy(world: World, playerId: string): Economy {
       continue;
     }
     if (b.paused) paused++;
+    else if (b.unpaid) continue;
     else if (b.blocked) blocked++;
     else if (b.starved) starved++;
     else {
@@ -79,5 +86,6 @@ export function economy(world: World, playerId: string): Economy {
     starved,
     paused,
     hungry,
+    unpaid,
   };
 }

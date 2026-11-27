@@ -69,6 +69,7 @@ const bottleneckRows: [string, (r: SimResult) => number][] = [
   ['hungry house-minutes', (r) => r.bottlenecks.hungryHouses],
   ['blocked producer-minutes', (r) => r.bottlenecks.blockedProducers],
   ['starved workshop-minutes', (r) => r.bottlenecks.starvedWorkshops],
+  ['unpaid building-minutes', (r) => r.bottlenecks.unpaidBuildings],
   ['minutes saving for wood', (r) => r.bottlenecks.waitingFor.wood ?? 0],
   ['minutes saving for stone', (r) => r.bottlenecks.waitingFor.stone ?? 0],
   ['minutes saving for money', (r) => r.bottlenecks.waitingFor.money ?? 0],

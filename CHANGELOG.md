@@ -20,10 +20,18 @@ library level brings something.
   and research the material it needs: level 2 boards (sawmill, library 1), level 3 nails
   (library 2), level 4 roof tiles (library 3), level 5 windows (library 4). The workshops'
   research moved one library level down accordingly.
+- The library opens at 50 residents (was 100). Its levels cost money that grows steeply
+  (200, 600, 1500, 3000, 6000) and, from level 2, the materials the levels before brought, a few
+  minutes of workshop production each: level 2 40 boards, up to level 5 100 boards, 80 nails,
+  60 roof tiles and 30 windows. That needs warehouses.
 - Library level 5 brings improvements; the first is **Replanting**: a woodcutter can plant the
   clearings in its reach by itself once nothing is left to fell (switch in its panel).
 - The encyclopedia moved from the top bar into the pause menu (key E and the panel's ? stay).
 - The build bar folds away to a hammer button (click it or press B) and opens again, like in Anno.
+- Money matters: start money 150 / 225 / 300, upkeep every 30 s for every building but houses
+  (1 to 5 money per minute and level), and research costs money too (150 at library 1 up to 3500
+  at library 5). A building without money for its upkeep stands still until paid.
+- Reserves only protect goods from auto-sell; workshops and planting may use everything.
 - Saved games: buildings above level 5 become level 5.
 - Balancing simulator: a computer player plays the real rules at high speed; every pipeline checks
   that its milestones stay within target ranges, and a report over all maps can be started by hand.
