@@ -147,19 +147,181 @@ button {
   height: 16px;
 }
 
-/* Build bar */
+/* Build bar: one tab per category; the build menu opens above it. */
 .buildbar {
   position: fixed;
   left: 50%;
   bottom: calc(var(--gap) + var(--safe-bottom));
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
-  padding: 8px;
+  gap: 6px;
+  padding: 6px;
   max-width: calc(100% - 2 * var(--gap) - var(--safe-left) - var(--safe-right));
-  overflow-x: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
+}
+
+.build-tab {
+  width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.build-tab img {
+  width: 40px;
+  height: 40px;
+}
+
+.build-tab:hover,
+.build-tab.open {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.build-tab.open {
+  border-color: var(--glass-border);
+}
+
+/* The category of the building being placed. */
+.build-tab.active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.15);
+}
+
+.buildmenu {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(2 * var(--gap) + var(--safe-bottom) + var(--buildbar-h, 80px));
+  width: min(620px, calc(100% - 2 * var(--gap) - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100% - 2 * var(--gap) - var(--safe-bottom) - var(--buildbar-h, 80px) - 90px - var(--safe-top));
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  padding: 12px;
+  z-index: 3;
+}
+
+.build-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.build-cards {
+  display: flex;
+  gap: 8px;
+}
+
+.card-btn .yield,
+.card-btn .needs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.card-btn .yield svg {
+  width: 13px;
+  height: 13px;
+}
+
+.card-btn .needs {
+  color: var(--accent);
+}
+
+.build-info {
+  align-self: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.build-info h4 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.build-info p {
+  margin: 6px 0 0;
+}
+
+.build-info .about {
+  margin: 0;
+}
+
+.build-info .needs {
+  color: var(--accent);
+}
+
+.chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+}
+
+.chain img,
+.chain svg {
+  width: 26px;
+  height: 26px;
+}
+
+.chain .arrow {
+  font-style: normal;
+  color: var(--muted);
+}
+
+/* "Placing Woodcutter ✕": what the next click builds, and the way out. */
+.placing {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(2 * var(--gap) + var(--safe-bottom) + var(--buildbar-h, 80px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 10px;
+  white-space: nowrap;
+}
+
+.placing-what {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.placing-what img {
+  width: 28px;
+  height: 28px;
+}
+
+.placing-what .cost {
+  font-size: 12px;
+}
+
+#placing-stop {
+  padding: 8px;
+}
+
+/* The confirm bar takes the pill's place while a touch spot waits. */
+#confirm:not([hidden]) ~ #placing {
+  display: none;
 }
 
 .card-btn {
@@ -843,22 +1005,6 @@ button.action.big {
   display: none;
 }
 
-/* Build bar wider than the screen: fade the edge with more cards behind it. */
-.buildbar.more-right {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-}
-
-.buildbar.more-left {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px);
-  mask-image: linear-gradient(to right, transparent, #000 40px);
-}
-
-.buildbar.more-left.more-right {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-}
-
 /* Player names in the top bar open their statistics. */
 button.player {
   display: flex;
@@ -1132,19 +1278,66 @@ button.chip.active {
     flex: none;
   }
 
-  /* Build bar: smaller cards, swipe sideways for the rest. */
+  /* Build bar: four tabs across the screen; the menu becomes a sheet above them. */
   .buildbar {
-    gap: 6px;
-    padding: 6px;
+    gap: 4px;
+    padding: 4px;
     left: calc(var(--gap) + var(--safe-left));
     right: calc(var(--gap) + var(--safe-right));
     transform: none;
     max-width: none;
   }
 
+  .build-tab {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    font-size: 11px;
+    padding: 4px 2px 6px;
+  }
+
+  .build-tab img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .build-tab span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .buildmenu {
+    left: calc(var(--gap) + var(--safe-left));
+    right: calc(var(--gap) + var(--safe-right));
+    transform: none;
+    width: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .build-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Info above the cards: the sheet grows upwards, so the cards stay under the finger or
+     mouse when the text changes. */
+  .build-title {
+    order: -2;
+  }
+
+  .build-info {
+    order: -1;
+  }
+
   .card-btn {
-    width: 86px;
+    width: auto;
     padding: 4px 3px 6px;
+  }
+
+  #buildmenu:not([hidden]) ~ #zoom {
+    display: none;
   }
 
   /* Costs on one line, so all cards are the same height. */
