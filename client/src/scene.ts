@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import {
   FOOTPRINT,
   HOUSE_INTERVAL_MS,
@@ -9,7 +9,7 @@ import {
   type Result,
   type Terrain,
 } from '../../shared/src/index.ts';
-import { TILE, drawBuildingArt, drawPlate } from './art.ts';
+import { TILE, drawPlate, loadBuildingArt, type BuildingArt } from './art.ts';
 
 const SIZE = TILE * FOOTPRINT;
 const BAR_W = 44;
@@ -26,6 +26,7 @@ function hash(x: number, y: number): number {
 
 interface BuildingView {
   root: Container;
+  art: Sprite;
   level: Text;
   bar: Graphics;
   status: Graphics;
@@ -45,6 +46,7 @@ export interface SceneHandlers {
 export class Scene {
   private readonly app: Application;
   private readonly handlers: SceneHandlers;
+  private readonly buildingArt: BuildingArt;
   private readonly camera = new Container();
   private readonly terrain = new Container();
   private readonly grid = new Graphics();
@@ -52,7 +54,7 @@ export class Scene {
   private readonly selection = new Graphics();
   private readonly ghost = new Container();
   private readonly ghostPlate = new Graphics();
-  private ghostArt = new Graphics();
+  private readonly ghostArt = new Sprite({ width: SIZE, height: SIZE, alpha: 0.7 });
   private readonly views = new Map<number, BuildingView>();
   /** Terrain chunks with their top-left corner in world pixels. */
   private chunks: { g: Graphics; x: number; y: number }[] = [];
@@ -67,9 +69,10 @@ export class Scene {
   /** A spot chosen by touch, waiting to be confirmed; the footprint stays there. */
   private pinned: { x: number; y: number } | undefined;
 
-  private constructor(app: Application, handlers: SceneHandlers) {
+  private constructor(app: Application, handlers: SceneHandlers, buildingArt: BuildingArt) {
     this.app = app;
     this.handlers = handlers;
+    this.buildingArt = buildingArt;
     this.ghost.addChild(this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
     this.grid.visible = false;
@@ -82,16 +85,14 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
+    const buildingArt = await loadBuildingArt();
     host.appendChild(app.canvas);
-    return new Scene(app, handlers);
+    return new Scene(app, handlers, buildingArt);
   }
 
   /** Renders a building type to a data URL for the HTML build bar. */
-  async iconFor(type: BuildingType): Promise<string> {
-    const g = drawBuildingArt(new Graphics(), type);
-    const url = await this.app.renderer.extract.base64({ target: g, resolution: 2 });
-    g.destroy();
-    return url;
+  iconFor(type: BuildingType): Promise<string> {
+    return this.app.renderer.extract.base64(this.buildingArt(type, 1));
   }
 
   setMap(width: number, height: number, tiles: Terrain[]): void {
@@ -132,17 +133,19 @@ export class Scene {
       seen.add(b.id);
       const color = colors.get(b.owner) ?? '#888888';
       const key = `${b.type}|${color}`;
+      const texture = this.buildingArt(b.type, b.level);
       let view = this.views.get(b.id);
       if (view && view.key !== key) {
         view.root.destroy({ children: true });
         view = undefined;
       }
       if (!view) {
-        view = createBuildingView(b.type, color, key);
+        view = createBuildingView(texture, color, key);
         view.root.position.set(b.x * TILE, b.y * TILE);
         this.buildingLayer.addChild(view.root);
         this.views.set(b.id, view);
       }
+      if (view.art.texture !== texture) view.art.texture = texture;
       view.level.text = String(b.level);
     }
     for (const [id, view] of this.views) {
@@ -157,10 +160,7 @@ export class Scene {
   setPlacing(type: BuildingType | null): void {
     this.placing = type;
     this.grid.visible = type !== null;
-    this.ghostArt.destroy();
-    this.ghostArt = type ? drawBuildingArt(new Graphics(), type) : new Graphics();
-    this.ghostArt.alpha = 0.7;
-    this.ghost.addChild(this.ghostArt);
+    if (type) this.ghostArt.texture = this.buildingArt(type, 1);
     this.updateGhost();
   }
 
@@ -379,8 +379,9 @@ export class Scene {
   }
 }
 
-function createBuildingView(type: BuildingType, color: string, key: string): BuildingView {
+function createBuildingView(texture: Texture, color: string, key: string): BuildingView {
   const root = new Container();
+  const art = new Sprite({ texture, width: SIZE, height: SIZE });
   const badge = new Graphics().circle(SIZE - 10, 10, 9).fill(0x0f172a).stroke({ width: 2, color });
   const level = new Text({
     text: '1',
@@ -391,8 +392,8 @@ function createBuildingView(type: BuildingType, color: string, key: string): Bui
   level.position.set(SIZE - 10, 10);
   const bar = new Graphics();
   const status = new Graphics();
-  root.addChild(drawPlate(new Graphics(), color), drawBuildingArt(new Graphics(), type), badge, level, bar, status);
-  return { root, level, bar, status, key };
+  root.addChild(drawPlate(new Graphics(), color), art, badge, level, bar, status);
+  return { root, art, level, bar, status, key };
 }
 
 function drawPause(g: Graphics): void {
