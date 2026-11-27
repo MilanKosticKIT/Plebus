@@ -90,5 +90,14 @@ export function generateMap(width: number, height: number, seed: number, type: M
       else tiles.push('grass');
     }
   }
-  return tiles;
+  // The first water cell along an edge of the coast is shallow, including around lakes and ponds.
+  return tiles.map((tile, i) => {
+    if (tile !== 'ocean') return tile;
+    const x = i % width;
+    const touchesLand = (x > 0 && tiles[i - 1] !== 'ocean')
+      || (x < width - 1 && tiles[i + 1] !== 'ocean')
+      || (i >= width && tiles[i - width] !== 'ocean')
+      || (i + width < tiles.length && tiles[i + width] !== 'ocean');
+    return touchesLand ? 'shallow' : tile;
+  });
 }

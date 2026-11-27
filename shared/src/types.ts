@@ -1,4 +1,8 @@
-export type Terrain = 'ocean' | 'mountain' | 'grass' | 'forest';
+export type Terrain = 'ocean' | 'shallow' | 'mountain' | 'grass' | 'forest';
+
+export function isWaterTerrain(terrain: Terrain | undefined): boolean {
+  return terrain === 'ocean' || terrain === 'shallow';
+}
 
 export type Resource = 'wood' | 'stone' | 'fish' | 'bread' | 'money';
 export const RESOURCES: readonly Resource[] = ['wood', 'stone', 'fish', 'bread', 'money'];

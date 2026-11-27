@@ -51,8 +51,9 @@ describe('GameServer sessions', () => {
     const b = GameServer.create(SETTINGS).mapMessage();
     if (a.t !== 'map' || b.t !== 'map') throw new Error('wrong message');
     expect(a.tiles).toHaveLength(128 * 80);
-    expect(a.tiles).toMatch(/^[gfom]+$/);
+    expect(a.tiles).toMatch(/^[gfsom]+$/);
     expect(a.tiles).toContain('f');
+    expect(a.tiles).toContain('s');
     expect(a.tiles).toBe(b.tiles);
     expect(a.gameId).not.toBe(b.gameId);
   });

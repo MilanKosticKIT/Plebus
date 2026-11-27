@@ -10,6 +10,7 @@ import {
   type Terrain,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, type BuildingArt } from './art.ts';
+import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
 const SIZE = TILE * FOOTPRINT;
@@ -111,13 +112,14 @@ export class Scene {
       width: width * TILE,
       height: height * TILE,
     }));
+    const drawShore = createShoreline(width, height, tiles, this.terrainArt.shore);
     // Keep ridge connections behind peaks and trees, even across chunk boundaries.
     for (let cy = 0; cy < height; cy += CHUNK) {
       for (let cx = 0; cx < width; cx += CHUNK) {
-        const chunk = drawTerrainChunk(
-          width, height, tiles, this.terrainArt, this.treesByCell,
-          cx, cy, Math.min(cx + CHUNK, width), Math.min(cy + CHUNK, height),
-        );
+        const right = Math.min(cx + CHUNK, width);
+        const bottom = Math.min(cy + CHUNK, height);
+        const chunk = drawTerrainChunk(width, height, tiles, this.terrainArt, this.treesByCell, cx, cy, right, bottom);
+        chunk.ground.addChildAt(drawShore(cx, cy, right, bottom), 0);
         this.groundLayer.addChild(chunk.ground);
         this.ridgeLayer.addChild(chunk.ridges);
         this.terrainFeatures.addChild(chunk.features);

@@ -133,7 +133,7 @@ const BUILDING_TEXT: Record<BuildingType, string> = {
   warehouse: 'More room for wood, stone, fish and bread.',
 };
 
-const NEEDS: Partial<Record<string, string>> = { mountain: 'Next to mountains', ocean: 'Next to water' };
+const NEEDS: Partial<Record<string, string>> = { mountain: 'Next to mountains', water: 'Next to water' };
 
 /** Building pictures as data URLs, made once by the scene (createBuildBar). */
 let buildingIcons: Record<BuildingType, string> | undefined;
