@@ -1345,13 +1345,15 @@ button.chip.active {
     padding: 4px 2px 6px;
   }
 
+  /* On the phone the hammer sits on the right, under the map controls. */
   .build-toggle {
     width: 34px;
+    order: 1;
   }
 
-  /* Folded, the bar is only its button, in the corner. */
+  /* Folded, the bar is only its button, in the right corner. */
   .buildbar.collapsed {
-    right: auto;
+    left: auto;
   }
 
   .build-tab img {
