@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, TilingSprite, type Texture } from 'pixi.js';
 import {
   FOOTPRINT,
   HOUSE_INTERVAL_MS,
@@ -10,6 +10,7 @@ import {
   type Terrain,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, type BuildingArt } from './art.ts';
+import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
 const SIZE = TILE * FOOTPRINT;
 const BAR_W = 44;
@@ -17,12 +18,6 @@ const BAR_W = 44;
 const CHUNK = 32;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
-
-/** Cheap deterministic hash in [0, 1) for per-tile variation. */
-function hash(x: number, y: number): number {
-  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return h - Math.floor(h);
-}
 
 interface BuildingView {
   root: Container;
@@ -47,8 +42,11 @@ export class Scene {
   private readonly app: Application;
   private readonly handlers: SceneHandlers;
   private readonly buildingArt: BuildingArt;
+  private readonly terrainArt: TerrainArt;
   private readonly camera = new Container();
-  private readonly terrain = new Container();
+  private readonly groundLayer = new Container();
+  private readonly ridgeLayer = new Container();
+  private readonly terrainFeatures = new Container();
   private readonly grid = new Graphics();
   private readonly buildingLayer = new Container();
   private readonly selection = new Graphics();
@@ -56,8 +54,9 @@ export class Scene {
   private readonly ghostPlate = new Graphics();
   private readonly ghostArt = new Sprite({ width: SIZE, height: SIZE, alpha: 0.7 });
   private readonly views = new Map<number, BuildingView>();
-  /** Terrain chunks with their top-left corner in world pixels. */
-  private chunks: { g: Graphics; x: number; y: number }[] = [];
+  private chunks: TerrainChunk[] = [];
+  private readonly treesByCell = new Map<number, Sprite>();
+  private coveredTrees = new Set<number>();
   private buildings: Building[] = [];
   private receivedAt = 0;
   private speed = 1;
@@ -69,14 +68,17 @@ export class Scene {
   /** A spot chosen by touch, waiting to be confirmed; the footprint stays there. */
   private pinned: { x: number; y: number } | undefined;
 
-  private constructor(app: Application, handlers: SceneHandlers, buildingArt: BuildingArt) {
+  private constructor(app: Application, handlers: SceneHandlers, buildingArt: BuildingArt, terrainArt: TerrainArt) {
     this.app = app;
     this.handlers = handlers;
     this.buildingArt = buildingArt;
+    this.terrainArt = terrainArt;
     this.ghost.addChild(this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
     this.grid.visible = false;
-    this.camera.addChild(this.terrain, this.grid, this.buildingLayer, this.selection, this.ghost);
+    this.camera.addChild(
+      this.groundLayer, this.ridgeLayer, this.terrainFeatures, this.grid, this.buildingLayer, this.selection, this.ghost,
+    );
     app.stage.addChild(this.camera);
     app.ticker.add(() => this.animate());
     this.bindInput();
@@ -85,9 +87,9 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const buildingArt = await loadBuildingArt();
+    const [buildingArt, terrainArt] = await Promise.all([loadBuildingArt(), loadTerrainArt()]);
     host.appendChild(app.canvas);
-    return new Scene(app, handlers, buildingArt);
+    return new Scene(app, handlers, buildingArt, terrainArt);
   }
 
   /** Renders a building type to a data URL for the HTML build bar. */
@@ -98,14 +100,28 @@ export class Scene {
   setMap(width: number, height: number, tiles: Terrain[]): void {
     this.width = width;
     this.height = height;
-    for (const chunk of this.terrain.removeChildren()) chunk.destroy();
+    for (const layer of [this.groundLayer, this.ridgeLayer, this.terrainFeatures]) {
+      for (const chunk of layer.removeChildren()) chunk.destroy({ children: true });
+    }
     this.chunks = [];
-    // Row by row, so mountain peaks overlap the chunk above them.
+    this.treesByCell.clear();
+    this.coveredTrees.clear();
+    this.groundLayer.addChild(new TilingSprite({
+      texture: this.terrainArt.meadow,
+      width: width * TILE,
+      height: height * TILE,
+    }));
+    // Keep ridge connections behind peaks and trees, even across chunk boundaries.
     for (let cy = 0; cy < height; cy += CHUNK) {
       for (let cx = 0; cx < width; cx += CHUNK) {
-        const g = drawTerrain(width, height, tiles, cx, cy, Math.min(cx + CHUNK, width), Math.min(cy + CHUNK, height));
-        this.terrain.addChild(g);
-        this.chunks.push({ g, x: cx * TILE, y: cy * TILE });
+        const chunk = drawTerrainChunk(
+          width, height, tiles, this.terrainArt, this.treesByCell,
+          cx, cy, Math.min(cx + CHUNK, width), Math.min(cy + CHUNK, height),
+        );
+        this.groundLayer.addChild(chunk.ground);
+        this.ridgeLayer.addChild(chunk.ridges);
+        this.terrainFeatures.addChild(chunk.features);
+        this.chunks.push(chunk);
       }
     }
     this.grid.clear();
@@ -154,7 +170,28 @@ export class Scene {
         this.views.delete(id);
       }
     }
+    this.syncCoveredTrees(buildings);
     this.drawSelection();
+  }
+
+  private syncCoveredTrees(buildings: Building[]): void {
+    const covered = new Set<number>();
+    for (const { x, y } of buildings) {
+      for (let dy = 0; dy < FOOTPRINT; dy++) {
+        for (let dx = 0; dx < FOOTPRINT; dx++) {
+          const cell = (y + dy) * this.width + x + dx;
+          const tree = this.treesByCell.get(cell);
+          if (!tree) continue;
+          tree.visible = false;
+          covered.add(cell);
+        }
+      }
+    }
+    // Trees are visual only: a demolished building reveals the original forest tile.
+    for (const cell of this.coveredTrees) {
+      if (!covered.has(cell)) this.treesByCell.get(cell)!.visible = true;
+    }
+    this.coveredTrees = covered;
   }
 
   setPlacing(type: BuildingType | null): void {
@@ -208,7 +245,7 @@ export class Scene {
       .stroke({ width: 2, color: ok ? 0x4ade80 : 0xf87171 });
   }
 
-  /** Hides terrain chunks and the grid outside the screen, so big maps stay fast. */
+  /** Hides offscreen terrain chunks, with room for mountain overhangs. */
   private cull(): void {
     const scale = this.camera.scale.x;
     const left = -this.camera.x / scale;
@@ -216,9 +253,14 @@ export class Scene {
     const right = left + this.app.screen.width / scale;
     const bottom = top + this.app.screen.height / scale;
     const size = CHUNK * TILE;
-    for (const { g, x, y } of this.chunks) {
-      // Peaks reach a little into the chunk above, hence the margin.
-      g.visible = x < right && x + size > left && y - TILE < bottom && y + size > top;
+    for (const { ground, ridges, features, x, y } of this.chunks) {
+      ground.visible = x < right && x + size > left && y < bottom && y + size > top;
+      // Summits and shared ridges can extend beyond the cells that own them.
+      const margin = TILE;
+      const featuresVisible = x - margin < right && x + size + margin > left
+        && y - margin < bottom && y + size + margin > top;
+      ridges.visible = featuresVisible;
+      features.visible = featuresVisible;
     }
   }
 
@@ -404,113 +446,4 @@ function drawPause(g: Graphics): void {
 function drawWarning(g: Graphics): void {
   g.circle(12, 12, 9).fill(0xdc2626);
   g.rect(10.5, 6, 3, 8).fill(0xffffff).circle(12, 17, 1.6).fill(0xffffff);
-}
-
-/** Open water waves run along a row for up to WAVE_RUN cells. */
-const WAVE_RUN = 5;
-const ROCK_LIT = 0x7b8794;
-const ROCK_SHADE = 0x5f6b78;
-
-/** Where a mountain cell's peak is: its centre x and the y of its tip. */
-function peakOf(x: number, y: number): { cx: number; top: number } {
-  const h = hash(x, y);
-  return { cx: x * TILE + TILE / 2 + (h - 0.5) * 6, top: y * TILE - 6 - h * 6 };
-}
-
-/** The lowest point of the ridge between two neighbouring peaks in a row (x and x + 1). */
-function saddleY(x: number, y: number): number {
-  const a = peakOf(x, y).top;
-  const b = peakOf(x + 1, y).top;
-  return Math.max(a, b) + 7 + hash(x + 0.5, y) * 5;
-}
-
-/**
- * Draws the terrain of the cells from (x0, y0) up to, not including, (x1, y1).
- * Every cell only draws inside its own column, so ridges and waves that continue in
- * the next chunk meet there without a seam.
- */
-function drawTerrain(width: number, height: number, tiles: Terrain[], x0: number, y0: number, x1: number, y1: number): Graphics {
-  const g = new Graphics();
-  const at = (x: number, y: number): Terrain => tiles[y * width + x] ?? 'ocean';
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
-  const isWater = (x: number, y: number) => !inside(x, y) || at(x, y) === 'ocean';
-  const isMountain = (x: number, y: number) => inside(x, y) && at(x, y) === 'mountain';
-  const nearLand = (x: number, y: number) => {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isWater(x + dx, y + dy)) return true;
-    return false;
-  };
-  // A wave runs through open water in runs of a few cells along a row; every row is
-  // shifted, so the runs do not line up in columns.
-  const runOf = (x: number, y: number) => Math.floor((x + Math.floor(hash(0, y) * WAVE_RUN)) / WAVE_RUN);
-  const hasWave = (x: number, y: number) =>
-    inside(x, y) && at(x, y) === 'ocean' && !nearLand(x, y) && y % 2 === 0 && hash(runOf(x, y), y + 0.5) > 0.45;
-  const grass = [0x4d9a4a, 0x53a14f, 0x5aa955];
-  const peaks: [number, number][] = [];
-
-  for (let y = y0; y < y1; y++) {
-    for (let x = x0; x < x1; x++) {
-      const t = at(x, y);
-      const px = x * TILE;
-      const py = y * TILE;
-      const h = hash(x, y);
-      if (t === 'ocean') {
-        g.rect(px, py, TILE, TILE).fill(nearLand(x, y) ? 0x2d8fc4 : h < 0.5 ? 0x1f6fa8 : 0x1d68a0);
-        if (hasWave(x, y)) {
-          // Each run sits at its own height; only cells of the same run join up.
-          const run = runOf(x, y);
-          const joins = (nx: number) => hasWave(nx, y) && runOf(nx, y) === run;
-          drawWave(g, px, py + 12 + hash(run, y) * 10, joins(x - 1), joins(x + 1));
-        }
-        continue;
-      }
-      g.rect(px, py, TILE, TILE).fill(t === 'mountain' ? 0x6f7d5c : grass[Math.floor(h * grass.length)]!);
-      // Sand where land meets water.
-      const sand = 0xdcc58e;
-      if (isWater(x, y - 1)) g.rect(px, py, TILE, 5).fill(sand);
-      if (isWater(x, y + 1)) g.rect(px, py + TILE - 5, TILE, 5).fill(sand);
-      if (isWater(x - 1, y)) g.rect(px, py, 5, TILE).fill(sand);
-      if (isWater(x + 1, y)) g.rect(px + TILE - 5, py, 5, TILE).fill(sand);
-      if (t === 'mountain') {
-        // Rock down to the range below, so a chain reads as one massif.
-        if (isMountain(x, y + 1)) g.rect(px, py + TILE / 2, TILE, TILE / 2).fill(ROCK_SHADE);
-        peaks.push([x, y]);
-      } else if (h > 0.82) g.circle(px + 8 + h * 14, py + 10 + h * 10, 1.6).fill(h > 0.93 ? 0xfde68a : 0x3f7f3d);
-    }
-  }
-  // Peaks last, so they can overlap neighbouring cells a little. First the ridges: each
-  // cell draws its half of the saddle towards a mountain neighbour in the row, the lit
-  // side facing left and the shaded side facing right, like the peaks themselves.
-  for (const [x, y] of peaks) {
-    const px = x * TILE;
-    const bottom = (y + 1) * TILE;
-    const { cx, top } = peakOf(x, y);
-    if (isMountain(x - 1, y)) g.poly([px, saddleY(x - 1, y), cx, top, cx, bottom, px, bottom]).fill(ROCK_LIT);
-    if (isMountain(x + 1, y)) g.poly([cx, top, px + TILE, saddleY(x, y), px + TILE, bottom, cx, bottom]).fill(ROCK_SHADE);
-  }
-  for (const [x, y] of peaks) {
-    const px = x * TILE;
-    const bottom = (y + 1) * TILE;
-    const { cx, top } = peakOf(x, y);
-    const left = isMountain(x - 1, y) ? px : px - 4;
-    const right = isMountain(x + 1, y) ? px + TILE : px + TILE + 4;
-    g.poly([left, bottom, cx, top, right, bottom]).fill(ROCK_LIT);
-    g.poly([cx, top, right, bottom, cx + 4, bottom]).fill(ROCK_SHADE);
-    // Ridge line along the saddles, so the range has a crest.
-    if (isMountain(x - 1, y)) g.moveTo(px, saddleY(x - 1, y)).lineTo(cx, top).stroke({ width: 1.5, color: 0x9aa5b1, alpha: 0.7 });
-    if (isMountain(x + 1, y)) g.moveTo(cx, top).lineTo(px + TILE, saddleY(x, y)).stroke({ width: 1.5, color: 0x4b5563, alpha: 0.7 });
-    g.poly([cx, top, cx + 6, top + 9, cx + 1, top + 7, cx - 5, top + 10]).fill(0xf1f5f9);
-  }
-  return g;
-}
-
-/**
- * One period of a wave across a cell, starting and ending at y with the same slope, so
- * waves in neighbouring cells join into one line. The ends of a run taper to half a period.
- */
-function drawWave(g: Graphics, px: number, y: number, fromLeft: boolean, toRight: boolean): void {
-  const stroke = { width: 1.5, color: 0xffffff, alpha: 0.2 };
-  if (fromLeft || !toRight) g.moveTo(px, y).quadraticCurveTo(px + 8, y - 4, px + 16, y);
-  else g.moveTo(px + 16, y);
-  if (toRight || !fromLeft) g.quadraticCurveTo(px + 24, y + 4, px + 32, y);
-  g.stroke(stroke);
 }

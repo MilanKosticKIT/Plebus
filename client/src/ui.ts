@@ -175,7 +175,7 @@ function infoHtml(category: (typeof CATEGORIES)[number]): string {
   return `<h4>${BUILDING_NAMES[hovered]}</h4>
     <div class="chain">${chainHtml(hovered)}</div>
     <p>${BUILDING_TEXT[hovered]} ${upgrade}</p>
-    <p class="needs">2×2 grassland${needs ? ` · ${needs}` : ''}</p>`;
+    <p class="needs">2×2 grassland or forest${needs ? ` · ${needs}` : ''}</p>`;
 }
 
 function renderBuildMenu(): void {
