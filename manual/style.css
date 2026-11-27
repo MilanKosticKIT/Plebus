@@ -152,6 +152,7 @@ table.ratios td { white-space: nowrap; }
 .graph .tech.workshop rect { stroke: #a16207; }
 .graph .tech.harbor rect { stroke: #0e7490; }
 .graph .tech.caravan rect { stroke: #7c3aed; }
+.graph .tech.improvement rect { stroke: #16a34a; }
 .graph a:hover .tech rect { fill: var(--line); }
 .timeline .docked { fill: #4ade80; }
 .timeline .away { fill: #334155; }

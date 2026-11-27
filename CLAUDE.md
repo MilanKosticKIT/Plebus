@@ -22,4 +22,4 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Versionen: `package.json` + Abschnitt in `CHANGELOG.md`. Job `version` auf main legt Tag `vX.Y.Z` und
   GitLab-Release an (nur bei neuer Version), bei `X.Y.0` mit dem Handbuch als Download.
 - Handbuch/Enzyklopädie: `manual/build.ts` erzeugt die Seiten beim `npm run build` aus `shared/src/config.ts`;
-  im Spiel unter `/manual/` (Taste E, Buch-Knopf, `?` im Gebäude-Panel).
+  im Spiel unter `/manual/` (Taste E, Pausenmenü, `?` im Gebäude-Panel).

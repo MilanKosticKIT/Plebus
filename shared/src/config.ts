@@ -6,6 +6,7 @@ import type {
   BuildingType,
   Cost,
   GameSettings,
+  Improvement,
   MapSize,
   ProducerType,
   Resource,
@@ -15,7 +16,7 @@ import type {
   TechId,
 } from './types.ts';
 
-export const MAX_LEVEL = 10;
+export const MAX_LEVEL = 5;
 /** Every building covers FOOTPRINT x FOOTPRINT cells. */
 export const FOOTPRINT = 2;
 export const MAX_PLAYERS = 4;
@@ -95,11 +96,9 @@ export interface Recipe {
   output: Resource;
   /** Units per batch. */
   amount: number;
-  /** Seconds per batch at level 1; each level is 1 s faster, down to MIN_BATCH_SECONDS. */
+  /** Seconds per batch at level 1; level L takes seconds / L, so it makes L times as much. */
   seconds: number;
 }
-
-export const MIN_BATCH_SECONDS = 1;
 
 export const RECIPES: Record<ProducerType, Recipe> = {
   woodcutter: { inputs: {}, output: 'wood', amount: 1, seconds: 10 },
@@ -117,7 +116,7 @@ export const RECIPES: Record<ProducerType, Recipe> = {
 
 /** Milliseconds per batch at this level. */
 export function productionMs(type: ProducerType, level: number): number {
-  return Math.max(MIN_BATCH_SECONDS, RECIPES[type].seconds - (level - 1)) * 1000;
+  return Math.round((RECIPES[type].seconds * 1000) / level);
 }
 
 /** A building of this type must share an edge with at least one matching cell. */
@@ -146,55 +145,58 @@ export const PLANTING_MS = 60_000;
 // --- Building costs -----------------------------------------------------------------
 
 /**
- * Ordinary buildings: what level 1 costs, and per resource the n in "target level + n"
- * that every upgrade costs before the building material surcharge.
- * The library and the harbor have their own tables below.
+ * Ordinary buildings: what level 1 costs, and what the first upgrade (to level 2) costs.
+ * Every further level adds the first upgrade's cost again (level 3 costs twice as much,
+ * level 5 four times), plus the building material surcharge.
+ * The library, the harbor and the caravan post have their own tables below.
  */
 export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' | 'caravan'>, { build: Cost; upgrade: Cost }> = {
-  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 8, money: 8 } },
-  quarry: { build: { wood: 12, money: 10 }, upgrade: { wood: 8, money: 8 } },
-  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 9, stone: 9, money: 9 } },
-  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 9, stone: 9, money: 9 } },
-  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 9, stone: 9 } },
-  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 3, stone: 3, money: 3 } },
-  sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 8, stone: 6, money: 5 } },
-  mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 10, stone: 8, money: 7 } },
-  smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 8, stone: 10, money: 7 } },
-  papermill: { build: { wood: 18, stone: 14, money: 16, boards: 3 }, upgrade: { wood: 9, stone: 8, money: 7 } },
+  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 5, money: 5 } },
+  quarry: { build: { wood: 12, money: 10 }, upgrade: { wood: 5, money: 5 } },
+  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
+  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
+  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 5, stone: 5 } },
+  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
+  sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 4, money: 3 } },
+  mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 6, stone: 5, money: 4 } },
+  smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 5, stone: 6, money: 4 } },
+  papermill: { build: { wood: 18, stone: 14, money: 16, boards: 3 }, upgrade: { wood: 6, stone: 5, money: 4 } },
   brickworks: {
     build: { wood: 20, stone: 22, money: 18, boards: 4, nails: 2 },
-    upgrade: { wood: 10, stone: 12, money: 8 },
+    upgrade: { wood: 6, stone: 8, money: 5 },
   },
   glassworks: {
     build: { wood: 24, stone: 28, money: 24, boards: 5, nails: 3, tiles: 2 },
-    upgrade: { wood: 12, stone: 14, money: 10 },
+    upgrade: { wood: 8, stone: 9, money: 6 },
   },
   windowworks: {
     build: { wood: 26, stone: 24, money: 26, boards: 5, nails: 3, tiles: 3 },
-    upgrade: { wood: 12, stone: 12, money: 10 },
+    upgrade: { wood: 8, stone: 8, money: 6 },
   },
 };
 
 /** Building materials an ordinary upgrade needs on top, by target level. */
 export const MATERIAL_SURCHARGE: Record<number, Cost> = {
-  3: { boards: 2 },
-  4: { boards: 4 },
-  5: { boards: 4, nails: 2 },
-  6: { boards: 5, nails: 4 },
-  7: { boards: 5, nails: 4, tiles: 2 },
-  8: { boards: 6, nails: 5, tiles: 4 },
-  9: { boards: 6, nails: 5, tiles: 4, windows: 2 },
-  10: { boards: 8, nails: 6, tiles: 6, windows: 4 },
+  2: { boards: 2 },
+  3: { boards: 3, nails: 2 },
+  4: { boards: 4, nails: 3, tiles: 2 },
+  5: { boards: 5, nails: 4, tiles: 3, windows: 2 },
 };
 
 // --- Library and research -------------------------------------------------------------
 
 /** Residents a player needs once before the library can be built. */
 export const LIBRARY_RESIDENTS = 100;
-/** Ordinary buildings go up to this level without a library ... */
-export const BASE_LEVEL_LIMIT = 2;
-/** ... and this many levels per library level. */
-export const LEVELS_PER_LIBRARY_LEVEL = 2;
+/**
+ * The highest level of ordinary buildings by library level (index 0: no library yet).
+ * Library levels 1 to 4 each allow one more level, together with the research of the
+ * material it needs: boards (library 1) for level 2, nails (library 2) for level 3, roof
+ * tiles (library 3) for level 4, windows (library 4) for level 5. Library level 5 brings
+ * improvements instead.
+ */
+export const LEVEL_LIMITS: readonly number[] = [1, 2, 3, 4, 5, 5];
+/** Ordinary buildings go up to this level without a library. */
+export const BASE_LEVEL_LIMIT = LEVEL_LIMITS[0]!;
 
 export interface LibraryLevel {
   /** Build (level 1) or upgrade cost. */
@@ -204,22 +206,23 @@ export interface LibraryLevel {
 }
 
 export const LIBRARY_LEVELS: Record<number, LibraryLevel> = {
-  1: { cost: { wood: 65, stone: 60 }, material: 'Basics' },
-  2: { cost: { wood: 80, stone: 70 }, material: 'Boards' },
-  3: { cost: { wood: 105, stone: 85 }, material: 'Nails' },
-  4: { cost: { wood: 130, stone: 105 }, material: 'Roof tiles' },
-  5: { cost: { wood: 155, stone: 125 }, material: 'Glass · windows' },
+  1: { cost: { wood: 65, stone: 60 }, material: 'Boards' },
+  2: { cost: { wood: 80, stone: 70 }, material: 'Nails' },
+  3: { cost: { wood: 105, stone: 85 }, material: 'Roof tiles' },
+  4: { cost: { wood: 130, stone: 105 }, material: 'Glass · windows' },
+  5: { cost: { wood: 155, stone: 125 }, material: 'Improvements' },
 };
 export const LIBRARY_MAX_LEVEL = 5;
 
 /** The highest level ordinary buildings may reach with this library level (0 = no library yet). */
 export function levelLimit(libraryLevel: number): number {
-  return Math.max(BASE_LEVEL_LIMIT, libraryLevel * LEVELS_PER_LIBRARY_LEVEL);
+  return LEVEL_LIMITS[Math.max(0, Math.min(libraryLevel, LEVEL_LIMITS.length - 1))]!;
 }
 
 /** The library level an ordinary upgrade to this level needs. */
 export function libraryFor(level: number): number {
-  return level <= BASE_LEVEL_LIMIT ? 0 : Math.ceil(level / LEVELS_PER_LIBRARY_LEVEL);
+  const lib = LEVEL_LIMITS.findIndex((limit) => limit >= level);
+  return lib < 0 ? LEVEL_LIMITS.length - 1 : lib;
 }
 
 export interface Tech {
@@ -228,20 +231,20 @@ export interface Tech {
   /** Research needed first. */
   requires?: TechId;
   cost: Cost;
-  /** What the research allows: building a type, or the harbor or caravan post at a level. */
-  unlocks: { building: BuildingType } | { harbor: number } | { caravan: number };
+  /** What the research allows: building a type, the harbor or caravan post at a level, or an improvement. */
+  unlocks: { building: BuildingType } | { harbor: number } | { caravan: number } | { improvement: Improvement };
 }
 
 export const TECHS: Record<TechId, Tech> = {
   coastalTrade: { library: 1, cost: { wood: 30, stone: 20 }, unlocks: { harbor: 1 } },
-  sawmill: { library: 2, cost: { wood: 24, stone: 16 }, unlocks: { building: 'sawmill' } },
+  sawmill: { library: 1, cost: { wood: 24, stone: 16 }, unlocks: { building: 'sawmill' } },
   quay: { library: 2, requires: 'coastalTrade', cost: { wood: 36, stone: 28 }, unlocks: { harbor: 2 } },
-  mine: { library: 3, cost: { wood: 32, stone: 24 }, unlocks: { building: 'mine' } },
-  smithy: { library: 3, requires: 'mine', cost: { wood: 36, stone: 30 }, unlocks: { building: 'smithy' } },
-  papermill: { library: 3, cost: { wood: 26, stone: 18 }, unlocks: { building: 'papermill' } },
+  mine: { library: 2, cost: { wood: 32, stone: 24 }, unlocks: { building: 'mine' } },
+  smithy: { library: 2, requires: 'mine', cost: { wood: 36, stone: 30 }, unlocks: { building: 'smithy' } },
+  papermill: { library: 2, cost: { wood: 26, stone: 18 }, unlocks: { building: 'papermill' } },
   storageQuay: { library: 3, requires: 'quay', cost: { wood: 48, stone: 36 }, unlocks: { harbor: 3 } },
   brickworks: {
-    library: 4,
+    library: 3,
     cost: { wood: 42, stone: 34, money: 18, paper: 2 },
     unlocks: { building: 'brickworks' },
   },
@@ -252,12 +255,12 @@ export const TECHS: Record<TechId, Tech> = {
     unlocks: { harbor: 4 },
   },
   glassworks: {
-    library: 5,
+    library: 4,
     cost: { wood: 54, stone: 44, money: 24, paper: 3 },
     unlocks: { building: 'glassworks' },
   },
   windowworks: {
-    library: 5,
+    library: 4,
     requires: 'glassworks',
     cost: { wood: 48, stone: 38, money: 28, paper: 4 },
     unlocks: { building: 'windowworks' },
@@ -268,21 +271,35 @@ export const TECHS: Record<TechId, Tech> = {
     cost: { wood: 75, stone: 60, money: 35, paper: 5 },
     unlocks: { harbor: 5 },
   },
-  caravanPost: { library: 2, cost: { wood: 32, stone: 24 }, unlocks: { caravan: 1 } },
-  caravanRoutes: { library: 3, requires: 'caravanPost', cost: { wood: 42, stone: 32 }, unlocks: { caravan: 2 } },
+  caravanPost: { library: 1, cost: { wood: 32, stone: 24 }, unlocks: { caravan: 1 } },
+  caravanRoutes: { library: 2, requires: 'caravanPost', cost: { wood: 42, stone: 32 }, unlocks: { caravan: 2 } },
   caravanserai: {
-    library: 4,
+    library: 3,
     requires: 'caravanRoutes',
     cost: { wood: 54, stone: 42, money: 18, paper: 2 },
     unlocks: { caravan: 3 },
   },
   tradeLeague: {
-    library: 5,
+    library: 4,
     requires: 'caravanserai',
     cost: { wood: 66, stone: 52, money: 26, paper: 3 },
     unlocks: { caravan: 4 },
   },
+  caravanGuild: {
+    library: 5,
+    requires: 'tradeLeague',
+    cost: { wood: 75, stone: 60, money: 35, paper: 5 },
+    unlocks: { caravan: 5 },
+  },
+  replanting: {
+    library: 5,
+    cost: { wood: 50, stone: 30, money: 30, paper: 4, windows: 2 },
+    unlocks: { improvement: 'replanting' },
+  },
 };
+
+/** The building each improvement is for (research book, encyclopedia). */
+export const IMPROVEMENT_BUILDING: Record<Improvement, BuildingType> = { replanting: 'woodcutter' };
 
 /** The research that allows building this type, if it needs one. */
 export function techForBuilding(type: BuildingType): TechId | undefined {
@@ -348,11 +365,12 @@ export const CARAVAN_LEVELS: Record<number, CaravanLevel> = {
   2: { cost: { wood: 20, stone: 18, money: 12, boards: 3, nails: 2 }, budget: 90, extraSupply: 1 },
   3: { cost: { wood: 24, stone: 22, money: 16, boards: 4, nails: 3, tiles: 2 }, budget: 115, extraSupply: 2 },
   4: { cost: { wood: 28, stone: 26, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 }, budget: 140, extraSupply: 3 },
+  5: { cost: { wood: 34, stone: 30, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 }, budget: 165, extraSupply: 4 },
 };
-export const CARAVAN_MAX_LEVEL = 4;
+export const CARAVAN_MAX_LEVEL = 5;
 
 /** A caravan post of this level trades the goods a harbor of one level higher trades. */
-export const caravanTradesLike = (level: number) => level + 1;
+export const caravanTradesLike = (level: number) => Math.min(level + 1, HARBOR_MAX_LEVEL);
 /** Trades kept per player for the market's log; older ones drop out. */
 export const TRADE_LOG_SIZE = 100;
 
@@ -397,6 +415,6 @@ export function costFor(type: BuildingType, level: number): Cost {
   const { build, upgrade } = ORDINARY_COSTS[type];
   if (level === 1) return build;
   const cost: Cost = {};
-  for (const [r, n] of Object.entries(upgrade) as [Resource, number][]) cost[r] = level + n;
+  for (const [r, n] of Object.entries(upgrade) as [Resource, number][]) cost[r] = n * (level - 1);
   return { ...cost, ...MATERIAL_SURCHARGE[level] };
 }

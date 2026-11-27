@@ -5,7 +5,6 @@ import type { BuildingType, Resource } from '../../shared/src/index.ts';
 
 export const ATLAS_CELL = 192;
 const ART_STAGES = 5;
-const LEVELS_PER_ART_STAGE = 2;
 
 /** The atlas images in client/src/assets and their grid of ATLAS_CELL pictures. */
 export const ATLASES = {
@@ -30,11 +29,8 @@ export interface AtlasCell {
   row: number;
 }
 
-/**
- * Where each building's row of pictures is (five unless `stages` says otherwise);
- * `perLevel` buildings have one picture per level.
- */
-export const BUILDING_ATLAS: Record<BuildingType, { file: AtlasFile; row: number; perLevel?: true; stages?: number }> = {
+/** Where each building's row of pictures is: one per level, five unless `stages` says otherwise. */
+export const BUILDING_ATLAS: Record<BuildingType, { file: AtlasFile; row: number; stages?: number }> = {
   woodcutter: { file: 'medieval-buildings.webp', row: 0 },
   quarry: { file: 'medieval-buildings.webp', row: 1 },
   fishery: { file: 'medieval-buildings.webp', row: 2 },
@@ -44,26 +40,22 @@ export const BUILDING_ATLAS: Record<BuildingType, { file: AtlasFile; row: number
   mine: { file: 'medieval-workshops.webp', row: 0 },
   sawmill: { file: 'medieval-workshops.webp', row: 1 },
   smithy: { file: 'medieval-workshops.webp', row: 2 },
-  harbor: { file: 'medieval-workshops.webp', row: 3, perLevel: true },
-  caravan: { file: 'medieval-caravan.webp', row: 0, perLevel: true, stages: 4 },
+  harbor: { file: 'medieval-workshops.webp', row: 3 },
+  caravan: { file: 'medieval-caravan.webp', row: 0, stages: 4 },
   brickworks: { file: 'medieval-kilns.webp', row: 0 },
   glassworks: { file: 'medieval-kilns.webp', row: 1 },
   windowworks: { file: 'medieval-windowworks.webp', row: 0 },
   papermill: { file: 'medieval-papermill.webp', row: 0 },
-  library: { file: 'medieval-library.webp', row: 0, perLevel: true },
+  library: { file: 'medieval-library.webp', row: 0 },
 };
 
 /** How many different pictures a building type has. */
 export const artStages = (type: BuildingType) => BUILDING_ATLAS[type].stages ?? ART_STAGES;
 
-/**
- * The picture of a building at a level. Most pictures stand for two game levels
- * (1–2, 3–4, 5–6, 7–8, 9–10); library, harbor and caravan post have one per level.
- */
+/** The picture of a building at a level: one picture per level. */
 export function buildingCell(type: BuildingType, level: number): AtlasCell {
-  const { file, row, perLevel } = BUILDING_ATLAS[type];
-  const stage = perLevel ? level - 1 : Math.floor((level - 1) / LEVELS_PER_ART_STAGE);
-  return { file, row, col: Math.max(0, Math.min(artStages(type) - 1, stage)) };
+  const { file, row } = BUILDING_ATLAS[type];
+  return { file, row, col: Math.max(0, Math.min(artStages(type) - 1, level - 1)) };
 }
 
 /** Ship and wagon of the trader. */
