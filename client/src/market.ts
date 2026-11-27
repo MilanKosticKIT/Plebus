@@ -1,13 +1,19 @@
-// The harbor market: trade with the docked trader and set what the harbor sells by itself.
+// The market of the harbor or the caravan post: trade with the trader while it is there,
+// choose which post it visits next, and set what is sold by itself on arrival.
 import {
-  HARBOR_LEVELS,
   RESOURCES,
   TRADE_GOODS,
+  caravanTradesLike,
+  tradePostOf,
+  traderOffer,
+  tradesIn,
+  visitRoute,
   type AutoSell,
-  type Harbor,
   type Player,
   type Resource,
   type TradeRecord,
+  type TradeRoute,
+  type World,
 } from '../../shared/src/index.ts';
 import { RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 import { setHtml } from './ui.ts';
@@ -16,11 +22,13 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const TRADED = RESOURCES.filter((r) => TRADE_GOODS[r]);
 const STEPS = [1, 10];
 
-/** The goods rows are built once per harbor level, so typing in them survives state updates. */
-let builtFor = -1;
+const POST_NAMES: Record<TradeRoute, string> = { harbor: 'Harbor market', caravan: 'Caravan post' };
 
-function buildRows(level: number): void {
-  builtFor = level;
+/** The goods rows are built once per post and level, so typing in them survives state updates. */
+let builtFor = '';
+
+function buildRows(key: string): void {
+  builtFor = key;
   $('market-goods').innerHTML = TRADED.map(
     (r) => `<div class="trade-row" data-r="${r}">
       <div class="trade-good">${RESOURCE_ICONS[r]}<b>${RESOURCE_NAMES[r]}</b></div>
@@ -57,41 +65,66 @@ function logHtml(trades: TradeRecord[]): string {
     <ol class="log">${rows}</ol>`;
 }
 
-export function renderMarket(harbor: Harbor, player: Player, capacity: number): void {
+export function renderMarket(world: World, player: Player, capacity: number): void {
   setHtml($('market-log'), logHtml(player.trades));
-  if (builtFor !== harbor.level || !$('market-goods').firstElementChild) buildRows(harbor.level);
-  const { trader } = harbor;
-  setHtml($('market-title'), `Harbor market · Level ${harbor.level}`);
+  const trader = player.trader;
+  // The post the trader is at, or the one it visits next.
+  const route = trader?.docked && trader.at ? trader.at : visitRoute(world, player);
+  const post = route && tradePostOf(world, player.id, route);
+  if (!route || !post) {
+    setHtml($('market-title'), 'Market');
+    setHtml($('market-status'), 'Build a harbor market or a caravan post to trade.');
+    setHtml($('market-route'), '');
+    $('market-goods').innerHTML = '';
+    builtFor = '';
+    return;
+  }
+  const key = `${route}-${post.level}`;
+  if (builtFor !== key || !$('market-goods').firstElementChild) buildRows(key);
+  const docked = trader?.docked === true && trader.at === route;
+  setHtml($('market-title'), `${POST_NAMES[route]} · Level ${post.level}`);
   setHtml(
     $('market-status'),
-    trader.docked
-      ? `<span class="status-good">The trader is in port</span>, leaves in <span data-k="trader"></span> s · buys for <b>${trader.budget}</b> ${RESOURCE_ICONS.money} more`
-      : `The trader arrives in <span data-k="trader"></span> s with ${HARBOR_LEVELS[harbor.level]!.budget} ${RESOURCE_ICONS.money} to spend`,
+    docked
+      ? `<span class="status-good">The trader is here</span>, leaves in <span data-k="trader"></span> s · buys for <b>${trader!.budget}</b> ${RESOURCE_ICONS.money} more`
+      : trader
+        ? `The trader arrives in <span data-k="trader"></span> s with ${traderOffer(route, post.level).budget} ${RESOURCE_ICONS.money} to spend`
+        : '',
+  );
+  const both = tradePostOf(world, player.id, 'harbor') && tradePostOf(world, player.id, 'caravan');
+  setHtml(
+    $('market-route'),
+    both
+      ? `<span>Next visit:</span>${(['harbor', 'caravan'] as TradeRoute[])
+          .map((r) => `<button type="button" class="chip${player.route === r ? ' active' : ''}" data-route="${r}">${POST_NAMES[r]}</button>`)
+          .join('')}<small>A change applies from the next visit; the times stay.</small>`
+      : '',
   );
   for (const row of $('market-goods').querySelectorAll<HTMLElement>('[data-r]')) {
     const r = row.dataset.r as Resource;
     const good = TRADE_GOODS[r]!;
-    const open = good.harbor <= harbor.level;
+    const open = tradesIn(route, post.level, r);
     row.classList.toggle('locked', !open);
     const have = `<span class="have" title="Your stock">${Math.floor(player.stock[r])}<small>/${capacity}</small></span>`;
     if (!open) {
-      setHtml(row.querySelector('.trade-main')!, `${have}<span class="later">From harbor level ${good.harbor}</span>`);
+      const from = route === 'harbor' ? good.harbor : Math.max(1, good.harbor - (caravanTradesLike(1) - 1));
+      setHtml(row.querySelector('.trade-main')!, `${have}<span class="later">From ${route === 'harbor' ? 'harbor' : 'caravan post'} level ${from}</span>`);
       setHtml(row.querySelector('.trade-auto')!, '');
       continue;
     }
-    const left = trader.docked ? (trader.stock[r] ?? 0) : 0;
+    const left = docked ? (trader!.stock[r] ?? 0) : 0;
     const buy = STEPS.map((n) => {
-      const ok = trader.docked && n <= left && player.stock.money >= n * good.buy && player.stock[r] + n <= capacity;
+      const ok = docked && n <= left && player.stock.money >= n * good.buy && player.stock[r] + n <= capacity;
       return `<button type="button" class="action" data-trade="${n}" ${ok ? '' : 'disabled'}>+${n}</button>`;
     }).join('');
     const sell = STEPS.map((n) => {
-      const ok = trader.docked && player.stock[r] >= n && n * good.sell <= trader.budget;
+      const ok = docked && player.stock[r] >= n && n * good.sell <= trader!.budget;
       return `<button type="button" class="action" data-trade="${-n}" ${ok ? '' : 'disabled'}>−${n}</button>`;
     }).join('');
     setHtml(
       row.querySelector('.trade-main')!,
       `${have}
-       <span class="offer" title="The trader still sells">${trader.docked ? `${left} left` : '–'}</span>
+       <span class="offer" title="The trader still sells">${docked ? `${left} left` : '–'}</span>
        <span class="price">Buy ${good.buy}${RESOURCE_ICONS.money}</span><span class="btns">${buy}</span>
        <span class="price">Sell ${good.sell}${RESOURCE_ICONS.money}</span><span class="btns">${sell}</span>`,
     );
@@ -102,7 +135,8 @@ export function renderMarket(harbor: Harbor, player: Player, capacity: number): 
       `<label class="auto-on"><input type="checkbox" data-auto="on" ${rule ? 'checked' : ''} /> Auto-sell</label>
        ${rule ? `<label>keep <input type="number" inputmode="numeric" min="0" max="10000" data-auto="keep" value="${rule.keep}" /></label>
        <label>max <input type="number" inputmode="numeric" min="0" max="10000" data-auto="max" value="${rule.max || ''}" placeholder="all" /></label>
-       <span class="order">#${index + 1}${index > 0 ? ' <button type="button" class="action" data-auto="up" title="Sell earlier">↑</button>' : ''}</span>` : ''}`,
+       <span class="order">#${index + 1}${index > 0 ? ' <button type="button" class="action" data-auto="up" title="Sell earlier">↑</button>' : ''}</span>
+       ${(player.reserve[r] ?? 0) > rule.keep ? `<small class="reserve-note">Your reserve of ${player.reserve[r]} applies</small>` : ''}` : ''}`,
     );
   }
 }
@@ -131,8 +165,13 @@ function rulesFrom(player: Player, changed: Resource, moveUp: boolean): AutoSell
 export function initMarket(
   onTrade: (resource: Resource, amount: number) => void,
   onAutoSell: (rules: AutoSell[]) => void,
+  onRoute: (route: TradeRoute) => void,
   player: () => Player | undefined,
 ): void {
+  $('market-route').addEventListener('click', (e) => {
+    const route = (e.target as HTMLElement).closest<HTMLElement>('[data-route]')?.dataset.route as TradeRoute | undefined;
+    if (route) onRoute(route);
+  });
   const goods = $('market-goods');
   goods.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;

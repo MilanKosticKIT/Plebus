@@ -52,6 +52,13 @@ To delete everything including saves: `docker compose down -v`.
 - The first water cell that shares an edge with land is shallow. Shallow water is turquoise, and deep water is blue.
 - A **quarry** must share an edge with mountains, a **fishery** with water (ocean, lake or pond).
 - Woodcutter, quarry, fishery and farm make 1 unit every 10 s at level 1, 1 s faster per level (level 10: 1 s).
+- **Forest:** every forest cell holds 8 wood. A woodcutter fells free forest cells up to two steps from its
+  footprint (water and mountains block the way), nearest first. In sustainable mode it leaves 2 wood per cell, in
+  full cut it clears them. Cells with 1–7 wood regrow 1 wood every 90 s. Without forest in reach it gathers
+  1 wood every 30 s, at any level. *Plant trees* costs 1 wood: the woodcutter rests 60 s, then the cell is a
+  young forest with 4 wood. A new building clears the forest under it without yield.
+- **Reserves** per good (statistics) are kept back from workshops, planting and auto-sell; your own building,
+  research and sales may use them. Workshops with *priority* get shared ingredients first, the others take turns.
 - Storage per resource is the starting amount (50, 75 or 100) plus 10 per warehouse level; money is unlimited.
   A producer waits when storage is full, so at the start wood and stone only grow once you spend some.
 - Every 60 s each resident of a house eats 1 fish or bread and pays 1 money, or 1.5 if the house got both kinds.
@@ -69,7 +76,11 @@ To delete everything including saves: `docker compose down -v`.
 - One **harbor market** per player stands on two shore cells and the two shallow water cells in front, with water
   to the map edge. A trader ship docks for 60 s every 5 min, with goods and a budget that grow with the
   harbor level (5 levels, each researched). Prices are fixed and selling pays less than buying. Auto-sell sells
-  surplus on arrival, keeping a minimum. The market keeps a log of the last 100 trades per player.
+  surplus on arrival, keeping the higher of its minimum and your reserve. The market keeps a log of the last 100
+  trades per player.
+- The **caravan post** (researched from library level 2, 4 levels) brings the same trader by land: half the goods,
+  a smaller budget, and the goods of a harbor one level higher. With both built you choose the route; a change
+  applies from the next visit and keeps the trader's times.
 - Players share the map but do not interact yet.
 
 All balance values are in `shared/src/config.ts`, the only place for them. The values for the library,

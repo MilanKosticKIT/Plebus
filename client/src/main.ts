@@ -8,8 +8,15 @@ import {
   buildLock,
   buildingAt,
   checkPlacement,
+  FOREST_REGROWTH_MS,
+  caravanOf,
+  caravanTradesLike,
   harborOf,
+  isPlanting,
   libraryOf,
+  reforestLock,
+  woodAt,
+  workArea,
   costFor,
   economy,
   population,
@@ -77,6 +84,7 @@ const world: World = {
   players: [],
   buildings: [],
   winner: null,
+  forest: {},
 };
 let gameId: string | undefined;
 let receivedAt = performance.now();
@@ -90,8 +98,10 @@ let myId: string | undefined;
 let placing: BuildingType | null = null;
 /** The player whose statistics are open, or null when the view is closed. */
 let statsFor: string | null = null;
-/** Which of the two economy windows is open: the library's research book or the harbor market. */
+/** Which of the two economy windows is open: the library's research book or the market. */
 let book: 'research' | 'market' | null = null;
+/** The woodcutter that plants trees on the next clicked cell, or null. */
+let plantFor: number | null = null;
 /** Touch only: the spot the first tap chose; a second tap or Build places it there. */
 let pending: { x: number; y: number } | null = null;
 let selectedId: number | null = null;
@@ -124,6 +134,7 @@ const scene = await Scene.create($('stage'), {
     if (screen !== 'game') return;
     // A tap on the map closes the build menu, like stepping away from it.
     if (isBuildMenuOpen()) return closeBuildMenu();
+    if (plantFor !== null) return plantAt(x, y);
     if (placing) {
       // A finger has no hover: the first tap shows the spot, the second one builds.
       if (touch && (pending?.x !== x || pending?.y !== y)) setPending({ x, y });
@@ -133,7 +144,8 @@ const scene = await Scene.create($('stage'), {
     select(buildingAt(world, x, y)?.id ?? null);
   },
   onCancel() {
-    if (placing) setPlacing(null);
+    if (plantFor !== null) setPlantFor(null);
+    else if (placing) setPlacing(null);
     else select(null);
   },
   onHover(x, y, clientX, clientY) {
@@ -142,12 +154,11 @@ const scene = await Scene.create($('stage'), {
       const check = canPlace(placing, x, y);
       return showTip(check.ok ? undefined : check.error, clientX, clientY);
     }
+    if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
     const b = buildingAt(world, x, y);
     const owner = b && world.players.find((p) => p.id === b.owner);
     if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
-    const terrain = terrainAt(world, x, y);
-    const water = terrain === 'shallow' ? 'Shallow water' : terrain === 'ocean' ? 'Deep water' : undefined;
-    showTip(water, clientX, clientY);
+    showTip(cellTip(x, y), clientX, clientY);
   },
 });
 
@@ -159,6 +170,7 @@ const bookIcons: BookIcons = {
   building: icons,
   library: await Promise.all(levels.map((l) => scene.iconFor('library', l))),
   harbor: await Promise.all(levels.map((l) => scene.iconFor('harbor', l))),
+  caravan: await Promise.all(levels.slice(0, 4).map((l) => scene.iconFor('caravan', l))),
 };
 createBuildBar(
   icons,
@@ -175,6 +187,58 @@ $('placing-stop').addEventListener('click', () => setPlacing(null));
 new ResizeObserver(() => {
   document.documentElement.style.setProperty('--buildbar-h', `${$('buildbar').offsetHeight}px`);
 }).observe($('buildbar'));
+
+// --- Forest ------------------------------------------------------------------
+
+/** What a cell without a building is: water, or the state of its forest. */
+function cellTip(x: number, y: number): string | undefined {
+  const terrain = terrainAt(world, x, y);
+  if (terrain === 'shallow') return 'Shallow water';
+  if (terrain === 'ocean') return 'Deep water';
+  const cell = y * world.width + x;
+  const entry = world.forest[cell];
+  if (entry?.plantMs !== undefined) return `Seedlings · young forest in ${Math.ceil(entry.plantMs / 1000)} s`;
+  const wood = woodAt(world, cell);
+  if (wood <= 0) return terrain === 'forest' ? 'Clearing · plant trees with a woodcutter' : undefined;
+  const regrow = entry && wood < 8 ? ` · +1 in ${Math.ceil((FOREST_REGROWTH_MS - entry.growMs) / 1000)} s` : '';
+  return `Forest · ${wood} wood${regrow}`;
+}
+
+function plantTip(x: number, y: number): string {
+  const player = me();
+  const woodcutter = world.buildings.find((b) => b.id === plantFor);
+  if (!player || !woodcutter) return '';
+  return reforestLock(world, player, woodcutter, x, y) ?? 'Plant trees here (1 wood)';
+}
+
+function plantAt(x: number, y: number): void {
+  const player = me();
+  const woodcutter = world.buildings.find((b) => b.id === plantFor);
+  if (!player || !woodcutter) return setPlantFor(null);
+  const lock = reforestLock(world, player, woodcutter, x, y);
+  if (lock) return void toast(lock);
+  conn.send({ t: 'reforest', id: woodcutter.id, x, y });
+  setPlantFor(null);
+}
+
+function setPlantFor(id: number | null): void {
+  plantFor = id;
+  if (id !== null) toast('Pick a free cell in the woodcutter’s reach to plant trees', 'info');
+  render();
+}
+
+/** The selected woodcutter's reach on the map; in plant mode the cells it can plant. */
+function showArea(): void {
+  const b = selected();
+  const player = me();
+  if (!b || b.type !== 'woodcutter' || b.owner !== myId || !player) return scene.setArea(null);
+  const cells = workArea(world, b).map((a) => a.cell);
+  if (plantFor === null) return scene.setArea(cells);
+  scene.setArea(
+    cells.filter((c) => !isPlanting(world, c) && !reforestLock(world, player, b, c % world.width, Math.floor(c / world.width))),
+    true,
+  );
+}
 
 // --- Screens ---------------------------------------------------------------
 
@@ -274,7 +338,10 @@ function setPlacing(type: BuildingType | null): void {
 }
 
 function select(id: number | null): void {
-  if (id !== selectedId) demolishArmedUntil = 0;
+  if (id !== selectedId) {
+    demolishArmedUntil = 0;
+    plantFor = null;
+  }
   selectedId = id;
   scene.setSelected(id);
   render();
@@ -285,7 +352,10 @@ function render(): void {
   if (!player || screen !== 'game') return;
   const capacity = storageCapacity(world, player.id);
   const harbor = harborOf(world, player.id);
-  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, harbor?.level ?? 0);
+  const caravan = caravanOf(world, player.id);
+  // How far trade reaches, in harbor levels: a caravan post trades like a harbor one level up.
+  const tradeReach = Math.max(harbor?.level ?? 0, caravan ? caravanTradesLike(caravan.level) : 0);
+  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, tradeReach);
   updateBuildBar(player.stock, placing, (type) => buildLock(world, player, type));
   renderConfirm();
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
@@ -295,7 +365,8 @@ function render(): void {
   renderBook();
   const b = selected();
   const owner = b && world.players.find((p) => p.id === b.owner);
-  renderPanel(b, owner, player, capacity, performance.now() < demolishArmedUntil);
+  renderPanel(world, b, owner, player, capacity, performance.now() < demolishArmedUntil);
+  showArea();
 }
 
 function onMessage(msg: ServerMessage): void {
@@ -336,6 +407,8 @@ function onMessage(msg: ServerMessage): void {
       world.players = msg.players;
       world.buildings = msg.buildings;
       world.winner = msg.winner;
+      world.forest = msg.forest ?? {};
+      scene.setForest(world.forest);
       receivedAt = performance.now();
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);
@@ -537,6 +610,9 @@ function act(action: PanelAction): void {
   const b = selected();
   if (!b || b.owner !== myId) return;
   if (action === 'research' || action === 'market') return openBook(action);
+  if (action === 'reserves') return openStats();
+  if (action === 'plant') return setPlantFor(plantFor === b.id ? null : b.id);
+  if (action === 'priority' || action === 'fullCut') return conn.send({ t: action, id: b.id });
   if (action === 'demolish' && performance.now() >= demolishArmedUntil) {
     demolishArmedUntil = performance.now() + CONFIRM_MS;
     setTimeout(render, CONFIRM_MS + 50);
@@ -558,7 +634,9 @@ function openBook(which: 'research' | 'market'): void {
   const player = me();
   if (!player) return;
   if (which === 'research' && !libraryOf(world, player.id)) return toast('Build a library first', 'info');
-  if (which === 'market' && !harborOf(world, player.id)) return toast('Build a harbor market first', 'info');
+  if (which === 'market' && !harborOf(world, player.id) && !caravanOf(world, player.id)) {
+    return toast('Build a harbor market or caravan post first', 'info');
+  }
   setPlacing(null);
   closeBuildMenu();
   closeStats();
@@ -578,9 +656,8 @@ function renderBook(): void {
   const player = me();
   if (!book || !player) return;
   if (book === 'research') return renderResearch(world, player, libraryOf(world, player.id), bookIcons);
-  const harbor = harborOf(world, player.id);
-  if (!harbor) return closeBook();
-  renderMarket(harbor, player, storageCapacity(world, player.id));
+  if (!harborOf(world, player.id) && !caravanOf(world, player.id)) return closeBook();
+  renderMarket(world, player, storageCapacity(world, player.id));
 }
 
 initResearch(
@@ -594,8 +671,15 @@ initResearch(
 initMarket(
   (resource, amount) => conn.send({ t: 'trade', resource, amount }),
   (rules) => conn.send({ t: 'autoSell', rules }),
+  (route) => conn.send({ t: 'setRoute', route }),
   me,
 );
+$('stats-reserves').addEventListener('change', (e) => {
+  const input = (e.target as HTMLElement).closest<HTMLInputElement>('[data-reserve]');
+  if (!input) return;
+  const amount = Math.max(0, Math.min(10_000, Math.floor(Number(input.value) || 0)));
+  conn.send({ t: 'setReserve', resource: input.dataset.reserve as Resource, amount });
+});
 $('research-close').addEventListener('click', closeBook);
 $('market-close').addEventListener('click', closeBook);
 
@@ -709,7 +793,8 @@ window.addEventListener('keydown', (e) => {
     if (lock && placing !== type) return toast(lock, 'info');
     setPlacing(placing === type ? null : type);
   } else if (e.key === 'Escape') {
-    if (isBuildMenuOpen()) closeBuildMenu();
+    if (plantFor !== null) setPlantFor(null);
+    else if (isBuildMenuOpen()) closeBuildMenu();
     else if (placing) setPlacing(null);
     else if (selectedId !== null) select(null);
     else openMenu();
@@ -722,7 +807,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 function frame(): void {
-  tickPanel(selected(), myId ? harborOf(world, myId) : undefined, (performance.now() - receivedAt) * world.speed);
+  tickPanel(selected(), me()?.trader, (performance.now() - receivedAt) * world.speed);
   requestAnimationFrame(frame);
 }
 

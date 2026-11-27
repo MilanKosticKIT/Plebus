@@ -1,5 +1,6 @@
 import {
   BOTH_FOODS_MULTIPLIER,
+  CARAVAN_LEVELS,
   EMPTY_STOCK,
   FOOTPRINT,
   HARBOR_LEVELS,
@@ -7,8 +8,11 @@ import {
   LIBRARY_RESIDENTS,
   MONEY_PER_RESIDENT,
   MAP_SIZES,
+  PLANTING_COST,
+  PLANTING_MS,
   RECIPES,
   REQUIRED_NEIGHBOR,
+  SLOW_GATHER_MS,
   START_AMOUNTS,
   TECHS,
   TRADER_AWAY_MS,
@@ -16,6 +20,7 @@ import {
   TRADER_FIRST_VISIT_MS,
   TRADE_GOODS,
   TRADE_LOG_SIZE,
+  caravanTradesLike,
   costFor,
   houseCapacity,
   levelLimit,
@@ -24,9 +29,10 @@ import {
   productionMs,
   startStock,
   techForBuilding,
-  techForHarbor,
+  techForLevel,
   warehouseCapacity,
 } from './config.ts';
+import { clearForest, fell, growForest, nextTree, plant, plantLock, workArea } from './forest.ts';
 import { generateMap } from './mapgen.ts';
 import { RESOURCE_NAMES, TECH_NAMES } from './names.ts';
 import { isWaterTerrain } from './types.ts';
@@ -34,6 +40,7 @@ import type {
   AutoSell,
   Building,
   BuildingType,
+  Caravan,
   Cost,
   GameSettings,
   Harbor,
@@ -45,6 +52,8 @@ import type {
   Result,
   TechId,
   Terrain,
+  TradeRoute,
+  Trader,
   World,
 } from './types.ts';
 
@@ -70,6 +79,7 @@ export function createWorld(settings: GameSettings): World {
     players: [],
     buildings: [],
     winner: null,
+    forest: {},
   };
 }
 
@@ -84,6 +94,8 @@ export function addPlayer(world: World, id: string, name: string, color: string)
     libraryOpen: false,
     autoSell: [],
     trades: [],
+    reserve: {},
+    route: 'harbor',
   };
   world.players.push(player);
   return player;
@@ -99,7 +111,22 @@ export function upgradeSavedPlayer(player: Player): Player {
     libraryOpen: player.libraryOpen ?? false,
     autoSell: player.autoSell ?? [],
     trades: player.trades ?? [],
+    reserve: player.reserve ?? {},
+    route: player.route ?? 'harbor',
   };
+}
+
+/** Brings an older saved world up to date: forest state, and the trader from the harbor to its owner. */
+export function upgradeSavedWorld(world: World): World {
+  world.forest ??= {};
+  world.players = world.players.map(upgradeSavedPlayer);
+  for (const b of world.buildings) {
+    if (b.type !== 'harbor' || !b.trader) continue;
+    const owner = world.players.find((p) => p.id === b.owner);
+    if (owner && !owner.trader) owner.trader = { ...b.trader, at: b.trader.docked ? 'harbor' : null };
+    delete b.trader;
+  }
+  return world;
 }
 
 function logTrade(world: World, player: Player, resource: Resource, amount: number, money: number, auto: boolean): void {
@@ -244,6 +271,43 @@ export const libraryOf = (world: World, playerId: string) =>
 export const harborOf = (world: World, playerId: string) =>
   ownBuildings(world, playerId, 'harbor')[0] as Harbor | undefined;
 
+export const caravanOf = (world: World, playerId: string) =>
+  ownBuildings(world, playerId, 'caravan')[0] as Caravan | undefined;
+
+/** The harbor market or caravan post at the end of a route. */
+export const tradePostOf = (world: World, playerId: string, route: TradeRoute) =>
+  route === 'harbor' ? harborOf(world, playerId) : caravanOf(world, playerId);
+
+/** Where the next trader visit goes: the chosen route, or the other one if only that is built. */
+export function visitRoute(world: World, player: Player): TradeRoute | undefined {
+  const other: TradeRoute = player.route === 'harbor' ? 'caravan' : 'harbor';
+  if (tradePostOf(world, player.id, player.route)) return player.route;
+  return tradePostOf(world, player.id, other) ? other : undefined;
+}
+
+/** Whether a trade post of this level deals in a good. */
+export function tradesIn(route: TradeRoute, level: number, resource: Resource): boolean {
+  const good = TRADE_GOODS[resource];
+  return good !== undefined && good.harbor <= (route === 'harbor' ? level : caravanTradesLike(level));
+}
+
+/** Units of each good and the budget the trader brings to a post of this level. */
+export function traderOffer(route: TradeRoute, level: number): { stock: Partial<Record<Resource, number>>; budget: number } {
+  const spec = route === 'harbor' ? HARBOR_LEVELS[level]! : CARAVAN_LEVELS[level]!;
+  const stock: Partial<Record<Resource, number>> = {};
+  for (const [r, good] of Object.entries(TRADE_GOODS) as [Resource, NonNullable<(typeof TRADE_GOODS)[Resource]>][]) {
+    if (!tradesIn(route, level, r)) continue;
+    stock[r] = (route === 'harbor' ? good.supply : Math.floor(good.supply / 2)) + spec.extraSupply;
+  }
+  return { stock, budget: spec.budget };
+}
+
+/** Stock above the player's reserve: what workshops, reforesting and auto-sell may use. */
+export const available = (player: Player, r: Resource) => Math.max(0, player.stock[r] - (player.reserve[r] ?? 0));
+
+const canAffordAuto = (player: Player, cost: Cost) =>
+  (Object.entries(cost) as [Resource, number][]).every(([r, n]) => available(player, r) >= n);
+
 /** Why this player cannot build this type yet (research, residents, one per player), or undefined. */
 export function buildLock(world: World, player: Player, type: BuildingType): string | undefined {
   if (type === 'library') {
@@ -254,6 +318,7 @@ export function buildLock(world: World, player: Player, type: BuildingType): str
   const tech = techForBuilding(type);
   if (tech && !player.research.includes(tech)) return `Research ${TECH_NAMES[tech]} in the library`;
   if (type === 'harbor' && harborOf(world, player.id)) return 'You already have a harbor market';
+  if (type === 'caravan' && caravanOf(world, player.id)) return 'You already have a caravan post';
   return undefined;
 }
 
@@ -262,8 +327,8 @@ export function upgradeLock(player: Player, building: Building): string | undefi
   const next = building.level + 1;
   if (building.level >= maxLevel(building.type)) return 'Already at the highest level';
   if (building.type === 'library') return undefined;
-  if (building.type === 'harbor') {
-    const tech = techForHarbor(next);
+  if (building.type === 'harbor' || building.type === 'caravan') {
+    const tech = techForLevel(building.type, next);
     return player.research.includes(tech) ? undefined : `Research ${TECH_NAMES[tech]} in the library`;
   }
   return next > levelLimit(player.libraryLevel) ? `Needs library level ${libraryFor(next)}` : undefined;
@@ -315,12 +380,15 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
   } else if (type === 'warehouse' || type === 'library') {
     world.buildings.push({ ...base, type });
     if (type === 'library') player.libraryLevel = Math.max(player.libraryLevel, 1);
-  } else if (type === 'harbor') {
-    const trader = { docked: false, timerMs: TRADER_FIRST_VISIT_MS, stock: {}, budget: 0 };
-    world.buildings.push({ ...base, type, trader });
+  } else if (type === 'harbor' || type === 'caravan') {
+    // The first trade post brings the trader; the first one built is the route.
+    if (!tradePostOf(world, playerId, type === 'harbor' ? 'caravan' : 'harbor')) player.route = type;
+    player.trader ??= { docked: false, at: null, timerMs: TRADER_FIRST_VISIT_MS, stock: {}, budget: 0 };
+    world.buildings.push({ ...base, type });
   } else {
     world.buildings.push({ ...base, type, paused: false, progressMs: 0, blocked: false });
   }
+  clearForest(world, world.buildings.at(-1)!);
   return OK;
 }
 
@@ -352,16 +420,26 @@ export function research(world: World, playerId: string, tech: TechId): Result {
   return OK;
 }
 
-/** Buys from (amount > 0) or sells to (amount < 0) the trader at the player's harbor. */
+/** The trade post the trader is docked at, if it is still there. */
+function dockedPost(world: World, player: Player): { trader: Trader; post: Harbor | Caravan; route: TradeRoute } | undefined {
+  const trader = player.trader;
+  if (!trader?.docked || !trader.at) return undefined;
+  const post = tradePostOf(world, player.id, trader.at);
+  return post ? { trader, post, route: trader.at } : undefined;
+}
+
+/** Buys from (amount > 0) or sells to (amount < 0) the trader at the player's harbor or caravan post. */
 export function trade(world: World, playerId: string, resource: Resource, amount: number): Result {
   const player = findPlayer(world, playerId);
   if (!player) return fail('Unknown player');
-  const harbor = harborOf(world, playerId);
-  if (!harbor) return fail('Build a harbor market first');
-  const { trader } = harbor;
-  if (!trader.docked) return fail('The trader is not in port');
+  if (!harborOf(world, playerId) && !caravanOf(world, playerId)) return fail('Build a harbor market or caravan post first');
+  const docked = dockedPost(world, player);
+  if (!docked) return fail('The trader is not here');
+  const { trader, post, route } = docked;
   const good = TRADE_GOODS[resource];
-  if (!good || good.harbor > harbor.level) return fail(`The trader does not deal in ${RESOURCE_NAMES[resource].toLowerCase()} here`);
+  if (!good || !tradesIn(route, post.level, resource)) {
+    return fail(`The trader does not deal in ${RESOURCE_NAMES[resource].toLowerCase()} here`);
+  }
   if (!Number.isInteger(amount) || amount === 0) return fail('Choose an amount');
   if (amount > 0) {
     const left = trader.stock[resource] ?? 0;
@@ -397,6 +475,71 @@ export function setAutoSell(world: World, playerId: string, rules: AutoSell[]): 
   return OK;
 }
 
+/** The next trader visit goes to this route; the visit times stay as they are. */
+export function setRoute(world: World, playerId: string, route: TradeRoute): Result {
+  const player = findPlayer(world, playerId);
+  if (!player) return fail('Unknown player');
+  if (!tradePostOf(world, playerId, route)) return fail(route === 'harbor' ? 'Build a harbor market first' : 'Build a caravan post first');
+  player.route = route;
+  return OK;
+}
+
+/** Keeps `amount` of a good back from workshops, reforesting and auto-sell (0 removes the reserve). */
+export function setReserve(world: World, playerId: string, resource: Resource, amount: number): Result {
+  const player = findPlayer(world, playerId);
+  if (!player) return fail('Unknown player');
+  if (resource === 'money' || !Number.isInteger(amount) || amount < 0) return fail('Invalid reserve');
+  if (amount === 0) delete player.reserve[resource];
+  else player.reserve[resource] = amount;
+  return OK;
+}
+
+/** Workshops: gives the building priority on shared ingredients, or takes it back. */
+export function togglePriority(world: World, playerId: string, buildingId: number): Result {
+  const building = findOwnBuilding(world, playerId, buildingId);
+  if ('ok' in building) return building;
+  if (!isProducer(building) || Object.keys(RECIPES[building.type].inputs).length === 0) return fail('Only workshops take priority');
+  building.priority = !building.priority;
+  return OK;
+}
+
+/** Woodcutter: switches between sustainable felling and full cut. */
+export function toggleFullCut(world: World, playerId: string, buildingId: number): Result {
+  const building = findOwnBuilding(world, playerId, buildingId);
+  if ('ok' in building) return building;
+  if (building.type !== 'woodcutter') return fail('Only woodcutters fell trees');
+  building.fullCut = !building.fullCut;
+  return OK;
+}
+
+/** Why this woodcutter cannot plant on the cell (x, y), or undefined. */
+export function reforestLock(world: World, player: Player, woodcutter: Building, x: number, y: number): string | undefined {
+  if (woodcutter.type !== 'woodcutter') return 'Only woodcutters plant trees';
+  if ((woodcutter as Producer).plantingMs) return 'The woodcutter is planting already';
+  const cell = y * world.width + x;
+  if (x < 0 || y < 0 || x >= world.width || y >= world.height || !workArea(world, woodcutter).some((a) => a.cell === cell)) {
+    return 'Out of the woodcutter\'s reach';
+  }
+  const lock = plantLock(world, cell);
+  if (lock) return lock;
+  if (!canAffordAuto(player, PLANTING_COST)) return 'Not enough wood above your reserve';
+  return undefined;
+}
+
+/** The woodcutter plants a young forest on a free cell in its reach and stops felling meanwhile. */
+export function reforest(world: World, playerId: string, buildingId: number, x: number, y: number): Result {
+  const player = findPlayer(world, playerId);
+  if (!player) return fail('Unknown player');
+  const building = findOwnBuilding(world, playerId, buildingId);
+  if ('ok' in building) return building;
+  const lock = reforestLock(world, player, building, x, y);
+  if (lock) return fail(lock);
+  pay(player, PLANTING_COST);
+  plant(world, y * world.width + x, PLANTING_MS);
+  (building as Producer).plantingMs = PLANTING_MS;
+  return OK;
+}
+
 export function togglePause(world: World, playerId: string, buildingId: number): Result {
   const building = findOwnBuilding(world, playerId, buildingId);
   if ('ok' in building) return building;
@@ -419,8 +562,35 @@ export function demolish(world: World, playerId: string, buildingId: number): Re
   return OK;
 }
 
+/** The woodcutter fells in its reach, or gathers slowly without forest; it rests while planting. */
+function runWoodcutter(world: World, player: Player, producer: Producer, dt: number): void {
+  if (producer.plantingMs) {
+    producer.plantingMs = Math.max(0, producer.plantingMs - dt);
+    return;
+  }
+  const capacity = storageCapacity(world, player.id);
+  producer.progressMs += dt;
+  for (;;) {
+    const tree = nextTree(world, producer);
+    producer.slow = tree === undefined;
+    const duration = tree === undefined ? SLOW_GATHER_MS : productionMs('woodcutter', producer.level);
+    if (producer.progressMs < duration) break;
+    // Wood leaves the forest only when it fits into the store.
+    if (player.stock.wood + 1 > capacity) {
+      producer.blocked = true;
+      producer.progressMs = duration;
+      return;
+    }
+    if (tree !== undefined) fell(world, tree);
+    player.stock.wood++;
+    producer.progressMs -= duration;
+  }
+  producer.blocked = false;
+}
+
 function runProducer(world: World, player: Player, producer: Producer, dt: number): void {
   if (producer.paused) return;
+  if (producer.type === 'woodcutter') return runWoodcutter(world, player, producer, dt);
   const recipe = RECIPES[producer.type];
   const duration = productionMs(producer.type, producer.level);
   const capacity = storageCapacity(world, player.id);
@@ -433,7 +603,7 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
       producer.progressMs = duration;
       return;
     }
-    if (!canAfford(player, recipe.inputs)) {
+    if (!canAffordAuto(player, recipe.inputs)) {
       producer.blocked = false;
       producer.starved = true;
       producer.progressMs = duration;
@@ -448,12 +618,12 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
 }
 
 /** Sells the player's surplus by the auto-sell rules, in their order, within the trader's budget. */
-function autoSell(world: World, player: Player, harbor: Harbor): void {
-  const { trader } = harbor;
+function autoSell(world: World, player: Player, trader: Trader, route: TradeRoute, level: number): void {
   for (const rule of player.autoSell) {
     const good = TRADE_GOODS[rule.resource];
-    if (!good || good.harbor > harbor.level) continue;
-    let n = player.stock[rule.resource] - rule.keep;
+    if (!good || !tradesIn(route, level, rule.resource)) continue;
+    // The higher of the market's minimum and the storage reserve stays.
+    let n = player.stock[rule.resource] - Math.max(rule.keep, player.reserve[rule.resource] ?? 0);
     if (rule.max > 0) n = Math.min(n, rule.max);
     n = Math.min(n, Math.floor(trader.budget / good.sell));
     if (n <= 0) continue;
@@ -464,26 +634,25 @@ function autoSell(world: World, player: Player, harbor: Harbor): void {
   }
 }
 
-/** The trader arrives with the supply and budget of the harbor's current level. */
-function traderArrives(world: World, player: Player, harbor: Harbor): void {
-  const level = HARBOR_LEVELS[harbor.level]!;
-  const stock: Partial<Record<Resource, number>> = {};
-  for (const [r, good] of Object.entries(TRADE_GOODS) as [Resource, (typeof TRADE_GOODS)[Resource] & {}][]) {
-    if (good.harbor <= harbor.level) stock[r] = good.supply + level.extraSupply;
-  }
-  harbor.trader = { docked: true, timerMs: harbor.trader.timerMs + TRADER_DOCKED_MS, stock, budget: level.budget };
-  autoSell(world, player, harbor);
-}
-
-function runHarbor(world: World, player: Player, harbor: Harbor, dt: number): void {
-  const { trader } = harbor;
-  trader.timerMs -= dt;
-  while (harbor.trader.timerMs <= 0) {
-    if (harbor.trader.docked) {
-      harbor.trader = { docked: false, timerMs: harbor.trader.timerMs + TRADER_AWAY_MS, stock: {}, budget: 0 };
-    } else {
-      traderArrives(world, player, harbor);
+/** The trader comes and goes on a fixed rhythm; each visit goes to the route chosen at arrival. */
+function runTrader(world: World, player: Player, dt: number): void {
+  if (!player.trader) return;
+  player.trader.timerMs -= dt;
+  while (player.trader.timerMs <= 0) {
+    const t: Trader = player.trader;
+    if (t.docked) {
+      player.trader = { docked: false, at: t.at, timerMs: t.timerMs + TRADER_AWAY_MS, stock: {}, budget: 0 };
+      continue;
     }
+    const route = visitRoute(world, player);
+    const post = route && tradePostOf(world, player.id, route);
+    if (!route || !post) {
+      // Nothing to call at (both posts demolished): try again after the usual time away.
+      player.trader = { ...t, timerMs: t.timerMs + TRADER_AWAY_MS };
+      continue;
+    }
+    player.trader = { docked: true, at: route, timerMs: t.timerMs + TRADER_DOCKED_MS, ...traderOffer(route, post.level) };
+    autoSell(world, player, player.trader, route, post.level);
   }
 }
 
@@ -525,13 +694,23 @@ function runHouse(player: Player, house: House, dt: number): void {
 /** Advances the simulation by `dt` milliseconds of game time. */
 export function advance(world: World, dt: number): void {
   world.time += dt;
-  for (const building of world.buildings) {
-    const player = findPlayer(world, building.owner);
-    if (!player) continue;
-    if (building.type === 'house') runHouse(player, building, dt);
-    else if (building.type === 'harbor') runHarbor(world, player, building, dt);
-    else if (isProducer(building)) runProducer(world, player, building, dt);
+  growForest(world, dt);
+  const players = new Map(world.players.map((p) => [p.id, p]));
+  // Feeding the residents comes first.
+  for (const b of world.buildings) {
+    const player = players.get(b.owner);
+    if (player && b.type === 'house') runHouse(player, b, dt);
   }
+  // Workshops with priority go first; the others take turns, a different one first every second.
+  const producers = world.buildings.filter(isProducer);
+  const first = producers.filter((p) => p.priority);
+  const rest = producers.filter((p) => !p.priority);
+  const turn = rest.length ? Math.floor(world.time / 1000) % rest.length : 0;
+  for (const p of [...first, ...rest.slice(turn), ...rest.slice(0, turn)]) {
+    const player = players.get(p.owner);
+    if (player) runProducer(world, player, p, dt);
+  }
+  for (const player of world.players) runTrader(world, player, dt);
   for (const player of world.players) {
     if (!player.libraryOpen && population(world, player.id) >= LIBRARY_RESIDENTS) player.libraryOpen = true;
   }

@@ -17,6 +17,7 @@ export const BUILDING_NAMES: Record<BuildingType, string> = {
   brickworks: 'Brickworks',
   glassworks: 'Glassworks',
   windowworks: 'Window workshop',
+  caravan: 'Caravan post',
 };
 
 export const RESOURCE_NAMES: Record<Resource, string> = {
@@ -47,4 +48,8 @@ export const TECH_NAMES: Record<TechId, string> = {
   brickworks: 'Brickworks',
   glassworks: 'Glassworks',
   windowworks: 'Window workshop',
+  caravanPost: 'Caravan post',
+  caravanRoutes: 'Caravan routes',
+  caravanserai: 'Caravanserai',
+  tradeLeague: 'Trade league',
 };

@@ -1,4 +1,4 @@
-import type { AutoSell, Building, BuildingType, GameSettings, Player, Resource, Speed, TechId, Terrain, Winner } from './types.ts';
+import type { AutoSell, Building, BuildingType, ForestCell, GameSettings, Player, Resource, Speed, TechId, Terrain, TradeRoute, Winner } from './types.ts';
 
 /** What the load list shows about a saved game. */
 export interface SaveInfo {
@@ -25,6 +25,13 @@ export type ClientMessage =
   /** Buy from (amount > 0) or sell to (amount < 0) the trader at the own harbor. */
   | { t: 'trade'; resource: Resource; amount: number }
   | { t: 'autoSell'; rules: AutoSell[] }
+  | { t: 'setRoute'; route: TradeRoute }
+  /** Stock of a good kept back from workshops, reforesting and auto-sell; 0 removes it. */
+  | { t: 'setReserve'; resource: Resource; amount: number }
+  | { t: 'priority'; id: number }
+  | { t: 'fullCut'; id: number }
+  /** The woodcutter `id` plants trees on the cell (x, y). */
+  | { t: 'reforest'; id: number; x: number; y: number }
   /** Replaces the running game for everyone (the running game is autosaved first). */
   | { t: 'newGame'; settings: GameSettings }
   | { t: 'loadGame'; id: string }
@@ -42,7 +49,15 @@ export type ServerMessage =
   | { t: 'map'; gameId: string; settings: GameSettings; width: number; height: number; tiles: string }
   /** No game is running yet. */
   | { t: 'noGame' }
-  | { t: 'state'; time: number; speed: Speed; players: Player[]; buildings: Building[]; winner: Winner | null }
+  | {
+      t: 'state';
+      time: number;
+      speed: Speed;
+      players: Player[];
+      buildings: Building[];
+      winner: Winner | null;
+      forest: Record<number, ForestCell>;
+    }
   | { t: 'saves'; saves: SaveInfo[] }
   | { t: 'saved'; name: string }
   | { t: 'welcome'; token: string; playerId: string }

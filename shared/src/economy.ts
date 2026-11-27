@@ -1,7 +1,7 @@
 // A player's economy at this moment, for the statistics view: what the buildings make and
 // use per minute of game time, and what holds them back. Read-only; the simulation itself
 // is in rules.ts.
-import { BOTH_FOODS_MULTIPLIER, HOUSE_INTERVAL_MS, MONEY_PER_RESIDENT, RECIPES, productionMs } from './config.ts';
+import { BOTH_FOODS_MULTIPLIER, HOUSE_INTERVAL_MS, MONEY_PER_RESIDENT, RECIPES, SLOW_GATHER_MS, productionMs } from './config.ts';
 import { population, storageCapacity } from './rules.ts';
 import { BUILDING_TYPES, RESOURCES, type BuildingType, type Resource, type World } from './types.ts';
 
@@ -42,7 +42,7 @@ export function economy(world: World, playerId: string): Economy {
     if (b.owner !== playerId) continue;
     buildings[b.type].count++;
     buildings[b.type].levels += b.level;
-    if (b.type === 'warehouse' || b.type === 'library' || b.type === 'harbor') continue;
+    if (b.type === 'warehouse' || b.type === 'library' || b.type === 'harbor' || b.type === 'caravan') continue;
     if (b.type === 'house') {
       const n = b.residents;
       if (b.lastMeal === 'hungry') {
@@ -61,7 +61,9 @@ export function economy(world: World, playerId: string): Economy {
     else if (b.starved) starved++;
     else {
       const recipe = RECIPES[b.type];
-      const batches = MINUTE_MS / productionMs(b.type, b.level);
+      // Without forest in reach a woodcutter only gathers slowly.
+      const batchMs = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : productionMs(b.type, b.level);
+      const batches = b.type === 'woodcutter' && b.plantingMs ? 0 : MINUTE_MS / batchMs;
       flows[recipe.output].produced += batches * recipe.amount;
       for (const [r, n] of Object.entries(recipe.inputs) as [Resource, number][]) flows[r].consumed += batches * n;
     }

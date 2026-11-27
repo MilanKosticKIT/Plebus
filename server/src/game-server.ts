@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   BUILDING_TYPES,
+  EMPTY_STOCK,
   GOLD_GOALS,
   MAP_SIZES,
   MAX_PLAYERS,
@@ -17,12 +18,17 @@ import {
   createWorld,
   demolish,
   generateTiles,
+  reforest,
   research,
   setAutoSell,
+  setReserve,
+  setRoute,
+  toggleFullCut,
   togglePause,
+  togglePriority,
   trade,
   upgrade,
-  upgradeSavedPlayer,
+  upgradeSavedWorld,
   type AutoSell,
   type BuildingType,
   type ClientMessage,
@@ -54,7 +60,22 @@ export interface SaveData {
 /** What a player does inside the running game. */
 export type GameAction = Extract<
   ClientMessage,
-  { t: 'build' | 'upgrade' | 'toggle' | 'demolish' | 'setSpeed' | 'research' | 'trade' | 'autoSell' }
+  {
+    t:
+      | 'build'
+      | 'upgrade'
+      | 'toggle'
+      | 'demolish'
+      | 'setSpeed'
+      | 'research'
+      | 'trade'
+      | 'autoSell'
+      | 'setRoute'
+      | 'setReserve'
+      | 'priority'
+      | 'fullCut'
+      | 'reforest';
+  }
 >;
 
 const NAME_PATTERN = /^[\p{L}\p{N} _-]{1,16}$/u;
@@ -81,13 +102,12 @@ export class GameServer {
     // Saves from before victory goals existed lack these fields: they become endless games.
     const saved = data.world.settings;
     const settings: GameSettings = { ...saved, peopleGoal: saved.peopleGoal ?? 0, goldGoal: saved.goldGoal ?? 0 };
-    const world: World = {
+    const world: World = upgradeSavedWorld({
       ...data.world,
-      players: data.world.players.map(upgradeSavedPlayer),
       winner: data.world.winner ?? null,
       settings,
       tiles: generateTiles(settings),
-    };
+    });
     return new GameServer(world, new Map(Object.entries(data.tokens)), gameId);
   }
 
@@ -142,6 +162,16 @@ export class GameServer {
         return trade(this.world, playerId, msg.resource, msg.amount);
       case 'autoSell':
         return setAutoSell(this.world, playerId, msg.rules);
+      case 'setRoute':
+        return setRoute(this.world, playerId, msg.route);
+      case 'setReserve':
+        return setReserve(this.world, playerId, msg.resource, msg.amount);
+      case 'priority':
+        return togglePriority(this.world, playerId, msg.id);
+      case 'fullCut':
+        return toggleFullCut(this.world, playerId, msg.id);
+      case 'reforest':
+        return reforest(this.world, playerId, msg.id, msg.x, msg.y);
     }
   }
 
@@ -156,8 +186,8 @@ export class GameServer {
   }
 
   stateMessage(): ServerMessage {
-    const { time, speed, players, buildings, winner } = this.world;
-    return { t: 'state', time, speed, players, buildings, winner };
+    const { time, speed, players, buildings, winner, forest } = this.world;
+    return { t: 'state', time, speed, players, buildings, winner, forest };
   }
 }
 
@@ -225,7 +255,17 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'upgrade':
     case 'toggle':
     case 'demolish':
+    case 'priority':
+    case 'fullCut':
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
+    case 'reforest':
+      return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;
+    case 'setRoute':
+      return m.route === 'harbor' || m.route === 'caravan' ? { t: 'setRoute', route: m.route } : undefined;
+    case 'setReserve':
+      return isKey<Resource>(m.resource, EMPTY_STOCK) && m.resource !== 'money' && isAmount(m.amount)
+        ? { t: 'setReserve', resource: m.resource, amount: m.amount }
+        : undefined;
     case 'setSpeed':
       return SPEEDS.includes(m.speed as Speed) ? { t: 'setSpeed', speed: m.speed as Speed } : undefined;
     case 'research':

@@ -41,6 +41,7 @@ function worldFrom(rows: string[]): World {
     players: [],
     buildings: [],
     winner: null,
+    forest: {},
   };
 }
 
@@ -187,17 +188,16 @@ describe('harbor market', () => {
   });
 
   it('gets trader visits with supply and budget of its level', () => {
-    const { world } = withHarbor();
+    const { world, player } = withHarbor();
     build(world, 'p1', 'harbor', 4, 5);
-    const harbor = world.buildings[1] as Harbor;
-    expect(trade(world, 'p1', 'wood', 1)).toEqual({ ok: false, error: 'The trader is not in port' });
+    expect(trade(world, 'p1', 'wood', 1)).toEqual({ ok: false, error: 'The trader is not here' });
     advance(world, TRADER_FIRST_VISIT_MS);
-    expect(harbor.trader).toMatchObject({ docked: true, budget: 120, stock: { wood: 20, stone: 16, fish: 12, bread: 12 } });
-    expect(harbor.trader.stock.boards).toBeUndefined();
+    expect(player.trader!).toMatchObject({ docked: true, budget: 120, stock: { wood: 20, stone: 16, fish: 12, bread: 12 } });
+    expect(player.trader!.stock.boards).toBeUndefined();
     advance(world, TRADER_DOCKED_MS);
-    expect(harbor.trader.docked).toBe(false);
+    expect(player.trader!.docked).toBe(false);
     advance(world, TRADER_AWAY_MS);
-    expect(harbor.trader.docked).toBe(true);
+    expect(player.trader!.docked).toBe(true);
   });
 
   it('buys and sells at fixed prices within supply, money, storage and budget', () => {
@@ -226,8 +226,8 @@ describe('harbor market', () => {
     expect(setAutoSell(world, 'p1', [{ resource: 'boards', keep: 5, max: 0 }, { resource: 'nails', keep: 0, max: 0 }])).toEqual({ ok: true });
     advance(world, TRADER_FIRST_VISIT_MS);
     expect(player.stock).toMatchObject({ boards: 5, nails: 2, money: 180 });
-    expect(harbor.trader.budget).toBe(0);
-    expect(harbor.trader.stock.boards).toBe(14);
+    expect(player.trader!.budget).toBe(0);
+    expect(player.trader!.stock.boards).toBe(14);
     expect(player.trades).toEqual([
       { time: TRADER_FIRST_VISIT_MS, resource: 'boards', amount: -28, money: 140, auto: true },
       { time: TRADER_FIRST_VISIT_MS, resource: 'nails', amount: -10, money: 40, auto: true },
@@ -246,10 +246,9 @@ describe('harbor market', () => {
       { time: TRADER_FIRST_VISIT_MS, resource: 'wood', amount: 2, money: -8, auto: false },
       { time: TRADER_FIRST_VISIT_MS, resource: 'stone', amount: -3, money: 9, auto: false },
     ]);
-    const harbor = world.buildings[1] as Harbor;
     for (let i = 0; i < TRADE_LOG_SIZE; i++) {
       player.stock.wood = 0;
-      harbor.trader.stock.wood = 20;
+      player.trader!.stock.wood = 20;
       expect(trade(world, 'p1', 'wood', 1)).toEqual({ ok: true });
     }
     expect(player.trades).toHaveLength(TRADE_LOG_SIZE);

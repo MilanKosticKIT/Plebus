@@ -1,19 +1,21 @@
 import { Application, Container, Graphics, Sprite, Text, TilingSprite, type Texture } from 'pixi.js';
 import {
   FOOTPRINT,
+  FOREST_WOOD,
   HOUSE_INTERVAL_MS,
+  SLOW_GATHER_MS,
   TRADER_AWAY_MS,
   TRADER_DOCKED_MS,
   isProducer,
   productionMs,
   type Building,
-  type Harbor,
+  type ForestCell,
   type BuildingType,
   type Player,
   type Result,
   type Terrain,
 } from '../../shared/src/index.ts';
-import { TILE, drawPlate, loadBuildingArt, loadShipArt, type BuildingArt } from './art.ts';
+import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
@@ -24,15 +26,13 @@ const CHUNK = 32;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
 
-/** The trader ship comes into view this long before it docks. */
+/** The trader's ship or wagon comes into view this long before it arrives. */
 const SHIP_APPROACH_MS = 12_000;
-
-type ShipArt = Awaited<ReturnType<typeof loadShipArt>>;
 
 interface BuildingView {
   root: Container;
   art: Sprite;
-  /** Harbor only: the trader ship, in the water in front of the quay. */
+  /** Harbor and caravan post: the trader's ship in the water, or its wagon beside the post. */
   ship?: Sprite;
   level: Text;
   bar: Graphics;
@@ -55,7 +55,7 @@ export class Scene {
   private readonly handlers: SceneHandlers;
   private readonly buildingArt: BuildingArt;
   private readonly terrainArt: TerrainArt;
-  private readonly shipArt: ShipArt;
+  private readonly shipArt: TraderArt;
   private tiles: Terrain[] = [];
   private readonly camera = new Container();
   private readonly groundLayer = new Container();
@@ -64,6 +64,14 @@ export class Scene {
   private readonly grid = new Graphics();
   private readonly buildingLayer = new Container();
   private readonly selection = new Graphics();
+  /** Stumps on clearings, seedlings, and young forest planted on meadow. */
+  private readonly forestMarks = new Graphics();
+  /** The selected woodcutter's reach, or the cells it can plant. */
+  private readonly area = new Graphics();
+  private forest: Record<number, ForestCell> = {};
+  /** Each tree sprite's full size, before it thins out. */
+  private readonly treeScale = new Map<Sprite, { x: number; y: number }>();
+  private players = new Map<string, Player>();
   private readonly ghost = new Container();
   private readonly ghostPlate = new Graphics();
   private readonly ghostArt = new Sprite({ width: SIZE, height: SIZE, alpha: 0.7 });
@@ -87,7 +95,7 @@ export class Scene {
     handlers: SceneHandlers,
     buildingArt: BuildingArt,
     terrainArt: TerrainArt,
-    shipArt: ShipArt,
+    shipArt: TraderArt,
   ) {
     this.shipArt = shipArt;
     this.app = app;
@@ -98,7 +106,8 @@ export class Scene {
     this.ghost.visible = false;
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.ridgeLayer, this.terrainFeatures, this.grid, this.buildingLayer, this.selection, this.ghost,
+      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.grid, this.area,
+      this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
     app.ticker.add(() => this.animate());
@@ -108,7 +117,7 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt, shipArt] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadShipArt()]);
+    const [buildingArt, terrainArt, shipArt] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadTraderArt()]);
     host.appendChild(app.canvas);
     return new Scene(app, handlers, buildingArt, terrainArt, shipArt);
   }
@@ -127,7 +136,11 @@ export class Scene {
     }
     this.chunks = [];
     this.treesByCell.clear();
+    this.treeScale.clear();
     this.coveredTrees.clear();
+    this.forest = {};
+    this.forestMarks.clear();
+    this.area.clear();
     this.groundLayer.addChild(new TilingSprite({
       texture: this.terrainArt.meadow,
       width: width * TILE,
@@ -164,6 +177,7 @@ export class Scene {
 
   setState(players: Player[], buildings: Building[], speed: number): void {
     this.buildings = buildings;
+    this.players = new Map(players.map((p) => [p.id, p]));
     this.speed = speed;
     this.receivedAt = performance.now();
     const colors = new Map(players.map((p) => [p.id, p.color]));
@@ -186,11 +200,14 @@ export class Scene {
       }
       if (view.art.texture !== texture) view.art.texture = texture;
       view.level.text = String(b.level);
-      if (b.type === 'harbor' && !view.ship) {
-        view.ship = new Sprite({ texture: this.shipArt.docked, width: SIZE, height: SIZE, visible: false });
-        const [dx, dy] = this.seaSide(b);
+      if ((b.type === 'harbor' || b.type === 'caravan') && !view.ship) {
+        const art = b.type === 'harbor' ? this.shipArt.ship : this.shipArt.wagon;
+        view.ship = new Sprite({ texture: art.here, width: SIZE, height: SIZE, visible: false });
+        const [dx, dy] = this.traderSide(b);
         view.ship.position.set(dx * SIZE * 0.75, dy * SIZE * 0.75);
-        view.root.addChildAt(view.ship, 0);
+        // The ship lies behind the quay; the wagon stands in front of its neighbours.
+        if (b.type === 'harbor') view.root.addChildAt(view.ship, 0);
+        else view.root.addChild(view.ship);
       }
     }
     for (const [id, view] of this.views) {
@@ -201,6 +218,19 @@ export class Scene {
     }
     this.syncCoveredTrees(buildings);
     this.drawSelection();
+  }
+
+  /** Where the trader stops: the sea side of a harbor, the free side of a caravan post. */
+  private traderSide(b: Building): [number, number] {
+    if (b.type !== 'caravan') return this.seaSide(b);
+    // The wagon is drawn driving east, so it arrives from the west when there is room there.
+    const free = (x: number, y: number) =>
+      ['grass', 'forest'].includes(this.tiles[y * this.width + x] ?? '') &&
+      !this.buildings.some((o) => o.id !== b.id && x >= o.x && x < o.x + FOOTPRINT && y >= o.y && y < o.y + FOOTPRINT);
+    const sides: [number, number][] = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+    return (
+      sides.find(([dx, dy]) => free(b.x + (dx > 0 ? 2 : dx < 0 ? -1 : 0), b.y + (dy > 0 ? 2 : dy < 0 ? -1 : 0))) ?? [-1, 0]
+    );
   }
 
   /** The direction from a harbor's quay to the open water: one of the four unit steps. */
@@ -216,20 +246,78 @@ export class Scene {
     const covered = new Set<number>();
     for (const { x, y } of buildings) {
       for (let dy = 0; dy < FOOTPRINT; dy++) {
-        for (let dx = 0; dx < FOOTPRINT; dx++) {
-          const cell = (y + dy) * this.width + x + dx;
-          const tree = this.treesByCell.get(cell);
-          if (!tree) continue;
-          tree.visible = false;
-          covered.add(cell);
-        }
+        for (let dx = 0; dx < FOOTPRINT; dx++) covered.add((y + dy) * this.width + x + dx);
       }
     }
-    // Trees are visual only: a demolished building reveals the original forest tile.
-    for (const cell of this.coveredTrees) {
-      if (!covered.has(cell)) this.treesByCell.get(cell)!.visible = true;
-    }
+    // Trees are visual only: a demolished building reveals what grows there now.
+    const changed = new Set([...covered, ...this.coveredTrees]);
     this.coveredTrees = covered;
+    for (const cell of changed) this.updateTree(cell);
+  }
+
+  private woodAt(cell: number): number {
+    return this.forest[cell]?.wood ?? (this.tiles[cell] === 'forest' ? FOREST_WOOD : 0);
+  }
+
+  /** A map tree shows how much wood its cell still holds: full, thinner, or gone. */
+  private updateTree(cell: number): void {
+    const tree = this.treesByCell.get(cell);
+    if (!tree) return;
+    const wood = this.woodAt(cell);
+    tree.visible = wood > 0 && !this.coveredTrees.has(cell);
+    let base = this.treeScale.get(tree);
+    if (!base) {
+      base = { x: tree.scale.x, y: tree.scale.y };
+      this.treeScale.set(tree, base);
+    }
+    const factor = wood >= 6 ? 1 : wood >= 3 ? 0.82 : 0.64;
+    tree.scale.set(base.x * factor, base.y * factor);
+  }
+
+  /** The forest's state from the server: felled, cleared, regrowing and planted cells. */
+  setForest(forest: Record<number, ForestCell>): void {
+    const changed = new Set([...Object.keys(this.forest), ...Object.keys(forest)].map(Number));
+    this.forest = forest;
+    for (const cell of changed) this.updateTree(cell);
+    const g = this.forestMarks.clear();
+    for (const key of Object.keys(forest)) {
+      const cell = Number(key);
+      if (this.coveredTrees.has(cell)) continue;
+      const entry = forest[cell]!;
+      const cx = (cell % this.width) * TILE + TILE / 2;
+      const cy = Math.floor(cell / this.width) * TILE + TILE / 2;
+      if (entry.plantMs !== undefined) {
+        // Seedlings in dug soil.
+        g.ellipse(cx, cy + 6, 11, 6).fill({ color: 0x5b4126, alpha: 0.75 });
+        for (const [dx, dy] of [[-5, 4], [4, 6], [0, 1]] as const) {
+          g.rect(cx + dx - 0.75, cy + dy - 5, 1.5, 5).fill(0x6b4f2a).circle(cx + dx, cy + dy - 6, 2.6).fill(0x6fbf4a);
+        }
+      } else if (entry.wood <= 0) {
+        // Stumps on a clearing.
+        for (const [dx, dy, r] of [[-7, -3, 3.4], [5, -6, 2.8], [2, 6, 3.2], [-4, 8, 2.4]] as const) {
+          g.circle(cx + dx, cy + dy + 1.5, r).fill({ color: 0x3b2a18, alpha: 0.8 });
+          g.circle(cx + dx, cy + dy, r).fill(0x9a7448).circle(cx + dx, cy + dy, r * 0.45).fill(0xc79e6a);
+        }
+      } else if (this.tiles[cell] !== 'forest') {
+        // Young forest planted on meadow: the map has no tree sprite there.
+        const r = 4 + entry.wood;
+        g.ellipse(cx, cy + 9, r, r * 0.4).fill({ color: 0x000000, alpha: 0.2 });
+        g.circle(cx - 4, cy + 2, r * 0.8).fill(0x2f6b2c).circle(cx + 4, cy, r * 0.85).fill(0x3d8a36);
+        g.circle(cx, cy - 4, r * 0.75).fill(0x4fa443);
+      }
+    }
+  }
+
+  /** Highlights cells: the selected woodcutter's reach (`plant` marks where it can plant). */
+  setArea(cells: number[] | null, plant = false): void {
+    const g = this.area.clear();
+    if (!cells) return;
+    for (const cell of cells) {
+      const x = (cell % this.width) * TILE;
+      const y = Math.floor(cell / this.width) * TILE;
+      g.rect(x + 1, y + 1, TILE - 2, TILE - 2).fill({ color: plant ? 0xfacc15 : 0x4ade80, alpha: plant ? 0.22 : 0.14 });
+      g.rect(x + 1, y + 1, TILE - 2, TILE - 2).stroke({ width: 1, color: plant ? 0xfacc15 : 0x4ade80, alpha: 0.6 });
+    }
   }
 
   setPlacing(type: BuildingType | null): void {
@@ -318,13 +406,17 @@ export class Scene {
         fraction = Math.min(1, (b.timerMs + elapsed) / HOUSE_INTERVAL_MS);
         color = b.lastMeal === 'hungry' ? 0xf87171 : b.lastMeal === 'both-kinds' ? 0xfacc15 : 0x4ade80;
         if (b.lastMeal === 'hungry') drawWarning(view.status);
-      } else if (b.type === 'harbor') {
-        fraction = this.animateShip(b, view, elapsed);
-        color = b.trader.docked ? 0xfacc15 : 0x94a3b8;
+      } else if (b.type === 'harbor' || b.type === 'caravan') {
+        const trader = this.players.get(b.owner)?.trader;
+        if (view.ship) view.ship.visible = false;
+        if (!trader || !this.visitsHere(b)) continue;
+        fraction = this.animateTrader(b, view, elapsed);
+        color = trader.docked ? 0xfacc15 : 0x94a3b8;
       } else if (isProducer(b)) {
         const duration = productionMs(b.type, b.level);
-        const running = !b.paused && !b.blocked && !b.starved;
-        fraction = Math.min(1, (b.progressMs + (running ? elapsed : 0)) / duration);
+        const running = !b.paused && !b.blocked && !b.starved && !b.plantingMs;
+        const batch = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : duration;
+        fraction = Math.min(1, (b.progressMs + (running ? elapsed : 0)) / batch);
         color = b.blocked || b.starved ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
         if (b.paused) drawPause(view.status);
         else if (b.blocked || b.starved) drawWarning(view.status);
@@ -337,21 +429,34 @@ export class Scene {
     }
   }
 
+  /** Whether the owner's trader is at this post, or comes here on its next visit. */
+  private visitsHere(b: Building): boolean {
+    const owner = this.players.get(b.owner);
+    const trader = owner?.trader;
+    if (!owner || !trader) return false;
+    if (trader.docked) return trader.at === b.type;
+    const other = b.type === 'harbor' ? 'caravan' : 'harbor';
+    const otherBuilt = this.buildings.some((x) => x.owner === b.owner && x.type === other);
+    return owner.route === b.type || !otherBuilt;
+  }
+
   /** Shows the ship at the quay, or sailing in shortly before it arrives; returns the bar's fill. */
-  private animateShip(b: Harbor, view: BuildingView, elapsed: number): number {
+  private animateTrader(b: Building, view: BuildingView, elapsed: number): number {
+    const trader = this.players.get(b.owner)!.trader!;
     const ship = view.ship;
-    const left = b.trader.timerMs - elapsed;
-    const [dx, dy] = this.seaSide(b);
+    const left = trader.timerMs - elapsed;
     if (ship) {
-      const approaching = !b.trader.docked && left < SHIP_APPROACH_MS;
-      ship.visible = b.trader.docked || approaching;
-      ship.texture = b.trader.docked ? this.shipArt.docked : this.shipArt.sailing;
+      const [dx, dy] = this.traderSide(b);
+      const approaching = !trader.docked && left < SHIP_APPROACH_MS;
+      const art = b.type === 'harbor' ? this.shipArt.ship : this.shipArt.wagon;
+      ship.visible = trader.docked || approaching;
+      ship.texture = trader.docked ? art.here : art.coming;
       // Sails in from further out, along the direction away from the quay.
       const out = approaching ? 0.75 + (3 * Math.max(0, left)) / SHIP_APPROACH_MS : 0.75;
       ship.position.set(dx * SIZE * out, dy * SIZE * out);
       ship.alpha = approaching ? Math.min(1, 1.5 - left / SHIP_APPROACH_MS) : 1;
     }
-    return b.trader.docked ? Math.max(0, left) / TRADER_DOCKED_MS : 1 - Math.max(0, left) / TRADER_AWAY_MS;
+    return trader.docked ? Math.max(0, left) / TRADER_DOCKED_MS : 1 - Math.max(0, left) / TRADER_AWAY_MS;
   }
 
   // --- Camera and input -----------------------------------------------------

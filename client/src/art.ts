@@ -1,10 +1,12 @@
 import { Assets, Graphics, Rectangle, Texture } from 'pixi.js';
 import type { BuildingType, Resource } from '../../shared/src/index.ts';
+import wagonAtlasUrl from './assets/caravan-wagon.webp?url';
 import goodsAtlasUrl from './assets/goods-and-ship.webp?url';
 import paperUrl from './assets/goods-paper.webp?url';
 import tilesGlassUrl from './assets/goods-tiles-glass.webp?url';
 import windowsUrl from './assets/goods-windows.webp?url';
 import buildingAtlasUrl from './assets/medieval-buildings.webp?url';
+import caravanAtlasUrl from './assets/medieval-caravan.webp?url';
 import kilnsAtlasUrl from './assets/medieval-kilns.webp?url';
 import libraryAtlasUrl from './assets/medieval-library.webp?url';
 import papermillAtlasUrl from './assets/medieval-papermill.webp?url';
@@ -21,8 +23,11 @@ const ATLAS_CELL = 192;
 const ART_STAGES = 5;
 const LEVELS_PER_ART_STAGE = 2;
 
-/** Where each building's row of five pictures is; `perLevel` buildings have one picture per level. */
-const BUILDING_ATLAS: Record<BuildingType, { url: string; row: number; perLevel?: true }> = {
+/**
+ * Where each building's row of pictures is (five unless `stages` says otherwise);
+ * `perLevel` buildings have one picture per level.
+ */
+const BUILDING_ATLAS: Record<BuildingType, { url: string; row: number; perLevel?: true; stages?: number }> = {
   woodcutter: { url: buildingAtlasUrl, row: 0 },
   quarry: { url: buildingAtlasUrl, row: 1 },
   fishery: { url: buildingAtlasUrl, row: 2 },
@@ -33,6 +38,7 @@ const BUILDING_ATLAS: Record<BuildingType, { url: string; row: number; perLevel?
   sawmill: { url: workshopsAtlasUrl, row: 1 },
   smithy: { url: workshopsAtlasUrl, row: 2 },
   harbor: { url: workshopsAtlasUrl, row: 3, perLevel: true },
+  caravan: { url: caravanAtlasUrl, row: 0, perLevel: true, stages: 4 },
   brickworks: { url: kilnsAtlasUrl, row: 0 },
   glassworks: { url: kilnsAtlasUrl, row: 1 },
   windowworks: { url: windowworksAtlasUrl, row: 0 },
@@ -48,22 +54,35 @@ export async function loadBuildingArt(): Promise<BuildingArt> {
   const cut = (url: string, col: number, row: number) =>
     new Texture({ source: atlases.get(url)!.source, frame: new Rectangle(col * ATLAS_CELL, row * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL) });
   const stages = Object.fromEntries(
-    Object.entries(BUILDING_ATLAS).map(([type, { url, row }]) => [type, Array.from({ length: ART_STAGES }, (_, i) => cut(url, i, row))]),
+    Object.entries(BUILDING_ATLAS).map(([type, { url, row, stages = ART_STAGES }]) => [
+      type,
+      Array.from({ length: stages }, (_, i) => cut(url, i, row)),
+    ]),
   ) as Record<BuildingType, Texture[]>;
 
   return (type, level) => {
     // Most images represent two game levels: 1–2, 3–4, 5–6, 7–8 and 9–10; library and harbor have one per level.
     const stage = BUILDING_ATLAS[type].perLevel ? level - 1 : Math.floor((level - 1) / LEVELS_PER_ART_STAGE);
-    return stages[type][Math.max(0, Math.min(ART_STAGES - 1, stage))]!;
+    const row = stages[type];
+    return row[Math.max(0, Math.min(row.length - 1, stage))]!;
   };
 }
 
-/** The trader ship under sail and at the quay. */
-export async function loadShipArt(): Promise<{ sailing: Texture; docked: Texture }> {
-  const atlas = await Assets.load<Texture>(goodsAtlasUrl);
-  const cut = (col: number) =>
-    new Texture({ source: atlas.source, frame: new Rectangle(col * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL, ATLAS_CELL) });
-  return { sailing: cut(1), docked: cut(2) };
+export interface TraderArt {
+  /** The ship under sail and at the quay. */
+  ship: { coming: Texture; here: Texture };
+  /** The trader's wagon on the road and opened at the caravan post. */
+  wagon: { coming: Texture; here: Texture };
+}
+
+export async function loadTraderArt(): Promise<TraderArt> {
+  const [goods, wagon] = await Promise.all([Assets.load<Texture>(goodsAtlasUrl), Assets.load<Texture>(wagonAtlasUrl)]);
+  const cut = (atlas: Texture, col: number, row: number) =>
+    new Texture({ source: atlas.source, frame: new Rectangle(col * ATLAS_CELL, row * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL) });
+  return {
+    ship: { coming: cut(goods, 1, 1), here: cut(goods, 2, 1) },
+    wagon: { coming: cut(wagon, 0, 0), here: cut(wagon, 1, 0) },
+  };
 }
 
 /** Small inline SVG icons for the HTML interface. */
