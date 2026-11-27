@@ -2,14 +2,18 @@ import { Application, Container, Graphics, Sprite, Text, TilingSprite, type Text
 import {
   FOOTPRINT,
   HOUSE_INTERVAL_MS,
+  TRADER_AWAY_MS,
+  TRADER_DOCKED_MS,
+  isProducer,
   productionMs,
   type Building,
+  type Harbor,
   type BuildingType,
   type Player,
   type Result,
   type Terrain,
 } from '../../shared/src/index.ts';
-import { TILE, drawPlate, loadBuildingArt, type BuildingArt } from './art.ts';
+import { TILE, drawPlate, loadBuildingArt, loadShipArt, type BuildingArt } from './art.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
@@ -20,9 +24,16 @@ const CHUNK = 32;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
 
+/** The trader ship comes into view this long before it docks. */
+const SHIP_APPROACH_MS = 12_000;
+
+type ShipArt = Awaited<ReturnType<typeof loadShipArt>>;
+
 interface BuildingView {
   root: Container;
   art: Sprite;
+  /** Harbor only: the trader ship, in the water in front of the quay. */
+  ship?: Sprite;
   level: Text;
   bar: Graphics;
   status: Graphics;
@@ -44,6 +55,8 @@ export class Scene {
   private readonly handlers: SceneHandlers;
   private readonly buildingArt: BuildingArt;
   private readonly terrainArt: TerrainArt;
+  private readonly shipArt: ShipArt;
+  private tiles: Terrain[] = [];
   private readonly camera = new Container();
   private readonly groundLayer = new Container();
   private readonly ridgeLayer = new Container();
@@ -69,7 +82,14 @@ export class Scene {
   /** A spot chosen by touch, waiting to be confirmed; the footprint stays there. */
   private pinned: { x: number; y: number } | undefined;
 
-  private constructor(app: Application, handlers: SceneHandlers, buildingArt: BuildingArt, terrainArt: TerrainArt) {
+  private constructor(
+    app: Application,
+    handlers: SceneHandlers,
+    buildingArt: BuildingArt,
+    terrainArt: TerrainArt,
+    shipArt: ShipArt,
+  ) {
+    this.shipArt = shipArt;
     this.app = app;
     this.handlers = handlers;
     this.buildingArt = buildingArt;
@@ -88,17 +108,18 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt] = await Promise.all([loadBuildingArt(), loadTerrainArt()]);
+    const [buildingArt, terrainArt, shipArt] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadShipArt()]);
     host.appendChild(app.canvas);
-    return new Scene(app, handlers, buildingArt, terrainArt);
+    return new Scene(app, handlers, buildingArt, terrainArt, shipArt);
   }
 
-  /** Renders a building type to a data URL for the HTML build bar. */
-  iconFor(type: BuildingType): Promise<string> {
-    return this.app.renderer.extract.base64(this.buildingArt(type, 1));
+  /** Renders a building type at a level to a data URL for the HTML interface. */
+  iconFor(type: BuildingType, level = 1): Promise<string> {
+    return this.app.renderer.extract.base64(this.buildingArt(type, level));
   }
 
   setMap(width: number, height: number, tiles: Terrain[]): void {
+    this.tiles = tiles;
     this.width = width;
     this.height = height;
     for (const layer of [this.groundLayer, this.ridgeLayer, this.terrainFeatures]) {
@@ -165,6 +186,12 @@ export class Scene {
       }
       if (view.art.texture !== texture) view.art.texture = texture;
       view.level.text = String(b.level);
+      if (b.type === 'harbor' && !view.ship) {
+        view.ship = new Sprite({ texture: this.shipArt.docked, width: SIZE, height: SIZE, visible: false });
+        const [dx, dy] = this.seaSide(b);
+        view.ship.position.set(dx * SIZE * 0.75, dy * SIZE * 0.75);
+        view.root.addChildAt(view.ship, 0);
+      }
     }
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {
@@ -174,6 +201,15 @@ export class Scene {
     }
     this.syncCoveredTrees(buildings);
     this.drawSelection();
+  }
+
+  /** The direction from a harbor's quay to the open water: one of the four unit steps. */
+  private seaSide(b: Building): [number, number] {
+    const shallow = (dx: number, dy: number) => this.tiles[(b.y + dy) * this.width + b.x + dx] === 'shallow';
+    if (shallow(0, 1) && shallow(1, 1)) return [0, 1];
+    if (shallow(0, 0) && shallow(1, 0)) return [0, -1];
+    if (shallow(1, 0) && shallow(1, 1)) return [1, 0];
+    return [-1, 0];
   }
 
   private syncCoveredTrees(buildings: Building[]): void {
@@ -275,25 +311,47 @@ export class Scene {
       if (!view) continue;
       view.bar.clear();
       view.status.clear();
-      if (b.type === 'warehouse') continue;
+      if (b.type === 'warehouse' || b.type === 'library') continue;
       let fraction: number;
       let color: number;
       if (b.type === 'house') {
         fraction = Math.min(1, (b.timerMs + elapsed) / HOUSE_INTERVAL_MS);
         color = b.lastMeal === 'hungry' ? 0xf87171 : b.lastMeal === 'both-kinds' ? 0xfacc15 : 0x4ade80;
         if (b.lastMeal === 'hungry') drawWarning(view.status);
-      } else {
-        const duration = productionMs(b.level);
-        const running = !b.paused && !b.blocked;
+      } else if (b.type === 'harbor') {
+        fraction = this.animateShip(b, view, elapsed);
+        color = b.trader.docked ? 0xfacc15 : 0x94a3b8;
+      } else if (isProducer(b)) {
+        const duration = productionMs(b.type, b.level);
+        const running = !b.paused && !b.blocked && !b.starved;
         fraction = Math.min(1, (b.progressMs + (running ? elapsed : 0)) / duration);
-        color = b.blocked ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
+        color = b.blocked || b.starved ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
         if (b.paused) drawPause(view.status);
-        else if (b.blocked) drawWarning(view.status);
+        else if (b.blocked || b.starved) drawWarning(view.status);
+      } else {
+        continue;
       }
       const x = (SIZE - BAR_W) / 2;
       view.bar.roundRect(x, SIZE - 9, BAR_W, 5, 2.5).fill({ color: 0x000000, alpha: 0.55 });
       if (fraction > 0) view.bar.roundRect(x, SIZE - 9, BAR_W * fraction, 5, 2.5).fill(color);
     }
+  }
+
+  /** Shows the ship at the quay, or sailing in shortly before it arrives; returns the bar's fill. */
+  private animateShip(b: Harbor, view: BuildingView, elapsed: number): number {
+    const ship = view.ship;
+    const left = b.trader.timerMs - elapsed;
+    const [dx, dy] = this.seaSide(b);
+    if (ship) {
+      const approaching = !b.trader.docked && left < SHIP_APPROACH_MS;
+      ship.visible = b.trader.docked || approaching;
+      ship.texture = b.trader.docked ? this.shipArt.docked : this.shipArt.sailing;
+      // Sails in from further out, along the direction away from the quay.
+      const out = approaching ? 0.75 + (3 * Math.max(0, left)) / SHIP_APPROACH_MS : 0.75;
+      ship.position.set(dx * SIZE * out, dy * SIZE * out);
+      ship.alpha = approaching ? Math.min(1, 1.5 - left / SHIP_APPROACH_MS) : 1;
+    }
+    return b.trader.docked ? Math.max(0, left) / TRADER_DOCKED_MS : 1 - Math.max(0, left) / TRADER_AWAY_MS;
   }
 
   // --- Camera and input -----------------------------------------------------

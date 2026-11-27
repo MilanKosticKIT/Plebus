@@ -1,17 +1,24 @@
 import {
+  BASIC_RESOURCES,
   BOTH_FOODS_MULTIPLIER,
   BUILDING_TYPES,
+  HARBOR_LEVELS,
   HOUSE_INTERVAL_MS,
-  MAX_LEVEL,
   HOUSE_RESIDENTS_PER_LEVEL,
+  LIBRARY_RESIDENTS,
   MONEY_PER_RESIDENT,
-  PRODUCES,
+  RECIPES,
   REQUIRED_NEIGHBOR,
+  TRADE_GOODS,
   WAREHOUSE_CAPACITY_PER_LEVEL,
   RESOURCES,
   costFor,
   houseCapacity,
+  isProducer,
+  levelLimit,
+  maxLevel,
   productionMs,
+  upgradeLock,
   warehouseCapacity,
   type Building,
   type BuildingType,
@@ -19,8 +26,11 @@ import {
   type Economy,
   type GameSettings,
   type Player,
+  type ProducerType,
   type Resource,
   type Stock,
+  type TechId,
+  TECHS,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
@@ -56,7 +66,22 @@ export function costHtml(cost: Cost, stock?: Stock): string {
     .join('');
 }
 
-const canAfford = (cost: Cost, stock: Stock) => (Object.entries(cost) as [Resource, number][]).every(([r, n]) => stock[r] >= n);
+export const canAfford = (cost: Cost, stock: Stock) => (Object.entries(cost) as [Resource, number][]).every(([r, n]) => stock[r] >= n);
+
+/** The goods a player sees: the basic ones, and the others once owned or within reach (research, harbor). */
+export function visibleGoods(player: Player, harborLevel = 0): Resource[] {
+  const reachable = new Set<Resource>();
+  for (const tech of player.research) {
+    const unlocks = TECHS[tech].unlocks;
+    if ('building' in unlocks && isProducerType(unlocks.building)) reachable.add(RECIPES[unlocks.building].output);
+  }
+  for (const [r, good] of Object.entries(TRADE_GOODS) as [Resource, { harbor: number }][]) {
+    if (good.harbor <= harborLevel) reachable.add(r);
+  }
+  return RESOURCES.filter((r) => BASIC_RESOURCES.includes(r) || player.stock[r] > 0 || reachable.has(r));
+}
+
+const isProducerType = (type: BuildingType): type is ProducerType => Object.hasOwn(RECIPES, type);
 
 /** Resources with storage limits, money towards the gold goal and residents towards the people goal. */
 export function renderTopBar(
@@ -65,13 +90,14 @@ export function renderTopBar(
   capacity: number,
   peopleOf: (playerId: string) => number,
   settings: GameSettings,
+  harborLevel: number,
 ): void {
   const people = peopleOf(me.id);
   setHtml(
     $('me'),
     `<button type="button" class="player" data-player="${me.id}" title="Your statistics"><span class="dot" style="background:${me.color}"></span>${escapeHtml(me.name)}</button>`,
   );
-  const resources = RESOURCES.map((r) => {
+  const resources = visibleGoods(me, harborLevel).map((r) => {
     const n = me.stock[r];
     if (r === 'money') {
       const goal = settings.goldGoal ? `<span class="cap">/ ${settings.goldGoal}</span>` : '';
@@ -94,7 +120,7 @@ export function renderTopBar(
   setHtml($('players'), others);
 }
 
-type Category = 'raw' | 'food' | 'living' | 'storage';
+type Category = 'raw' | 'food' | 'living' | 'storage' | 'workshops' | 'town';
 
 /** The build menu's categories, in the order of the bar. */
 const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: string }[] = [
@@ -122,27 +148,53 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
     types: ['warehouse'],
     about: `Each warehouse level stores ${WAREHOUSE_CAPACITY_PER_LEVEL} more of every resource. Money needs no storage.`,
   },
+  {
+    id: 'workshops',
+    name: 'Workshops',
+    types: ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'],
+    about: 'Workshops turn goods into building materials. Research each one in the library first; a workshop waits while an ingredient is missing.',
+  },
+  {
+    id: 'town',
+    name: 'Library & harbor',
+    types: ['library', 'harbor'],
+    about: `The library opens at ${LIBRARY_RESIDENTS} residents: it raises the level limit of your buildings and researches workshops and the harbor market.`,
+  },
 ];
 
-const BUILDING_TEXT: Record<BuildingType, string> = {
+export const BUILDING_TEXT: Record<BuildingType, string> = {
   woodcutter: 'Wood for building and upgrading.',
   quarry: 'Stone for building and upgrading.',
   fishery: 'Fish for your houses.',
   farm: 'Bread for your houses.',
   house: 'Home for your residents. They eat fish or bread and pay money.',
-  warehouse: 'More room for wood, stone, fish and bread.',
+  warehouse: 'More room for every good.',
+  library: 'Each level lets ordinary buildings go two levels higher and opens new research.',
+  harbor: 'A trader ship calls every few minutes: buy what you lack, sell what you have too much of.',
+  sawmill: 'Boards for upgrades from level 3.',
+  mine: 'Iron for the smithy and the window workshop.',
+  smithy: 'Nails for upgrades from level 5.',
+  papermill: 'Paper for the later research.',
+  brickworks: 'Roof tiles for upgrades from level 7.',
+  glassworks: 'Glass for the window workshop.',
+  windowworks: 'Windows for upgrades from level 9.',
 };
 
 const NEEDS: Partial<Record<string, string>> = { mountain: 'Next to mountains', water: 'Next to water' };
+const needsOf = (type: BuildingType) => (type === 'harbor' ? 'On the shore' : NEEDS[REQUIRED_NEIGHBOR[type] ?? '']);
 
 /** Building pictures as data URLs, made once by the scene (createBuildBar). */
 let buildingIcons: Record<BuildingType, string> | undefined;
+/** Why each building type cannot be built yet (research, residents), from the last updateBuildBar. */
+let locks: Partial<Record<BuildingType, string>> = {};
 let openCategory: Category | null = null;
 /** The card under the mouse, whose details the menu shows; null shows the category. */
 let hovered: BuildingType | null = null;
 
 const iconImg = (type: BuildingType) => (buildingIcons ? `<img src="${buildingIcons[type]}" alt="" />` : '');
-const perMinute = (level: number) => 60_000 / productionMs(level);
+const perMinute = (type: ProducerType, level: number) => (60_000 / productionMs(type, level)) * RECIPES[type].amount;
+const goods = (cost: Cost) =>
+  (Object.entries(cost) as [Resource, number][]).map(([r, n]) => `${n > 1 ? `<b>${n}</b>` : ''}${RESOURCE_ICONS[r]}`).join('');
 
 /** What a building turns into what, as a short chain of icons. */
 function chainHtml(type: BuildingType): string {
@@ -151,31 +203,43 @@ function chainHtml(type: BuildingType): string {
     return `${RESOURCE_ICONS.fish}${RESOURCE_ICONS.bread}${arrow}${iconImg('house')}${arrow}${RESOURCE_ICONS.money}`;
   }
   if (type === 'warehouse') return `${iconImg('warehouse')}${arrow}<b>+${WAREHOUSE_CAPACITY_PER_LEVEL}</b> storage per level`;
-  const r = PRODUCES[type];
+  if (type === 'library') return `${PEOPLE_ICON}<b>${LIBRARY_RESIDENTS}</b>${arrow}${iconImg('library')}${arrow}research`;
+  if (type === 'harbor') return `${RESOURCE_ICONS.wood}${RESOURCE_ICONS.fish}${iconImg('harbor')}<i class="arrow">⇄</i>${RESOURCE_ICONS.money}`;
+  const recipe = RECIPES[type];
+  const r = recipe.output;
+  const inputs = Object.keys(recipe.inputs).length ? `${goods(recipe.inputs)}${arrow}` : '';
   const eaten = r === 'fish' || r === 'bread' ? `${arrow}${iconImg('house')}` : '';
-  return `${iconImg(type)}${arrow}${RESOURCE_ICONS[r]}<b>${perMinute(1)}/min</b>${eaten}`;
+  return `${inputs}${iconImg(type)}${arrow}${RESOURCE_ICONS[r]}<b>${formatAmount(perMinute(type, 1))}/min</b>${eaten}`;
 }
 
 /** One line under a card: what it yields at level 1. */
 function yieldHtml(type: BuildingType): string {
   if (type === 'house') return `${PEOPLE_ICON}up to ${houseCapacity(1)}`;
   if (type === 'warehouse') return `+${WAREHOUSE_CAPACITY_PER_LEVEL} storage`;
-  return `${RESOURCE_ICONS[PRODUCES[type]]}${perMinute(1)}/min`;
+  if (type === 'library') return 'Research';
+  if (type === 'harbor') return 'Trade';
+  return `${RESOURCE_ICONS[RECIPES[type].output]}${formatAmount(perMinute(type, 1))}/min`;
 }
 
 function infoHtml(category: (typeof CATEGORIES)[number]): string {
   if (!hovered) return `<p class="about">${category.about}</p>`;
-  const needs = NEEDS[REQUIRED_NEIGHBOR[hovered] ?? ''];
+  const type = hovered;
+  const needs = needsOf(type);
   const upgrade =
-    hovered === 'house'
+    type === 'house'
       ? `Each level: ${HOUSE_RESIDENTS_PER_LEVEL} more residents.`
-      : hovered === 'warehouse'
+      : type === 'warehouse' || type === 'library'
         ? ''
-        : `Each level 1 s faster, ${perMinute(MAX_LEVEL)}/min at level ${MAX_LEVEL}.`;
-  return `<h4>${BUILDING_NAMES[hovered]}</h4>
-    <div class="chain">${chainHtml(hovered)}</div>
-    <p>${BUILDING_TEXT[hovered]} ${upgrade}</p>
-    <p class="needs">2×2 grassland or forest${needs ? ` · ${needs}` : ''}</p>`;
+        : type === 'harbor'
+          ? 'Each level: a bigger budget, more goods per visit.'
+          : `Each level 1 s faster, ${formatAmount(perMinute(type, maxLevel(type)))}/min at level ${maxLevel(type)}.`;
+  const place =
+    type === 'harbor' ? '2 shore cells and the 2 shallow water cells in front, open to the sea' : '2×2 grassland or forest';
+  const lock = locks[type] ? `<p class="lock">🔒 ${locks[type]}</p>` : '';
+  return `<h4>${BUILDING_NAMES[type]}</h4>
+    <div class="chain">${chainHtml(type)}</div>
+    <p>${BUILDING_TEXT[type]} ${upgrade}</p>
+    <p class="needs">${place}${needs && type !== 'harbor' ? ` · ${needs}` : ''}</p>${lock}`;
 }
 
 function renderBuildMenu(): void {
@@ -188,15 +252,16 @@ function renderBuildMenu(): void {
     category.types
       .map((type) => {
         const key = BUILDING_TYPES.indexOf(type) + 1;
-        const needs = NEEDS[REQUIRED_NEIGHBOR[type] ?? ''];
+        const needs = needsOf(type);
+        const keyHint = key <= 9 ? `<span class="key">${key}</span>` : '';
         return `
-        <button class="card-btn" data-type="${type}" title="${BUILDING_NAMES[type]} (key ${key})">
-          <span class="key">${key}</span>
+        <button class="card-btn" data-type="${type}" title="${BUILDING_NAMES[type]}${key <= 9 ? ` (key ${key})` : ''}">
+          ${keyHint}
           ${iconImg(type)}
           <div class="name">${BUILDING_NAMES[type]}</div>
           <div class="cost"></div>
           <div class="yield">${yieldHtml(type)}</div>
-          ${needs ? `<div class="needs">${needs}</div>` : ''}
+          <div class="needs" data-needs="${needs ?? ''}"></div>
         </button>`;
       })
       .join(''),
@@ -222,6 +287,7 @@ export function createBuildBar(
   icons: Record<BuildingType, string>,
   onPick: (type: BuildingType) => void,
   onOpen: () => void,
+  onLocked: (reason: string) => void,
 ): void {
   buildingIcons = icons;
   const bar = $('buildbar');
@@ -248,8 +314,11 @@ export function createBuildBar(
   menu.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-type]');
     if (!btn) return;
+    const type = btn.dataset.type as BuildingType;
+    const lock = locks[type];
+    if (lock) return onLocked(lock);
     closeBuildMenu();
-    onPick(btn.dataset.type as BuildingType);
+    onPick(type);
   });
   // With a mouse, the card under it shows its details; touch shows the category text.
   menu.addEventListener('pointerover', (e) => {
@@ -266,13 +335,21 @@ export function createBuildBar(
   });
 }
 
-export function updateBuildBar(stock: Stock, placing: BuildingType | null): void {
+export function updateBuildBar(stock: Stock, placing: BuildingType | null, lockOf: (type: BuildingType) => string | undefined): void {
+  const previous = JSON.stringify(locks);
+  locks = Object.fromEntries(BUILDING_TYPES.map((t) => [t, lockOf(t)]).filter(([, lock]) => lock));
+  if (JSON.stringify(locks) !== previous && openCategory) renderBuildMenu();
   for (const btn of $('buildmenu').querySelectorAll<HTMLElement>('[data-type]')) {
     const type = btn.dataset.type as BuildingType;
     const cost = costFor(type, 1);
+    const lock = locks[type];
     btn.classList.toggle('active', type === placing);
-    btn.classList.toggle('poor', !canAfford(cost, stock));
+    btn.classList.toggle('locked', lock !== undefined);
+    btn.classList.toggle('poor', !lock && !canAfford(cost, stock));
     setHtml(btn.querySelector('.cost')!, costHtml(cost, stock));
+    const needs = btn.querySelector<HTMLElement>('.needs')!;
+    setHtml(needs, lock ? `🔒 ${lock}` : (needs.dataset.needs ?? ''));
+    needs.classList.toggle('lock', lock !== undefined);
   }
   // The tab of the building being placed shows that building.
   for (const tab of $('buildbar').querySelectorAll<HTMLElement>('[data-cat]')) {
@@ -294,9 +371,29 @@ export function updateBuildBar(stock: Stock, placing: BuildingType | null): void
   }
 }
 
-export type PanelAction = 'upgrade' | 'toggle' | 'demolish';
+export type PanelAction = 'upgrade' | 'toggle' | 'demolish' | 'research' | 'market';
 
-function describe(b: Building, capacity: number): [string, string][] {
+const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
+
+function describe(b: Building, capacity: number, owner: Player): [string, string][] {
+  if (b.type === 'library') {
+    return [
+      ['Building levels', `up to ${levelLimit(owner.libraryLevel)}`],
+      ['Research', `${owner.research.length} of ${Object.keys(TECHS).length} done`],
+    ];
+  }
+  if (b.type === 'harbor') {
+    const { trader } = b;
+    const goodsHere = (Object.entries(TRADE_GOODS) as [Resource, { harbor: number }][])
+      .filter(([, g]) => g.harbor <= b.level)
+      .map(([r]) => RESOURCE_ICONS[r])
+      .join('');
+    return [
+      ['Trader', trader.docked ? `<span class="status-good">In port</span>, leaves in <span data-k="trader"></span> s` : `Arrives in <span data-k="trader"></span> s`],
+      ['Budget', trader.docked ? `${trader.budget} ${RESOURCE_ICONS.money} left` : `${HARBOR_LEVELS[b.level]!.budget} ${RESOURCE_ICONS.money} per visit`],
+      ['Trades', `<span class="goods">${goodsHere}</span>`],
+    ];
+  }
   if (b.type === 'warehouse') {
     return [
       ['Adds storage', `+${warehouseCapacity(b.level)}`],
@@ -317,13 +414,20 @@ function describe(b: Building, capacity: number): [string, string][] {
       ['Last meal', meal],
     ];
   }
+  const recipe = RECIPES[b.type];
+  const missing = (Object.entries(recipe.inputs) as [Resource, number][])
+    .filter(([r, n]) => owner.stock[r] < n)
+    .map(([r]) => RESOURCE_NAMES[r].toLowerCase());
   const status = b.paused
     ? 'Paused'
     : b.blocked
       ? '<span class="status-bad">Storage full</span>'
-      : '<span class="status-good">Working</span>';
+      : b.starved
+        ? `<span class="status-bad">Waiting for ${missing.join(' and ') || 'ingredients'}</span>`
+        : '<span class="status-good">Working</span>';
+  const inputs = Object.keys(recipe.inputs).length ? `${goods(recipe.inputs)} → ` : '';
   return [
-    ['Produces', `1 ${RESOURCE_NAMES[PRODUCES[b.type]].toLowerCase()} / ${productionMs(b.level) / 1000} s`],
+    ['Produces', `<span class="goods">${inputs}${recipe.amount > 1 ? `<b>${recipe.amount}</b>` : ''}${RESOURCE_ICONS[recipe.output]}</span> / ${productionMs(b.type, b.level) / 1000} s`],
     ['Status', status],
   ];
 }
@@ -343,34 +447,43 @@ export function renderPanel(
   }
   panel.hidden = false;
   const mine = me?.id === owner.id;
-  const rows = describe(b, capacity)
+  const rows = describe(b, capacity, owner)
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
     .join('');
   let actions = '';
   if (mine && me) {
+    const lock = upgradeLock(me, b);
+    const cost = costFor(b.type, b.level + 1);
+    // Keep the button in place when it cannot be used, so a fast extra click does not land on Demolish.
     const upgrade =
-      b.level < MAX_LEVEL
-        ? `<button class="action" data-action="upgrade" ${canAfford(costFor(b.type, b.level + 1), me.stock) ? '' : 'disabled'}>
-             Upgrade <span class="cost">${costHtml(costFor(b.type, b.level + 1), me.stock)}</span></button>`
-        : // Keep the button in place, so a fast extra click does not land on Demolish.
-          `<button class="action" data-action="upgrade" disabled>Max level reached</button>`;
-    const toggle =
-      b.type !== 'house' && b.type !== 'warehouse'
-        ? `<button class="action" data-action="toggle">${b.paused ? 'Resume' : 'Pause'} <span class="cost key-hint">P</span></button>`
-        : '';
-    actions = `<div class="actions">${upgrade}${toggle}<button class="action danger" data-action="demolish">${confirmDemolish ? `${TOUCH ? 'Tap' : 'Click'} again to demolish` : 'Demolish'}</button></div>`;
+      b.level >= maxLevel(b.type)
+        ? `<button class="action" data-action="upgrade" disabled>Max level reached</button>`
+        : lock
+          ? `<button class="action" data-action="upgrade" disabled>🔒 ${lock}</button>`
+          : `<button class="action" data-action="upgrade" ${canAfford(cost, me.stock) ? '' : 'disabled'}>
+             Upgrade <span class="cost">${costHtml(cost, me.stock)}</span></button>`;
+    const extra = isProducer(b)
+      ? `<button class="action" data-action="toggle">${b.paused ? 'Resume' : 'Pause'} <span class="cost key-hint">P</span></button>`
+      : b.type === 'library'
+        ? `<button class="action primary-action" data-action="research">Research book <span class="cost key-hint">R</span></button>`
+        : b.type === 'harbor'
+          ? `<button class="action primary-action" data-action="market">Market <span class="cost key-hint">M</span></button>`
+          : '';
+    actions = `<div class="actions">${upgrade}${extra}<button class="action danger" data-action="demolish">${confirmDemolish ? `${TOUCH ? 'Tap' : 'Click'} again to demolish` : 'Demolish'}</button></div>`;
   }
   const html = `
-    <h2>${BUILDING_NAMES[b.type]} · Level ${b.level}/${MAX_LEVEL}</h2>
+    <h2>${BUILDING_NAMES[b.type]} · Level ${b.level}/${maxLevel(b.type)}</h2>
     <div class="owner"><span class="dot" style="background:${owner.color}"></span>${escapeHtml(owner.name)}${mine ? ' (you)' : ''}</div>
     <dl>${rows}</dl>${actions}`;
   setHtml(panel, html);
 }
 
-/** Updates the per-frame parts of the panel (the house countdown). */
-export function tickPanel(b: Building | undefined, elapsedMs: number): void {
+/** Updates the per-frame parts of the panel and the market (house and trader countdowns). */
+export function tickPanel(b: Building | undefined, harbor: Building | undefined, elapsedMs: number): void {
   const el = $('panel').querySelector('[data-k="countdown"]');
-  if (el && b?.type === 'house') el.textContent = String(Math.max(0, Math.ceil((HOUSE_INTERVAL_MS - b.timerMs - elapsedMs) / 1000)));
+  if (el && b?.type === 'house') el.textContent = seconds(HOUSE_INTERVAL_MS - b.timerMs - elapsedMs);
+  if (harbor?.type !== 'harbor') return;
+  for (const t of document.querySelectorAll('[data-k="trader"]')) t.textContent = seconds(harbor.trader.timerMs - elapsedMs);
 }
 
 export function toast(message: string, kind: 'error' | 'info' = 'error'): void {
@@ -406,7 +519,10 @@ export function renderStats(players: Player[], shown: Player, myId: string | und
   );
 
   const e = economyOf(shown.id);
-  const rows = RESOURCES.map((r) => {
+  const shownGoods = RESOURCES.filter(
+    (r) => BASIC_RESOURCES.includes(r) || shown.stock[r] > 0 || e.flows[r].produced > 0 || e.flows[r].consumed > 0,
+  );
+  const rows = shownGoods.map((r) => {
     const { produced, consumed } = e.flows[r];
     const net = produced - consumed;
     const stock = shown.stock[r];
@@ -424,6 +540,7 @@ export function renderStats(players: Player[], shown: Player, myId: string | und
 
   const problems = [
     e.blocked ? `${e.blocked} waiting for storage` : '',
+    e.starved ? `${e.starved} waiting for ingredients` : '',
     e.paused ? `${e.paused} paused` : '',
     e.hungry ? `${e.hungry} ${e.hungry === 1 ? 'house' : 'houses'} hungry` : '',
   ].filter(Boolean);

@@ -180,7 +180,7 @@ async function run(device) {
 
     // Build bar: a tab per category, all on screen at the same height.
     const heights = await page.$$eval('#buildbar .build-tab', (tabs) => tabs.map((t) => Math.round(t.getBoundingClientRect().height)));
-    check(name, `build tabs share one height (${[...new Set(heights)].join(', ')} px)`, heights.length === 4 && new Set(heights).size === 1);
+    check(name, `build tabs share one height (${[...new Set(heights)].join(', ')} px)`, heights.length === 6 && new Set(heights).size === 1);
     check(name, 'build bar on screen without scrolling', await page.$eval('#buildbar', (b) => b.scrollWidth <= b.clientWidth + 1) && (await inView(page, '#buildbar')));
 
     // Build menu: a category opens its buildings with what they make and need.

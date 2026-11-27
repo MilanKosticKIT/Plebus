@@ -5,8 +5,11 @@ import {
   MAP_SIZES,
   PLAYER_COLORS,
   TERRAIN_CODES,
+  buildLock,
   buildingAt,
   checkPlacement,
+  harborOf,
+  libraryOf,
   costFor,
   economy,
   population,
@@ -22,10 +25,13 @@ import {
   type SaveInfo,
   type ServerMessage,
   type Speed,
+  type TechId,
   type Terrain,
   type World,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES } from './art.ts';
+import { initResearch, renderResearch, type BookIcons } from './library.ts';
+import { initMarket, renderMarket } from './market.ts';
 import { Connection, sessions } from './net.ts';
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
@@ -84,6 +90,8 @@ let myId: string | undefined;
 let placing: BuildingType | null = null;
 /** The player whose statistics are open, or null when the view is closed. */
 let statsFor: string | null = null;
+/** Which of the two economy windows is open: the library's research book or the harbor market. */
+let book: 'research' | 'market' | null = null;
 /** Touch only: the spot the first tap chose; a second tap or Build places it there. */
 let pending: { x: number; y: number } | null = null;
 let selectedId: number | null = null;
@@ -97,9 +105,11 @@ const me = (): Player | undefined => world.players.find((p) => p.id === myId);
 const selected = (): Building | undefined => world.buildings.find((b) => b.id === selectedId);
 
 function canPlace(type: BuildingType, x: number, y: number): Result {
+  const player = me();
+  const lock = player && buildLock(world, player, type);
+  if (lock) return { ok: false, error: lock };
   const placement = checkPlacement(world, type, x, y);
   if (!placement.ok) return placement;
-  const player = me();
   const affordable = player && Object.entries(costFor(type, 1)).every(([r, n]) => player.stock[r as Resource] >= (n ?? 0));
   return affordable ? { ok: true } : { ok: false, error: 'Not enough resources' };
 }
@@ -144,6 +154,12 @@ const scene = await Scene.create($('stage'), {
 const icons = Object.fromEntries(
   await Promise.all(BUILDING_TYPES.map(async (t) => [t, await scene.iconFor(t)] as const)),
 ) as Record<BuildingType, string>;
+const levels = [1, 2, 3, 4, 5];
+const bookIcons: BookIcons = {
+  building: icons,
+  library: await Promise.all(levels.map((l) => scene.iconFor('library', l))),
+  harbor: await Promise.all(levels.map((l) => scene.iconFor('harbor', l))),
+};
 createBuildBar(
   icons,
   (type) => setPlacing(type),
@@ -152,6 +168,7 @@ createBuildBar(
     setPlacing(null);
     select(null);
   },
+  (reason) => toast(reason, 'info'),
 );
 $('placing-stop').addEventListener('click', () => setPlacing(null));
 // The info panel and toasts sit above the build bar, whose height depends on the screen.
@@ -166,6 +183,7 @@ function showScreen(next: Screen): void {
   for (const id of OVERLAYS) $(id).hidden = id !== next;
   $('menu').hidden = true;
   closeStats();
+  closeBook();
   for (const id of ['top', 'buildbar', 'zoom']) $(id).hidden = next !== 'game';
   if (next !== 'game') {
     closeBuildMenu();
@@ -266,13 +284,15 @@ function render(): void {
   const player = me();
   if (!player || screen !== 'game') return;
   const capacity = storageCapacity(world, player.id);
-  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings);
-  updateBuildBar(player.stock, placing);
+  const harbor = harborOf(world, player.id);
+  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, harbor?.level ?? 0);
+  updateBuildBar(player.stock, placing, (type) => buildLock(world, player, type));
   renderConfirm();
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
   }
   renderStatsView();
+  renderBook();
   const b = selected();
   const owner = b && world.players.find((p) => p.id === b.owner);
   renderPanel(b, owner, player, capacity, performance.now() < demolishArmedUntil);
@@ -516,6 +536,7 @@ $('login-back').addEventListener('click', () => {
 function act(action: PanelAction): void {
   const b = selected();
   if (!b || b.owner !== myId) return;
+  if (action === 'research' || action === 'market') return openBook(action);
   if (action === 'demolish' && performance.now() >= demolishArmedUntil) {
     demolishArmedUntil = performance.now() + CONFIRM_MS;
     setTimeout(render, CONFIRM_MS + 50);
@@ -531,10 +552,58 @@ $('panel').addEventListener('click', (e) => {
   if (action) act(action as PanelAction);
 });
 
+// --- Research book and harbor market ---------------------------------------------
+
+function openBook(which: 'research' | 'market'): void {
+  const player = me();
+  if (!player) return;
+  if (which === 'research' && !libraryOf(world, player.id)) return toast('Build a library first', 'info');
+  if (which === 'market' && !harborOf(world, player.id)) return toast('Build a harbor market first', 'info');
+  setPlacing(null);
+  closeBuildMenu();
+  closeStats();
+  book = which;
+  $('research').hidden = which !== 'research';
+  $('market').hidden = which !== 'market';
+  renderBook();
+}
+
+function closeBook(): void {
+  book = null;
+  $('research').hidden = true;
+  $('market').hidden = true;
+}
+
+function renderBook(): void {
+  const player = me();
+  if (!book || !player) return;
+  if (book === 'research') return renderResearch(world, player, libraryOf(world, player.id), bookIcons);
+  const harbor = harborOf(world, player.id);
+  if (!harbor) return closeBook();
+  renderMarket(harbor, player, storageCapacity(world, player.id));
+}
+
+initResearch(
+  (tech: TechId) => conn.send({ t: 'research', tech }),
+  () => {
+    const library = myId ? libraryOf(world, myId) : undefined;
+    if (library) conn.send({ t: 'upgrade', id: library.id });
+  },
+  renderBook,
+);
+initMarket(
+  (resource, amount) => conn.send({ t: 'trade', resource, amount }),
+  (rules) => conn.send({ t: 'autoSell', rules }),
+  me,
+);
+$('research-close').addEventListener('click', closeBook);
+$('market-close').addEventListener('click', closeBook);
+
 function openStats(playerId: string | undefined = myId): void {
   if (!playerId) return;
   setPlacing(null);
   closeBuildMenu();
+  closeBook();
   statsFor = playerId;
   $('stats').hidden = false;
   renderStatsView();
@@ -589,6 +658,7 @@ $('speed').addEventListener('click', (e) => {
 function openMenu(): void {
   setPlacing(null);
   closeStats();
+  closeBook();
   closeBuildMenu();
   const name = $<HTMLInputElement>('save-name');
   name.value = `${MAP_TYPE_NAMES[world.settings.mapType]} ${new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`;
@@ -623,10 +693,20 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 's' || e.key === 'S') closeStats();
     return;
   }
+  if (book !== null) {
+    const key = e.key.toLowerCase();
+    if (e.key === 'Escape' || (key === 'r' && book === 'research') || (key === 'm' && book === 'market')) closeBook();
+    return;
+  }
+  if (e.key === 'r' || e.key === 'R') return openBook('research');
+  if (e.key === 'm' || e.key === 'M') return openBook('market');
   if (e.key === 's' || e.key === 'S') return openStats();
-  const type = BUILDING_TYPES[Number(e.key) - 1];
+  const type = /^[1-9]$/.test(e.key) ? BUILDING_TYPES[Number(e.key) - 1] : undefined;
   if (type) {
     closeBuildMenu();
+    const player = me();
+    const lock = player && buildLock(world, player, type);
+    if (lock && placing !== type) return toast(lock, 'info');
     setPlacing(placing === type ? null : type);
   } else if (e.key === 'Escape') {
     if (isBuildMenuOpen()) closeBuildMenu();
@@ -642,7 +722,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 function frame(): void {
-  tickPanel(selected(), (performance.now() - receivedAt) * world.speed);
+  tickPanel(selected(), myId ? harborOf(world, myId) : undefined, (performance.now() - receivedAt) * world.speed);
   requestAnimationFrame(frame);
 }
 
