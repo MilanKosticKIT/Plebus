@@ -140,6 +140,20 @@ runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the Gi
 changelog section. Minor and major releases (`x.y.0`) also get the encyclopedia as a zip (the job's artifact,
 kept for good) and a link to it in the game. A merge into `main` without a new version releases nothing.
 
+### Balancing simulator
+
+A computer player (`shared/src/bot.ts`) plays the real rules alone and fast: food before growth,
+the library as soon as it opens, research and library levels, one of each workshop, raw materials for
+them, a trade post, and more beds when few are free. Same seed, same game. `sim/simulate.ts` records when
+it reached each milestone (residents, library levels, building levels, trade post, gold), what held it
+back (hungry houses, blocked producers, starved workshops, saving up for a good) and a timeline per minute.
+
+- Every pipeline: `sim/test/balance.test.ts` (part of `npm test`, a few seconds) plays island / little start
+  with three seeds for 90 minutes; each milestone must stay within its range in `sim/targets.ts`. After an
+  intended balancing change, move the ranges on purpose.
+- Report: `node sim/cli.ts [--seeds 1-5] [--maps …] [--starts …] [--minutes 120] [--out sim-report]`, or the
+  manual CI job `balance-report` (artifact `sim-report/`: `summary.md`, `report.json`, CSV per game).
+
 ### Encyclopedia
 
 `manual/build.ts` writes static pages into `client/dist/manual/` as part of `npm run build`: buildings,
@@ -207,3 +221,4 @@ npm run typecheck
 - `client/` – PixiJS map and HTML/CSS interface
 - `manual/` – the encyclopedia generator (`node manual/build.ts [out-dir]`)
 - `ci/release.ts` – tag and GitLab release of a new version
+- `sim/` – balancing simulator (bot in `shared/src/bot.ts`)

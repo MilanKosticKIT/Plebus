@@ -25,6 +25,8 @@ library level brings something.
 - The encyclopedia moved from the top bar into the pause menu (key E and the panel's ? stay).
 - The build bar folds away to a hammer button (click it or press B) and opens again, like in Anno.
 - Saved games: buildings above level 5 become level 5.
+- Balancing simulator: a computer player plays the real rules at high speed; every pipeline checks
+  that its milestones stay within target ranges, and a report over all maps can be started by hand.
 
 ## 1.0.0 – 2026-11-27
 
