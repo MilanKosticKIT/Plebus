@@ -37,6 +37,8 @@ export function createShoreline(width: number, height: number, tiles: Terrain[],
     Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x));
   const distanceAt = (x: number, y: number) => distances[cellAt(x, y)]!;
   const terrainAt = (x: number, y: number) => tiles[cellAt(x, y)]!;
+  // Rounded water in land corners takes the same tint as the adjacent shallows.
+  const tintAt = (x: number, y: number) => terrainAt(x, y) === 'ocean' ? 0 : 1;
 
   return (x0, y0, x1, y1) => {
     const layer = new Container();
@@ -68,7 +70,7 @@ export function createShoreline(width: number, height: number, tiles: Terrain[],
             tilePosition: { x: -px, y: -py },
           }));
         } else {
-          layer.addChild(paintShore(px, py, w, h, distanceAt, terrainAt, art));
+          layer.addChild(paintShore(px, py, w, h, distanceAt, tintAt, art));
         }
       }
     }
@@ -120,7 +122,7 @@ function shoreDistances(width: number, height: number, tiles: Terrain[]): Float3
 
 function paintShore(
   px: number, py: number, width: number, height: number,
-  distanceAt: (x: number, y: number) => number, terrainAt: (x: number, y: number) => Terrain,
+  distanceAt: (x: number, y: number) => number, tintAt: (x: number, y: number) => number,
   { waterPixels, sandPixels }: ShoreArt,
 ): Sprite {
   const w = width / PIXEL_SIZE;
@@ -152,9 +154,10 @@ function paintShore(
 
       const dst = (y * canvas.width + x) * 4;
       if (distance < 0) {
-        // Water depth changes at cell edges. The rounded land cutouts use the coastal tint.
-        const shallow = terrainAt(Math.floor(worldX / TILE), Math.floor(worldY / TILE)) !== 'ocean';
-        paintWater(image.data, dst, waterPixels, worldX, worldY, -distance, shallow);
+        // Blend colors between cell centers so the depth boundary fades across the tile edge.
+        const blend = mix(mix(tintAt(col, row), tintAt(col + 1, row), fx),
+          mix(tintAt(col, row + 1), tintAt(col + 1, row + 1), fx), fy);
+        paintWater(image.data, dst, waterPixels, worldX, worldY, -distance, smooth(0.14, 0.86, blend));
       } else {
         paintSand(image.data, dst, sandPixels, worldX, worldY, distance);
       }
@@ -182,21 +185,21 @@ function paintSand(dst: Uint8ClampedArray, offset: number, sand: ImageData, x: n
 }
 
 function paintWater(
-  dst: Uint8ClampedArray, offset: number, sea: ImageData, x: number, y: number, depth: number, shallow: boolean,
+  dst: Uint8ClampedArray, offset: number, sea: ImageData, x: number, y: number, depth: number, shallow: number,
 ): void {
   const src = sampleOffset(sea, x, y);
-  const tint = shallow ? 1 - 0.17 * smooth(2, TILE, depth) : 0;
-  const shore = shallow && depth < WATERLINE_DETAIL;
+  const tint = shallow * (1 - 0.17 * smooth(2, TILE, depth));
+  const shore = shallow > 0 && depth < WATERLINE_DETAIL;
   const ripple = shore ? Math.sin(x * 0.14 + y * 0.11) : 0;
-  const wash = shore ? (1 - smooth(1, 9, depth)) * 0.31 : 0;
+  const wash = shore ? (1 - smooth(1, 9, depth)) * 0.31 * shallow : 0;
   const foam = shore
     ? (1 - smooth(0.4, 2.5, Math.abs(depth - 3.8 - ripple * 1.55))) *
         (0.18 + 0.44 * smooth(-0.45, 0.8, Math.sin(x * 0.098 - y * 0.077) + ripple * 0.45))
       + (1 - smooth(0.4, 2.8, Math.abs(depth - 13 - ripple * 3))) * Math.max(0, ripple) * 0.23
     : 0;
-  dst[offset] = mix(mix(sea.data[src]! + 41 * tint, 161, wash), 223, foam);
-  dst[offset + 1] = mix(mix(sea.data[src + 1]! + 71 * tint, 151, wash), 247, foam);
-  dst[offset + 2] = mix(mix(sea.data[src + 2]! + 38 * tint, 114, wash), 237, foam);
+  dst[offset] = mix(mix(sea.data[src]! + 41 * tint, 161, wash), 223, foam * shallow);
+  dst[offset + 1] = mix(mix(sea.data[src + 1]! + 71 * tint, 151, wash), 247, foam * shallow);
+  dst[offset + 2] = mix(mix(sea.data[src + 2]! + 38 * tint, 114, wash), 237, foam * shallow);
   dst[offset + 3] = 255;
 }
 
