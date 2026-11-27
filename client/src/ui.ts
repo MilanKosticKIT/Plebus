@@ -39,6 +39,7 @@ import {
   type Trader,
   type World,
   TECHS,
+  BUILDING_TEXT,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
@@ -170,25 +171,6 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
     about: `The library opens at ${LIBRARY_RESIDENTS} residents: it raises the level limit of your buildings and researches workshops, the harbor market and the caravan post.`,
   },
 ];
-
-export const BUILDING_TEXT: Record<BuildingType, string> = {
-  woodcutter: 'Wood for building and upgrading.',
-  quarry: 'Stone for building and upgrading.',
-  fishery: 'Fish for your houses.',
-  farm: 'Bread for your houses.',
-  house: 'Home for your residents. They eat fish or bread and pay money.',
-  warehouse: 'More room for every good.',
-  library: 'Each level lets ordinary buildings go two levels higher and opens new research.',
-  harbor: 'A trader ship calls every few minutes: buy what you lack, sell what you have too much of.',
-  caravan: 'The same trader by land, for towns away from the sea: smaller budget, half the goods. You choose which post the trader visits.',
-  sawmill: 'Boards for upgrades from level 3.',
-  mine: 'Iron for the smithy and the window workshop.',
-  smithy: 'Nails for upgrades from level 5.',
-  papermill: 'Paper for the later research.',
-  brickworks: 'Roof tiles for upgrades from level 7.',
-  glassworks: 'Glass for the window workshop.',
-  windowworks: 'Windows for upgrades from level 9.',
-};
 
 const NEEDS: Partial<Record<string, string>> = { mountain: 'Next to mountains', water: 'Next to water' };
 const needsOf = (type: BuildingType) => (type === 'harbor' ? 'On the shore' : NEEDS[REQUIRED_NEIGHBOR[type] ?? '']);
@@ -398,7 +380,8 @@ export type PanelAction =
   | 'priority'
   | 'fullCut'
   | 'plant'
-  | 'reserves';
+  | 'reserves'
+  | 'help';
 
 const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
 
@@ -546,7 +529,7 @@ export function renderPanel(
     actions = `<div class="actions">${upgrade}${extra}<button class="action danger" data-action="demolish">${confirmDemolish ? `${TOUCH ? 'Tap' : 'Click'} again to demolish` : 'Demolish'}</button></div>`;
   }
   const html = `
-    <h2>${BUILDING_NAMES[b.type]} · Level ${b.level}/${maxLevel(b.type)}</h2>
+    <h2>${BUILDING_NAMES[b.type]} · Level ${b.level}/${maxLevel(b.type)}<button type="button" class="help-link" data-action="help" title="${BUILDING_NAMES[b.type]} in the encyclopedia" aria-label="${BUILDING_NAMES[b.type]} in the encyclopedia">?</button></h2>
     <div class="owner"><span class="dot" style="background:${owner.color}"></span>${escapeHtml(owner.name)}${mine ? ' (you)' : ''}</div>
     <dl>${rows}</dl>${actions}`;
   setHtml(panel, html);

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ServerMessage } from '../../shared/src/index.ts';
 import { GameServer, parseClientMessage } from './game-server.ts';
@@ -61,7 +61,8 @@ const http = createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, game: game !== undefined }));
     return;
   }
-  let file = normalize(join(CLIENT_DIR, urlPath === '/' ? 'index.html' : urlPath));
+  // A folder (the encyclopedia at /manual/) serves its index.html.
+  let file = normalize(join(CLIENT_DIR, urlPath.endsWith('/') ? `${urlPath}index.html` : urlPath));
   if (!file.startsWith(CLIENT_DIR + sep)) {
     res.writeHead(404).end();
     return;
@@ -69,7 +70,12 @@ const http = createServer(async (req, res) => {
   let body: Buffer;
   try {
     body = await readFile(file);
-  } catch {
+  } catch (err) {
+    // /manual without the slash: relative links in the pages need it.
+    if ((err as NodeJS.ErrnoException).code === 'EISDIR') {
+      res.writeHead(301, { Location: `/${relative(CLIENT_DIR, file).split(sep).join('/')}/` }).end();
+      return;
+    }
     file = join(CLIENT_DIR, 'index.html');
     body = await readFile(file).catch(() => Buffer.from('Client not built. Run: npm run build'));
   }

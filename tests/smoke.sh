@@ -21,4 +21,6 @@ done
 
 get /api/health | grep >/dev/null '"ok":true' || { echo "health: unexpected answer"; exit 1; }
 get / | grep -i >/dev/null '<html' || { cat "$tmp/log"; echo "client page not served (npm run build?)"; exit 1; }
+get /manual/ | grep >/dev/null 'Plebus encyclopedia' || { echo "encyclopedia not served (manual/build.ts)"; exit 1; }
+get /manual/building-harbor.html | grep >/dev/null 'Harbor market' || { echo "encyclopedia building page missing"; exit 1; }
 echo ok

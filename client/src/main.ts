@@ -610,6 +610,7 @@ $('login-back').addEventListener('click', () => {
 
 function act(action: PanelAction): void {
   const b = selected();
+  if (action === 'help') return b ? openHelp(`building-${b.type}.html`) : undefined;
   if (!b || b.owner !== myId) return;
   if (action === 'research' || action === 'market') return openBook(action);
   if (action === 'reserves') return openStats();
@@ -756,6 +757,38 @@ function closeMenu(): void {
 }
 
 $('menu-btn').addEventListener('click', openMenu);
+
+// --- Encyclopedia (manual/build.ts, served at /manual/) ------------------------------
+
+const helpFrame = $<HTMLIFrameElement>('help-frame');
+const helpOpen = () => !$('help').hidden;
+
+function openHelp(page = ''): void {
+  // Keep the page the player was reading unless a particular one is asked for.
+  if (page || !helpFrame.getAttribute('src')) helpFrame.src = `manual/${page || 'index.html'}`;
+  $('help').hidden = false;
+}
+
+function closeHelp(): void {
+  $('help').hidden = true;
+  helpFrame.blur();
+}
+
+$('help-btn').addEventListener('click', () => openHelp());
+$('main-help').addEventListener('click', () => openHelp());
+$('help-close').addEventListener('click', closeHelp);
+// Esc inside the pages closes the overlay as well (same origin).
+helpFrame.addEventListener('load', () => {
+  helpFrame.contentWindow?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.value)) closeHelp();
+  });
+});
+window.addEventListener('keydown', (e) => {
+  if (helpOpen() && e.key === 'Escape') {
+    e.stopImmediatePropagation();
+    closeHelp();
+  }
+}, true);
 $('menu-close').addEventListener('click', closeMenu);
 $('menu-load').addEventListener('click', () => openLoad('menu'));
 $('menu-main').addEventListener('click', () => {
@@ -771,6 +804,7 @@ $('save-form').addEventListener('submit', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (screen !== 'game' || !myId || (e.target as HTMLElement).tagName === 'INPUT') return;
+  if (helpOpen()) return;
   if (!$('menu').hidden) {
     if (e.key === 'Escape') closeMenu();
     return;
@@ -787,6 +821,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'r' || e.key === 'R') return openBook('research');
   if (e.key === 'm' || e.key === 'M') return openBook('market');
   if (e.key === 's' || e.key === 'S') return openStats();
+  if (e.key === 'e' || e.key === 'E') return openHelp();
   const type = /^[1-9]$/.test(e.key) ? BUILDING_TYPES[Number(e.key) - 1] : undefined;
   if (type) {
     closeBuildMenu();

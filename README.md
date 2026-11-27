@@ -44,6 +44,7 @@ To delete everything including saves: `docker compose down -v`.
 | Drag, mouse wheel, `+` `-` | Pan, zoom; `H` centres on your buildings |
 | `S` | Statistics: production and use per resource, every player |
 | `R` / `M` | Research book of your library / market of your harbor |
+| `E`, book button, `?` in a panel | Encyclopedia: every building, good and research with numbers and charts |
 | Touch | Tap shows the spot, a second tap or Build places it; drag and pinch to pan and zoom |
 
 ## Rules
@@ -115,7 +116,7 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 | Feature branch, merge request to `develop` | node (typecheck, tests, build, smoke), shellcheck, build; ui-test by hand |
 | Merged into `develop` | plus `release-dev` (tag `develop-<pipeline>-<sha>`, Flux deploys it to dev) |
 | Merge request to `main` | node, shellcheck, build, **ui-test** |
-| Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it to prod) |
+| Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it to prod), then `version` |
 
 | | |
 | --- | --- |
@@ -126,6 +127,21 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 `ui-test` drives the built image in real browser engines (`tests/ui.sh`, about 1.5 min): iPhone 17 Pro Max
 portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locally:
 `npm run build && docker build -t plebus:local . && APP_IMAGE=plebus:local sh tests/ui.sh`, screenshots in `ui-shots/`.
+
+### Versions and releases
+
+`package.json` holds the version (`x.y.z`), `CHANGELOG.md` a section `## x.y.z – date` for it (the node job
+checks that). To release, bump both in the merge request into `develop`; when that reaches `main` and prod
+runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the GitLab release with the
+changelog section. Minor and major releases (`x.y.0`) also get the encyclopedia as a zip (the job's artifact,
+kept for good) and a link to it in the game. A merge into `main` without a new version releases nothing.
+
+### Encyclopedia
+
+`manual/build.ts` writes static pages into `client/dist/manual/` as part of `npm run build`: buildings,
+goods, production chains, residents and food, research tree, trade, forestry and an economy guide. Every
+number, table and chart is computed from `shared/src/config.ts`, so the pages follow each balancing change.
+The game shows them in an overlay (`/manual/`); pictures come from the same atlases (`client/src/atlas.ts`).
 
 Roll back: pin the old tag in infra/gitops `apps/plebus/deployment.yaml` (dev: `apps/plebus-dev/`). Anyone who
 can reach the page may start, load and save games, so it stays off the internet.
@@ -185,3 +201,5 @@ npm run typecheck
 - `server/` – Node WebSocket server; owns the running game, runs the simulation 5× per second, keeps the running
   game in `current.json` (every 10 s) and saves in `saves/`
 - `client/` – PixiJS map and HTML/CSS interface
+- `manual/` – the encyclopedia generator (`node manual/build.ts [out-dir]`)
+- `ci/release.ts` – tag and GitLab release of a new version
