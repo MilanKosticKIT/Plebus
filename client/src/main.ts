@@ -11,6 +11,7 @@ import {
   economy,
   population,
   storageCapacity,
+  terrainAt,
   type Building,
   type BuildingType,
   type GameSettings,
@@ -133,7 +134,10 @@ const scene = await Scene.create($('stage'), {
     }
     const b = buildingAt(world, x, y);
     const owner = b && world.players.find((p) => p.id === b.owner);
-    showTip(b && owner ? `${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}` : undefined, clientX, clientY);
+    if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
+    const terrain = terrainAt(world, x, y);
+    const water = terrain === 'shallow' ? 'Shallow water' : terrain === 'ocean' ? 'Deep water' : undefined;
+    showTip(water, clientX, clientY);
   },
 });
 
