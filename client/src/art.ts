@@ -33,6 +33,8 @@ const BUILDING_ATLAS: Record<BuildingType, { url: string; row: number; perLevel?
   sawmill: { url: workshopsAtlasUrl, row: 1 },
   smithy: { url: workshopsAtlasUrl, row: 2 },
   harbor: { url: workshopsAtlasUrl, row: 3, perLevel: true },
+  // No picture of its own yet (Entwurf has none): the market stalls of the harbor without the quay.
+  caravan: { url: workshopsAtlasUrl, row: 3, perLevel: true },
   brickworks: { url: kilnsAtlasUrl, row: 0 },
   glassworks: { url: kilnsAtlasUrl, row: 1 },
   windowworks: { url: windowworksAtlasUrl, row: 0 },
