@@ -64,7 +64,7 @@ function edgeFalloff(type: MapType, x: number, y: number, width: number, height:
 }
 
 /**
- * Generates the terrain for a map type: grassland with mountain ranges and,
+ * Generates the terrain for a map type: grassland with forests and mountain ranges and,
  * depending on the type, ocean around it, a coast on one side, lakes or small ponds.
  * The same arguments always give the same map.
  */
@@ -75,6 +75,8 @@ export function generateMap(width: number, height: number, seed: number, type: M
   const elevation = fractalNoise(width, height, 12 * scale, random);
   const ridges = fractalNoise(width, height, 10 * scale, random);
   const side = Math.floor(random() * 4);
+  // Sample after the coast direction so existing seeds keep their water and mountains.
+  const woodland = fractalNoise(width, height, 8 * scale, random);
   const water = WATER_LEVEL[type];
   const tiles: Terrain[] = [];
   for (let y = 0; y < height; y++) {
@@ -84,6 +86,7 @@ export function generateMap(width: number, height: number, seed: number, type: M
       const ridge = 1 - Math.abs(ridges[i]! * 2 - 1);
       if (e < water) tiles.push('ocean');
       else if (ridge > 0.92 && e > Math.max(water + 0.1, 0.42)) tiles.push('mountain');
+      else if (woodland[i]! > 0.59) tiles.push('forest');
       else tiles.push('grass');
     }
   }

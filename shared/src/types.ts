@@ -1,4 +1,4 @@
-export type Terrain = 'ocean' | 'mountain' | 'grass';
+export type Terrain = 'ocean' | 'mountain' | 'grass' | 'forest';
 
 export type Resource = 'wood' | 'stone' | 'fish' | 'bread' | 'money';
 export const RESOURCES: readonly Resource[] = ['wood', 'stone', 'fish', 'bread', 'money'];
