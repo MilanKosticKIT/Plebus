@@ -93,6 +93,23 @@ node:
     paths: [client/dist/, node_modules/ws/]
     expire_in: 1 day
 
+# Balancing simulator (sim/): the bot plays every map type and start amount with 5 seeds for
+# two game hours; summary.md (also in the log), report.json and a CSV timeline per game as
+# artifact. A button on every pipeline. The short check with fixed seeds is part of npm test.
+balance-report:
+  stage: test
+  image: node:24.22.3-alpine
+  needs: []
+  interruptible: true
+  rules:
+    - when: manual
+      allow_failure: true
+  script:
+    - node --disable-warning=ExperimentalWarning sim/cli.ts --seeds 1-5 --minutes 120 --out sim-report
+  artifacts:
+    paths: [sim-report/]
+    expire_in: 30 days
+
 shellcheck:
   stage: test
   image: koalaman/shellcheck-alpine:v0.10.0

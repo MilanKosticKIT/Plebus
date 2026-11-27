@@ -65,11 +65,11 @@ const MAP = [
 function setup(): { world: World; player: Player } {
   const world = worldFrom(MAP);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
-  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 1000, boards: 100, nails: 100, tiles: 100, windows: 100, paper: 100 };
+  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 20000, boards: 500, nails: 500, tiles: 500, windows: 500, paper: 100 };
   return { world, player };
 }
 
-/** A player who reached 100 residents once and owns a library of this level. */
+/** A player who reached the library's residents once and owns a library of this level. */
 function withLibrary(level: number) {
   const { world, player } = setup();
   player.libraryOpen = true;
@@ -79,11 +79,11 @@ function withLibrary(level: number) {
 }
 
 describe('library', () => {
-  it('opens at 100 residents and stays open', () => {
+  it('opens at 50 residents and stays open', () => {
     const { world, player } = setup();
-    expect(buildLock(world, player, 'library')).toBe('Needs 100 residents');
+    expect(buildLock(world, player, 'library')).toBe('Needs 50 residents');
     for (let i = 0; i < 5; i++) expect(build(world, 'p1', 'house', 2 * i, 4)).toEqual({ ok: true });
-    for (const b of world.buildings) (b as House).residents = 20;
+    for (const b of world.buildings) (b as House).residents = 10;
     advance(world, 1);
     expect(player.libraryOpen).toBe(true);
     world.buildings = [];
@@ -116,7 +116,8 @@ describe('library', () => {
   it('costs building materials on every upgrade', () => {
     expect(costFor('house', 2)).toEqual({ wood: 5, stone: 5, boards: 2 });
     expect(costFor('house', 3)).toEqual({ wood: 10, stone: 10, boards: 3, nails: 2 });
-    expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70 });
+    expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70, money: 600, boards: 40 });
+    expect(costFor('library', 5)).toEqual({ wood: 155, stone: 125, money: 6000, boards: 100, nails: 80, tiles: 60, windows: 30 });
     expect(costFor('harbor', 3)).toEqual(HARBOR_LEVELS[3]!.cost);
   });
 });

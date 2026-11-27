@@ -105,6 +105,8 @@ interface BuildingBase {
   x: number;
   y: number;
   level: number;
+  /** The owner could not pay this building's last upkeep; a producer stands still until paid. */
+  unpaid?: boolean;
 }
 
 export interface Producer extends BuildingBase {
@@ -276,6 +278,8 @@ export interface World {
   winner: Winner | null;
   /** Forest cells that changed: felled, cleared, regrowing or planted. Key: cell index. */
   forest: Record<number, ForestCell>;
+  /** Time since buildings last cost upkeep. */
+  upkeepMs?: number;
 }
 
 export type Result = { ok: true } | { ok: false; error: string };

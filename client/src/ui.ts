@@ -40,6 +40,7 @@ import {
   type World,
   TECHS,
   BUILDING_TEXT,
+  upkeepPerMinute,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
@@ -418,6 +419,7 @@ export type PanelAction =
   | 'help';
 
 const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
+const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>';
 
 function describe(world: World, b: Building, capacity: number, owner: Player): [string, string][] {
   if (b.type === 'library') {
@@ -451,7 +453,9 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
   if (b.type === 'woodcutter') {
     const status = b.paused
       ? 'Paused'
-      : b.plantingMs
+      : b.unpaid
+        ? UNPAID
+        : b.plantingMs
         ? `<span class="status-good">Planting trees, ${Math.ceil(b.plantingMs / 1000)} s</span>`
         : b.blocked
           ? '<span class="status-bad">Storage full</span>'
@@ -493,7 +497,9 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     .map(([r]) => RESOURCE_NAMES[r].toLowerCase());
   const status = b.paused
     ? 'Paused'
-    : b.blocked
+    : b.unpaid
+      ? UNPAID
+      : b.blocked
       ? '<span class="status-bad">Storage full</span>'
       : b.starved
         ? `<span class="status-bad">Waiting for ${missing.join(' and ') || 'ingredients'}</span>`
@@ -523,7 +529,11 @@ export function renderPanel(
   }
   panel.hidden = false;
   const mine = me?.id === owner.id;
-  const rows = describe(world, b, capacity, owner)
+  const upkeep = upkeepPerMinute(b.type, b.level);
+  const upkeepRow: [string, string][] = upkeep
+    ? [['Upkeep', `${formatAmount(upkeep)} ${RESOURCE_ICONS.money} / min${isProducer(b) && b.paused ? ' (none while paused)' : ''}`]]
+    : [];
+  const rows = [...describe(world, b, capacity, owner), ...upkeepRow]
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
     .join('');
   let actions = '';
@@ -639,6 +649,7 @@ export function renderStats(players: Player[], shown: Player, myId: string | und
     e.starved ? `${e.starved} waiting for ingredients` : '',
     e.paused ? `${e.paused} paused` : '',
     e.hungry ? `${e.hungry} ${e.hungry === 1 ? 'house' : 'houses'} hungry` : '',
+    e.unpaid ? `${e.unpaid} unpaid: no money for upkeep` : '',
   ].filter(Boolean);
   const status = problems.length
     ? problems.map((p) => `<span class="chip status-bad">${p}</span>`).join('')
@@ -674,7 +685,7 @@ export function renderStats(players: Player[], shown: Player, myId: string | und
     $('stats-reserves'),
     mine
       ? `<h3>Reserves</h3>
-         <p class="hint">Workshops, planting trees and auto-sell leave this much in store. Your own building, research and sales may still use it.</p>
+         <p class="hint">Auto-sell never sells below this. Workshops, planting, building and research may use everything; you can still sell by hand.</p>
          <div class="reserves">${goodsKept
            .map(
              (r) => `<label title="${RESOURCE_NAMES[r]}">${RESOURCE_ICONS[r]}<span>${RESOURCE_NAMES[r]}</span>

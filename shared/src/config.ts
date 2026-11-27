@@ -29,8 +29,10 @@ export const MAP_SIZES: Record<MapSize, { width: number; height: number }> = {
   huge: { width: 384, height: 240 },
 };
 
-/** Starting wood, stone and money; also the storage per resource before warehouses. */
+/** Starting wood and stone; also the storage per resource before warehouses. */
 export const START_AMOUNTS: Record<StartLevel, number> = { little: 50, middle: 75, much: 100 };
+/** Starting money: more than wood and stone, since every building costs upkeep. */
+export const START_MONEY: Record<StartLevel, number> = { little: 150, middle: 225, much: 300 };
 export const START_FOOD = 5;
 export const SPEEDS: readonly Speed[] = [1, 2, 5];
 
@@ -64,7 +66,7 @@ export const EMPTY_STOCK: Stock = {
 
 export function startStock(start: StartLevel): Stock {
   const amount = START_AMOUNTS[start];
-  return { ...EMPTY_STOCK, wood: amount, stone: amount, fish: START_FOOD, bread: START_FOOD, money: amount };
+  return { ...EMPTY_STOCK, wood: amount, stone: amount, fish: START_FOOD, bread: START_FOOD, money: START_MONEY[start] };
 }
 
 // --- Houses, food, storage -----------------------------------------------------
@@ -79,6 +81,39 @@ export const MONEY_PER_RESIDENT = 0.5;
 /** Money multiplier when a house is fed with both fish and bread. */
 export const BOTH_FOODS_MULTIPLIER = 1.5;
 export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
+
+// --- Upkeep -----------------------------------------------------------------------
+
+/** Buildings cost upkeep this often, in the rhythm of the meals. */
+export const UPKEEP_INTERVAL_MS = 30_000;
+
+/**
+ * Money per minute a building costs for each of its levels (level 3 costs three times as
+ * much). Houses cost nothing: their residents pay. Paused producers cost nothing either.
+ */
+export const UPKEEP_PER_LEVEL: Record<BuildingType, number> = {
+  woodcutter: 1,
+  quarry: 1,
+  fishery: 1,
+  farm: 1,
+  house: 0,
+  warehouse: 1,
+  sawmill: 2,
+  mine: 2,
+  smithy: 2,
+  papermill: 2,
+  brickworks: 3,
+  glassworks: 3,
+  windowworks: 3,
+  library: 5,
+  harbor: 3,
+  caravan: 2,
+};
+
+/** Money per minute a building of this level costs. */
+export function upkeepPerMinute(type: BuildingType, level: number): number {
+  return UPKEEP_PER_LEVEL[type] * level;
+}
 
 export function houseCapacity(level: number): number {
   return level * HOUSE_RESIDENTS_PER_LEVEL;
@@ -186,7 +221,7 @@ export const MATERIAL_SURCHARGE: Record<number, Cost> = {
 // --- Library and research -------------------------------------------------------------
 
 /** Residents a player needs once before the library can be built. */
-export const LIBRARY_RESIDENTS = 100;
+export const LIBRARY_RESIDENTS = 50;
 /**
  * The highest level of ordinary buildings by library level (index 0: no library yet).
  * Library levels 1 to 4 each allow one more level, together with the research of the
@@ -206,11 +241,14 @@ export interface LibraryLevel {
 }
 
 export const LIBRARY_LEVELS: Record<number, LibraryLevel> = {
-  1: { cost: { wood: 65, stone: 60 }, material: 'Boards' },
-  2: { cost: { wood: 80, stone: 70 }, material: 'Nails' },
-  3: { cost: { wood: 105, stone: 85 }, material: 'Roof tiles' },
-  4: { cost: { wood: 130, stone: 105 }, material: 'Glass · windows' },
-  5: { cost: { wood: 155, stone: 125 }, material: 'Improvements' },
+  // From level 2 on, each library level also costs the materials the levels before it brought,
+  // a few minutes of a level 1 workshop each (more than the base storage: warehouses needed),
+  // and money that grows steeply with the town's income.
+  1: { cost: { wood: 65, stone: 60, money: 200 }, material: 'Boards' },
+  2: { cost: { wood: 80, stone: 70, money: 600, boards: 40 }, material: 'Nails' },
+  3: { cost: { wood: 105, stone: 85, money: 1500, boards: 60, nails: 40 }, material: 'Roof tiles' },
+  4: { cost: { wood: 130, stone: 105, money: 3000, boards: 80, nails: 60, tiles: 40 }, material: 'Glass · windows' },
+  5: { cost: { wood: 155, stone: 125, money: 6000, boards: 100, nails: 80, tiles: 60, windows: 30 }, material: 'Improvements' },
 };
 export const LIBRARY_MAX_LEVEL = 5;
 
@@ -235,65 +273,66 @@ export interface Tech {
   unlocks: { building: BuildingType } | { harbor: number } | { caravan: number } | { improvement: Improvement };
 }
 
+/** Research costs money that grows steeply with the library level it needs: 150, 400, 900, 1800, 3500. */
 export const TECHS: Record<TechId, Tech> = {
-  coastalTrade: { library: 1, cost: { wood: 30, stone: 20 }, unlocks: { harbor: 1 } },
-  sawmill: { library: 1, cost: { wood: 24, stone: 16 }, unlocks: { building: 'sawmill' } },
-  quay: { library: 2, requires: 'coastalTrade', cost: { wood: 36, stone: 28 }, unlocks: { harbor: 2 } },
-  mine: { library: 2, cost: { wood: 32, stone: 24 }, unlocks: { building: 'mine' } },
-  smithy: { library: 2, requires: 'mine', cost: { wood: 36, stone: 30 }, unlocks: { building: 'smithy' } },
-  papermill: { library: 2, cost: { wood: 26, stone: 18 }, unlocks: { building: 'papermill' } },
-  storageQuay: { library: 3, requires: 'quay', cost: { wood: 48, stone: 36 }, unlocks: { harbor: 3 } },
+  coastalTrade: { library: 1, cost: { wood: 30, stone: 20, money: 150 }, unlocks: { harbor: 1 } },
+  sawmill: { library: 1, cost: { wood: 24, stone: 16, money: 150 }, unlocks: { building: 'sawmill' } },
+  quay: { library: 2, requires: 'coastalTrade', cost: { wood: 36, stone: 28, money: 400 }, unlocks: { harbor: 2 } },
+  mine: { library: 2, cost: { wood: 32, stone: 24, money: 400 }, unlocks: { building: 'mine' } },
+  smithy: { library: 2, requires: 'mine', cost: { wood: 36, stone: 30, money: 400 }, unlocks: { building: 'smithy' } },
+  papermill: { library: 2, cost: { wood: 26, stone: 18, money: 400 }, unlocks: { building: 'papermill' } },
+  storageQuay: { library: 3, requires: 'quay', cost: { wood: 48, stone: 36, money: 900 }, unlocks: { harbor: 3 } },
   brickworks: {
     library: 3,
-    cost: { wood: 42, stone: 34, money: 18, paper: 2 },
+    cost: { wood: 42, stone: 34, money: 900, paper: 2 },
     unlocks: { building: 'brickworks' },
   },
   tradingPost: {
     library: 4,
     requires: 'storageQuay',
-    cost: { wood: 60, stone: 48, money: 22, paper: 3 },
+    cost: { wood: 60, stone: 48, money: 1800, paper: 3 },
     unlocks: { harbor: 4 },
   },
   glassworks: {
     library: 4,
-    cost: { wood: 54, stone: 44, money: 24, paper: 3 },
+    cost: { wood: 54, stone: 44, money: 1800, paper: 3 },
     unlocks: { building: 'glassworks' },
   },
   windowworks: {
     library: 4,
     requires: 'glassworks',
-    cost: { wood: 48, stone: 38, money: 28, paper: 4 },
+    cost: { wood: 48, stone: 38, money: 1800, paper: 4 },
     unlocks: { building: 'windowworks' },
   },
   merchantGuild: {
     library: 5,
     requires: 'tradingPost',
-    cost: { wood: 75, stone: 60, money: 35, paper: 5 },
+    cost: { wood: 75, stone: 60, money: 3500, paper: 5 },
     unlocks: { harbor: 5 },
   },
-  caravanPost: { library: 1, cost: { wood: 32, stone: 24 }, unlocks: { caravan: 1 } },
-  caravanRoutes: { library: 2, requires: 'caravanPost', cost: { wood: 42, stone: 32 }, unlocks: { caravan: 2 } },
+  caravanPost: { library: 1, cost: { wood: 32, stone: 24, money: 150 }, unlocks: { caravan: 1 } },
+  caravanRoutes: { library: 2, requires: 'caravanPost', cost: { wood: 42, stone: 32, money: 400 }, unlocks: { caravan: 2 } },
   caravanserai: {
     library: 3,
     requires: 'caravanRoutes',
-    cost: { wood: 54, stone: 42, money: 18, paper: 2 },
+    cost: { wood: 54, stone: 42, money: 900, paper: 2 },
     unlocks: { caravan: 3 },
   },
   tradeLeague: {
     library: 4,
     requires: 'caravanserai',
-    cost: { wood: 66, stone: 52, money: 26, paper: 3 },
+    cost: { wood: 66, stone: 52, money: 1800, paper: 3 },
     unlocks: { caravan: 4 },
   },
   caravanGuild: {
     library: 5,
     requires: 'tradeLeague',
-    cost: { wood: 75, stone: 60, money: 35, paper: 5 },
+    cost: { wood: 75, stone: 60, money: 3500, paper: 5 },
     unlocks: { caravan: 5 },
   },
   replanting: {
     library: 5,
-    cost: { wood: 50, stone: 30, money: 30, paper: 4, windows: 2 },
+    cost: { wood: 50, stone: 30, money: 3500, paper: 4, windows: 2 },
     unlocks: { improvement: 'replanting' },
   },
 };

@@ -167,8 +167,11 @@ describe('woodcutter and forest', () => {
     expect(reforest(world, 'p1', 1, 5, 0).ok).toBe(false); // out of reach
     expect(reforest(world, 'p1', 1, 4, 0)).toEqual({ ok: false, error: "Out of the woodcutter's reach" });
     expect(reforest(world, 'p1', 1, 1, 1)).toEqual({ ok: false, error: "Out of the woodcutter's reach" }); // own footprint
-    setReserve(world, 'p1', 'wood', 5);
-    expect(reforest(world, 'p1', 1, 2, 0)).toEqual({ ok: false, error: 'Not enough wood above your reserve' });
+    setReserve(world, 'p1', 'wood', 5); // the reserve does not stop planting
+    expect(reforest(world, 'p1', 1, 2, 0)).toEqual({ ok: true });
+    player.stock.wood = 0;
+    (world.buildings[0] as Producer).plantingMs = 0;
+    expect(reforest(world, 'p1', 1, 3, 0)).toEqual({ ok: false, error: 'Not enough wood' });
   });
 });
 
@@ -204,7 +207,7 @@ describe('replanting (library 5)', () => {
     expect(woodAt(world, planted[0]!)).toBe(4);
   });
 
-  it('does not plant when switched off, or without wood above the reserve', () => {
+  it('does not plant when switched off, or without wood', () => {
     const { world, player } = setup(['....', '....', '....']);
     build(world, 'p1', 'woodcutter', 0, 0);
     player.research.push('replanting');
@@ -212,10 +215,10 @@ describe('replanting (library 5)', () => {
     advance(world, 1_000);
     expect((world.buildings[0] as Producer).plantingMs).toBeFalsy();
     toggleAutoPlant(world, 'p1', 1);
-    setReserve(world, 'p1', 'wood', 3);
+    player.stock.wood = 0;
     advance(world, 1_000);
     expect((world.buildings[0] as Producer).plantingMs).toBeFalsy();
-    setReserve(world, 'p1', 'wood', 0);
+    player.stock.wood = 3;
     advance(world, 1_000);
     expect((world.buildings[0] as Producer).plantingMs).toBeGreaterThan(0);
     expect(player.stock.wood).toBe(2);
@@ -243,7 +246,7 @@ const TOWN = [
 function town(libraryLevel: number) {
   const world = worldFrom(TOWN);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
-  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 1000, boards: 100, nails: 100, tiles: 100, windows: 100, paper: 100 };
+  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 20000, boards: 500, nails: 500, tiles: 500, windows: 500, paper: 100 };
   player.libraryOpen = true;
   build(world, 'p1', 'library', 2, 0);
   for (let l = 1; l < libraryLevel; l++) upgrade(world, 'p1', 1);
@@ -251,18 +254,14 @@ function town(libraryLevel: number) {
 }
 
 describe('storage reserves', () => {
-  it('keeps workshops from using the reserve', () => {
+  it('does not hold back workshops: the reserve only protects against selling', () => {
     const { world, player } = town(2);
     research(world, 'p1', 'sawmill');
     build(world, 'p1', 'sawmill', 4, 2);
     player.stock.wood = 5;
     player.stock.boards = 0;
-    expect(setReserve(world, 'p1', 'wood', 4)).toEqual({ ok: true });
+    expect(setReserve(world, 'p1', 'wood', 50)).toEqual({ ok: true });
     advance(world, 8_000);
-    expect(player.stock).toMatchObject({ wood: 5, boards: 0 });
-    expect((world.buildings[1] as Producer).starved).toBe(true);
-    setReserve(world, 'p1', 'wood', 3);
-    advance(world, 1);
     expect(player.stock).toMatchObject({ wood: 3, boards: 1 });
   });
 
