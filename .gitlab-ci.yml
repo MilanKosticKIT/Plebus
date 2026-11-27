@@ -1,8 +1,15 @@
 # plebus pipeline: test, build the image once, hand it to Flux in the k3s cluster.
 #
-#   merge request → main    test → build → ui-test                 (nothing deploys)
-#   merged into main        test → build → ui-test → release       https://plebus.milan-kostic.ch
-#   any other branch        test → build → ui-test
+#   merge request → develop   test → build                            (nothing deploys)
+#   merged into develop       test → build → release-dev              https://plebus-dev.milan-kostic.ch
+#   merge request → main      test → build → ui-test                  full check before the merge
+#   merged into main          test → build → ui-test → release        https://plebus.milan-kostic.ch
+#   any other branch          test → build (ui-test by hand)
+#
+# Work goes feature branch → MR into develop (dev shows it) → MR develop into main.
+# The browser test (ui-test, a few minutes) runs for everything that goes into main;
+# on other branches it can be started by hand. Keep develop and main protected, and
+# "Pipelines must succeed" on, so an MR into main merges only after the full run.
 #
 # Every job runs in the k3s cluster (tags: [k3s], one pod per job), none on the NUC.
 # Nothing here talks to the cluster either: release gives the tested image a tag
@@ -14,10 +21,12 @@
 # so the image builds take that job's artifacts. ui-test then drives the built image
 # in real browser engines before anything is released.
 
+# develop and main always get their branch pipeline, since that is where they deploy;
+# an open develop → main MR must not stop dev from following develop.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_COMMIT_BRANCH
@@ -26,6 +35,8 @@ stages: [test, build, release]
 
 variables:
   APP_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  # The branch dev follows. Prod follows the default branch, main.
+  DEV_BRANCH: develop
 
 default:
   tags: [k3s]
@@ -93,10 +104,16 @@ build:
 # Browser test of the built image (tests/ui.sh): iPhone 17 Pro Max portrait and landscape,
 # 1080p in Firefox and WebKit. The image runs as a service in the job's pod, so the
 # browsers reach it on 127.0.0.1:8080; the screenshots are kept as an artifact.
+# Always for main and MRs into main; elsewhere a manual button.
 ui-test:
   stage: build
   needs: [build]
   interruptible: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+    - when: manual
+      allow_failure: true
   # Playwright's image and the npm package must have the same version (tests/ui.sh).
   image: mcr.microsoft.com/playwright:v1.50.0-noble
   services:
@@ -113,22 +130,36 @@ ui-test:
 
 # --- release -------------------------------------------------------------------
 
-# The tested image again under main-<pipeline>-<sha> (all layers come from the cache),
-# then Flux is told to look now. Without FLUX_IMAGE_HOOK (group variable) Flux finds
-# the tag on its next scan, within 5 minutes.
-release:
+# The tested image again under <branch>-<pipeline>-<sha> (all layers come from the
+# cache), then Flux is told to look now. Flux follows main-* for prod (apps/plebus) and
+# develop-* for dev (apps/plebus-dev). Without FLUX_IMAGE_HOOK (group variable) Flux
+# finds the tag on its next scan, within 5 minutes.
+.release:
   extends: .buildkit
   stage: release
-  needs: [node, ui-test]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    - bk "$CI_REGISTRY_IMAGE:main-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA"
+    - bk "$CI_REGISTRY_IMAGE:$CI_COMMIT_BRANCH-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA"
     - |
       if [ -n "${FLUX_IMAGE_HOOK:-}" ]; then
         wget -q -O- --post-data='' "$FLUX_IMAGE_HOOK" >/dev/null && echo "--> Flux notified"
       fi
+
+release:
+  extends: .release
+  needs: [node, ui-test]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   environment:
     name: k3s
     url: https://plebus.milan-kostic.ch
   resource_group: plebus
+
+release-dev:
+  extends: .release
+  needs: [node, build]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH
+  environment:
+    name: dev
+    url: https://plebus-dev.milan-kostic.ch
+  resource_group: plebus-dev
