@@ -1,5 +1,5 @@
 import { Assets, Container, Rectangle, Sprite, Texture } from 'pixi.js';
-import type { Terrain } from '../../shared/src/index.ts';
+import { isWaterTerrain, type Terrain } from '../../shared/src/index.ts';
 import { TILE } from './art.ts';
 import meadowUrl from './assets/medieval-meadow.webp?url';
 import vegetationAtlasUrl from './assets/medieval-vegetation.webp?url';
@@ -90,7 +90,7 @@ export function drawTerrainChunk(
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
       const t = at(x, y);
-      if (t === 'ocean') continue;
+      if (isWaterTerrain(t)) continue;
       const px = x * TILE;
       const py = y * TILE;
       const h = hash(x, y);

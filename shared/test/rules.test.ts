@@ -17,9 +17,9 @@ import {
   type World,
 } from '../src/index.ts';
 
-/** Builds a world from rows: '.' grass, 'f' forest, '~' ocean, '^' mountain. */
+/** Builds a world from rows: '.' grass, 'f' forest, '~' ocean, '=' shallow, '^' mountain. */
 function worldFrom(rows: string[]): World {
-  const symbols: Record<string, Terrain> = { '.': 'grass', f: 'forest', '~': 'ocean', '^': 'mountain' };
+  const symbols: Record<string, Terrain> = { '.': 'grass', f: 'forest', '~': 'ocean', '=': 'shallow', '^': 'mountain' };
   const tiles = rows.flatMap((row) => [...row].map((c) => symbols[c]!));
   const settings = { seed: 0, mapType: 'island', mapSize: 'small', start: 'little', peopleGoal: 0, goldGoal: 0 } as const;
   return {
@@ -118,8 +118,9 @@ describe('placement', () => {
     expect(build(world, 'p1', 'quarry', 2, 2)).toEqual({ ok: false, error: 'A quarry must touch mountains' }); // corner only
   });
 
-  it('needs a fishery to share an edge with the ocean', () => {
-    const { world } = setup();
+  it.each(['~', '='])('needs a fishery to share an edge with water (%s)', (water) => {
+    const { world } = setup(MAP.map((row) => row.replaceAll('~', water)));
+    expect(build(world, 'p1', 'house', 7, 0).ok).toBe(false);
     expect(build(world, 'p1', 'fishery', 6, 0)).toEqual({ ok: true });
     expect(build(world, 'p1', 'fishery', 3, 3)).toEqual({ ok: false, error: 'A fishery must touch water' });
   });

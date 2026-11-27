@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { generateMap, type MapType } from '../src/index.ts';
+import { generateMap, isWaterTerrain, type MapType, type Terrain } from '../src/index.ts';
 
 const W = 128;
 const H = 80;
 const share = (tiles: string[], t: string) => tiles.filter((x) => x === t).length / tiles.length;
+const waterShare = (tiles: Terrain[]) => tiles.filter(isWaterTerrain).length / tiles.length;
 
 describe('map generator', () => {
   it('gives the same map for the same seed and type', () => {
@@ -25,17 +26,34 @@ describe('map generator', () => {
         const tiles = generateMap(W, H, seed, type);
         expect(share(tiles, 'grass') + share(tiles, 'forest')).toBeGreaterThan(minBuildable);
         expect(share(tiles, 'forest')).toBeGreaterThan(0.03);
-        expect(share(tiles, 'ocean')).toBeGreaterThan(minWater);
-        expect(share(tiles, 'ocean')).toBeLessThan(maxWater);
+        expect(waterShare(tiles)).toBeGreaterThan(minWater);
+        expect(waterShare(tiles)).toBeLessThan(maxWater);
         expect(share(tiles, 'mountain')).toBeGreaterThan(minMountain);
       }
     },
   );
 
+  it('marks water next to land as shallow on every map type', () => {
+    for (const type of ['island', 'coast', 'lakes', 'land'] as const) {
+      const tiles = generateMap(W, H, 42, type);
+      expect(tiles).toContain('shallow');
+      expect(tiles).toContain('ocean');
+      const mislabeled = tiles.filter((tile, i) => {
+        if (!isWaterTerrain(tile)) return false;
+        const x = i % W;
+        const neighbors = [x > 0 ? tiles[i - 1] : undefined, x < W - 1 ? tiles[i + 1] : undefined,
+          tiles[i - W], tiles[i + W]];
+        const touchesLand = neighbors.some((neighbor) => neighbor !== undefined && !isWaterTerrain(neighbor));
+        return (tile === 'shallow') !== touchesLand;
+      });
+      expect(mislabeled).toEqual([]);
+    }
+  });
+
   it('surrounds an island with water, but not a lakes map', () => {
-    const border = (tiles: string[]) =>
+    const border = (tiles: Terrain[]) =>
       [0, W - 1].flatMap((x) => Array.from({ length: H }, (_, y) => tiles[y * W + x]!));
-    expect(share(border(generateMap(W, H, 42, 'island')), 'ocean')).toBeGreaterThan(0.8);
-    expect(share(border(generateMap(W, H, 42, 'lakes')), 'ocean')).toBeLessThan(0.5);
+    expect(waterShare(border(generateMap(W, H, 42, 'island')))).toBeGreaterThan(0.8);
+    expect(waterShare(border(generateMap(W, H, 42, 'lakes')))).toBeLessThan(0.5);
   });
 });

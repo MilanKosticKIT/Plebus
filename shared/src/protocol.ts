@@ -46,4 +46,4 @@ export type ServerMessage =
   | { t: 'forgotten' }
   | { t: 'error'; message: string };
 
-export const TERRAIN_CODES: Record<Terrain, string> = { grass: 'g', forest: 'f', ocean: 'o', mountain: 'm' };
+export const TERRAIN_CODES: Record<Terrain, string> = { grass: 'g', forest: 'f', shallow: 's', ocean: 'o', mountain: 'm' };

@@ -15,6 +15,7 @@ import {
   warehouseCapacity,
 } from './config.ts';
 import { generateMap } from './mapgen.ts';
+import { isWaterTerrain } from './types.ts';
 import type {
   Building,
   BuildingType,
@@ -119,7 +120,10 @@ export function checkPlacement(world: World, type: BuildingType, x: number, y: n
     }
   }
   const needed = REQUIRED_NEIGHBOR[type];
-  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => terrainAt(world, nx, ny) === needed)) {
+  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => {
+    const terrain = terrainAt(world, nx, ny);
+    return needed === 'water' ? isWaterTerrain(terrain) : terrain === needed;
+  })) {
     return fail(needed === 'mountain' ? 'A quarry must touch mountains' : 'A fishery must touch water');
   }
   return OK;

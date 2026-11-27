@@ -9,7 +9,6 @@ import type {
   Speed,
   StartLevel,
   Stock,
-  Terrain,
 } from './types.ts';
 
 export const MAX_LEVEL = 10;
@@ -61,10 +60,10 @@ export const PRODUCES: Record<ProducerType, Resource> = {
   farm: 'bread',
 };
 
-/** A building of this type must touch (share an edge with) at least one cell of this terrain. */
-export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, Terrain>> = {
+/** A building of this type must share an edge with at least one matching cell. */
+export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water'>> = {
   quarry: 'mountain',
-  fishery: 'ocean',
+  fishery: 'water',
 };
 
 /** Level 1: 10 s per unit, each level 1 s faster, level 10: 1 s. */
