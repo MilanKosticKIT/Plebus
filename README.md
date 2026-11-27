@@ -62,30 +62,31 @@ Balance values are in `shared/src/config.ts` (from `Entwurf/Gebaeude_Tabellen.xl
 
 ## Homelab
 
-Runs on the NUC at **https://plebus.milan-kostic.ch**, LAN and WireGuard only. Deployed from
-GitLab `misc/plebus` (this GitHub repo is the origin) following
-[infra/handbook](https://git.milan-kostic.ch/infra/handbook): Caddy on the NUC (infra/caddy)
-proxies to `127.0.0.1:8233`, the WebSocket included; the Homepage tile and the Uptime Kuma
-monitor (group *Projects*) come from the labels in `compose.deploy.yml`.
+Runs in the k3s cluster at **https://plebus.milan-kostic.ch**, LAN and WireGuard only. Deployed
+from GitLab `misc/plebus` (this GitHub repo is the origin) following
+[infra/handbook](https://git.milan-kostic.ch/infra/handbook): the manifests are in infra/gitops
+(`apps/plebus/`), Flux rolls out every tested `main` image. Caddy on the NUC (infra/caddy) forwards
+`plebus.milan-kostic.ch` to the cluster's ingress (also reachable as `plebus.cluster.milan-kostic.ch`),
+the WebSocket included. Homepage tile and Uptime Kuma monitor are entries in infra/homepage and
+infra/monitoring.
 
-| Trigger | Jobs |
+| Trigger | Jobs (all in the k3s cluster) |
 | --- | --- |
-| Merge request to `main` | node (typecheck, tests, build, smoke), shellcheck, compose-config, build, ui-test |
-| Merged into `main` | plus `deploy` |
+| Merge request to `main` | node (typecheck, tests, build, smoke), shellcheck, build, ui-test |
+| Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it) |
 
 | | |
 | --- | --- |
-| Image | `$CI_REGISTRY_IMAGE:<commit>`, built in the pipeline from the node job's `client/dist` |
-| Data | `/srv/plebus/data` on the NUC (`current.json`, `saves/`) |
-| Backups | `/srv/plebus/backups`, before every deploy, the last 20 |
-| Deploy log | `/srv/plebus/deploys.log` |
+| Image | `$CI_REGISTRY_IMAGE:<commit>`, built with BuildKit from the node job's `client/dist` |
+| Data | PVC `data` in namespace `plebus` (`current.json`, `saves/`) |
+| Backups | same volume, `backups/`, before every start of the pod, the last 20 |
 | Health | `/api/health` |
 
 `ui-test` drives the built image in real browser engines (`tests/ui.sh`, about 1.5 min): iPhone 17 Pro Max
 portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locally:
 `npm run build && docker build -t plebus:local . && APP_IMAGE=plebus:local sh tests/ui.sh`, screenshots in `ui-shots/`.
 
-Roll back: *Operate → Environments → homelab → Re-deploy* on an older deployment. Anyone who
+Roll back: pin the old tag in infra/gitops `apps/plebus/deployment.yaml` (README there). Anyone who
 can reach the page may start, load and save games, so it stays off the internet.
 
 ## Develop

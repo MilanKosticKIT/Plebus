@@ -4,12 +4,31 @@
 # in the pipeline that is the NUC's own (the runner binds its socket), locally yours.
 #
 #   APP_IMAGE=plebus:local sh tests/ui.sh      screenshots end up in ui-shots/
+#
+# In the pipeline (k3s, no Docker daemon) the image already runs as a service of the
+# job and the job itself is the Playwright image: UI_BASE_URL=<app url> sh tests/ui.sh.
 
 set -eu
 
-: "${APP_IMAGE:?}"
 # Playwright's image and the npm package must have the same version.
 PW_VERSION=1.50.0
+
+if [ -n "${UI_BASE_URL:-}" ]; then
+  i=0
+  until node -e "fetch('$UI_BASE_URL/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -gt 120 ]; then echo "app did not start at $UI_BASE_URL"; exit 1; fi
+    sleep 0.5
+  done
+  work="$(mktemp -d)"
+  cp tests/ui.mjs "$work/ui.mjs"
+  (cd "$work" && NPM_CONFIG_UPDATE_NOTIFIER=false npm install --no-save --no-audit --no-fund --loglevel=error "playwright@$PW_VERSION")
+  rm -rf ui-shots
+  BASE_URL="$UI_BASE_URL" SHOTS_DIR="$PWD/ui-shots" node "$work/ui.mjs"
+  exit
+fi
+
+: "${APP_IMAGE:?}"
 PW_IMAGE="mcr.microsoft.com/playwright:v$PW_VERSION-noble"
 app="plebus-ui-${CI_JOB_ID:-$$}"
 
