@@ -3,8 +3,11 @@ import {
   BUILDING_TYPES,
   HOUSE_INTERVAL_MS,
   MAX_LEVEL,
+  HOUSE_RESIDENTS_PER_LEVEL,
   MONEY_PER_RESIDENT,
   PRODUCES,
+  REQUIRED_NEIGHBOR,
+  WAREHOUSE_CAPACITY_PER_LEVEL,
   RESOURCES,
   costFor,
   houseCapacity,
@@ -91,42 +94,203 @@ export function renderTopBar(
   setHtml($('players'), others);
 }
 
+type Category = 'raw' | 'food' | 'living' | 'storage';
+
+/** The build menu's categories, in the order of the bar. */
+const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: string }[] = [
+  {
+    id: 'raw',
+    name: 'Raw materials',
+    types: ['woodcutter', 'quarry'],
+    about: 'Wood and stone build and upgrade everything. A producer waits while your storage is full.',
+  },
+  {
+    id: 'food',
+    name: 'Food',
+    types: ['fishery', 'farm'],
+    about: `Every minute each resident eats 1 fish or bread. Houses that get both kinds pay ${BOTH_FOODS_MULTIPLIER}× the money.`,
+  },
+  {
+    id: 'living',
+    name: 'Living',
+    types: ['house'],
+    about: `Residents pay money at every meal, and a fed house gains one, up to ${HOUSE_RESIDENTS_PER_LEVEL} per level.`,
+  },
+  {
+    id: 'storage',
+    name: 'Storage',
+    types: ['warehouse'],
+    about: `Each warehouse level stores ${WAREHOUSE_CAPACITY_PER_LEVEL} more of every resource. Money needs no storage.`,
+  },
+];
+
+const BUILDING_TEXT: Record<BuildingType, string> = {
+  woodcutter: 'Wood for building and upgrading.',
+  quarry: 'Stone for building and upgrading.',
+  fishery: 'Fish for your houses.',
+  farm: 'Bread for your houses.',
+  house: 'Home for your residents. They eat fish or bread and pay money.',
+  warehouse: 'More room for wood, stone, fish and bread.',
+};
+
+const NEEDS: Partial<Record<string, string>> = { mountain: 'Next to mountains', ocean: 'Next to water' };
+
 /** Building pictures as data URLs, made once by the scene (createBuildBar). */
 let buildingIcons: Record<BuildingType, string> | undefined;
+let openCategory: Category | null = null;
+/** The card under the mouse, whose details the menu shows; null shows the category. */
+let hovered: BuildingType | null = null;
 
-/** Builds the build bar once; updateBuildBar keeps it current. */
-export function createBuildBar(icons: Record<BuildingType, string>, onPick: (type: BuildingType) => void): void {
+const iconImg = (type: BuildingType) => (buildingIcons ? `<img src="${buildingIcons[type]}" alt="" />` : '');
+const perMinute = (level: number) => 60_000 / productionMs(level);
+
+/** What a building turns into what, as a short chain of icons. */
+function chainHtml(type: BuildingType): string {
+  const arrow = '<i class="arrow">→</i>';
+  if (type === 'house') {
+    return `${RESOURCE_ICONS.fish}${RESOURCE_ICONS.bread}${arrow}${iconImg('house')}${arrow}${RESOURCE_ICONS.money}`;
+  }
+  if (type === 'warehouse') return `${iconImg('warehouse')}${arrow}<b>+${WAREHOUSE_CAPACITY_PER_LEVEL}</b> storage per level`;
+  const r = PRODUCES[type];
+  const eaten = r === 'fish' || r === 'bread' ? `${arrow}${iconImg('house')}` : '';
+  return `${iconImg(type)}${arrow}${RESOURCE_ICONS[r]}<b>${perMinute(1)}/min</b>${eaten}`;
+}
+
+/** One line under a card: what it yields at level 1. */
+function yieldHtml(type: BuildingType): string {
+  if (type === 'house') return `${PEOPLE_ICON}up to ${houseCapacity(1)}`;
+  if (type === 'warehouse') return `+${WAREHOUSE_CAPACITY_PER_LEVEL} storage`;
+  return `${RESOURCE_ICONS[PRODUCES[type]]}${perMinute(1)}/min`;
+}
+
+function infoHtml(category: (typeof CATEGORIES)[number]): string {
+  if (!hovered) return `<p class="about">${category.about}</p>`;
+  const needs = NEEDS[REQUIRED_NEIGHBOR[hovered] ?? ''];
+  const upgrade =
+    hovered === 'house'
+      ? `Each level: ${HOUSE_RESIDENTS_PER_LEVEL} more residents.`
+      : hovered === 'warehouse'
+        ? ''
+        : `Each level 1 s faster, ${perMinute(MAX_LEVEL)}/min at level ${MAX_LEVEL}.`;
+  return `<h4>${BUILDING_NAMES[hovered]}</h4>
+    <div class="chain">${chainHtml(hovered)}</div>
+    <p>${BUILDING_TEXT[hovered]} ${upgrade}</p>
+    <p class="needs">2×2 grassland${needs ? ` · ${needs}` : ''}</p>`;
+}
+
+function renderBuildMenu(): void {
+  const menu = $('buildmenu');
+  const category = CATEGORIES.find((c) => c.id === openCategory);
+  menu.hidden = !category;
+  if (!category) return;
+  setHtml(
+    menu.querySelector('.build-cards')!,
+    category.types
+      .map((type) => {
+        const key = BUILDING_TYPES.indexOf(type) + 1;
+        const needs = NEEDS[REQUIRED_NEIGHBOR[type] ?? ''];
+        return `
+        <button class="card-btn" data-type="${type}" title="${BUILDING_NAMES[type]} (key ${key})">
+          <span class="key">${key}</span>
+          ${iconImg(type)}
+          <div class="name">${BUILDING_NAMES[type]}</div>
+          <div class="cost"></div>
+          <div class="yield">${yieldHtml(type)}</div>
+          ${needs ? `<div class="needs">${needs}</div>` : ''}
+        </button>`;
+      })
+      .join(''),
+  );
+  setHtml(menu.querySelector('.build-title')!, category.name);
+  setHtml(menu.querySelector('.build-info')!, infoHtml(category));
+}
+
+export function closeBuildMenu(): void {
+  openCategory = null;
+  hovered = null;
+  renderBuildMenu();
+  for (const tab of $('buildbar').querySelectorAll('.build-tab')) tab.classList.remove('open');
+}
+
+export const isBuildMenuOpen = () => openCategory !== null;
+
+/**
+ * Builds the category bar once; updateBuildBar keeps it current. A category opens its
+ * buildings above the bar (onOpen); picking one starts placing it and closes the menu.
+ */
+export function createBuildBar(
+  icons: Record<BuildingType, string>,
+  onPick: (type: BuildingType) => void,
+  onOpen: () => void,
+): void {
   buildingIcons = icons;
   const bar = $('buildbar');
-  bar.innerHTML = BUILDING_TYPES.map(
-    (type, i) => `
-      <button class="card-btn" data-type="${type}" title="${BUILDING_NAMES[type]} (key ${i + 1})">
-        <span class="key">${i + 1}</span>
-        <img src="${icons[type]}" alt="" />
-        <div class="name">${BUILDING_NAMES[type]}</div>
-        <div class="cost"></div>
+  bar.innerHTML = CATEGORIES.map(
+    (c) => `
+      <button class="build-tab" data-cat="${c.id}" title="${c.name}">
+        <img src="${icons[c.types[0]!]}" alt="" />
+        <span>${c.name}</span>
       </button>`,
   ).join('');
   bar.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-type]');
-    if (btn) onPick(btn.dataset.type as BuildingType);
+    const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
+    if (!tab) return;
+    const category = tab.dataset.cat as Category;
+    const wasOpen = openCategory === category;
+    closeBuildMenu();
+    if (wasOpen) return;
+    openCategory = category;
+    tab.classList.add('open');
+    renderBuildMenu();
+    onOpen();
   });
-  // When the bar is wider than the screen (phones), fade the edge that has more cards behind it.
-  const hint = () => {
-    bar.classList.toggle('more-left', bar.scrollLeft > 2);
-    bar.classList.toggle('more-right', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
-  };
-  bar.addEventListener('scroll', hint, { passive: true });
-  new ResizeObserver(hint).observe(bar);
+  const menu = $('buildmenu');
+  menu.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-type]');
+    if (!btn) return;
+    closeBuildMenu();
+    onPick(btn.dataset.type as BuildingType);
+  });
+  // With a mouse, the card under it shows its details; touch shows the category text.
+  menu.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const type = ((e.target as HTMLElement).closest<HTMLElement>('[data-type]')?.dataset.type as BuildingType) ?? null;
+    if (type === hovered) return;
+    hovered = type;
+    renderBuildMenu();
+  });
+  menu.addEventListener('pointerleave', () => {
+    if (hovered === null) return;
+    hovered = null;
+    renderBuildMenu();
+  });
 }
 
 export function updateBuildBar(stock: Stock, placing: BuildingType | null): void {
-  for (const btn of $('buildbar').querySelectorAll<HTMLElement>('[data-type]')) {
+  for (const btn of $('buildmenu').querySelectorAll<HTMLElement>('[data-type]')) {
     const type = btn.dataset.type as BuildingType;
     const cost = costFor(type, 1);
     btn.classList.toggle('active', type === placing);
     btn.classList.toggle('poor', !canAfford(cost, stock));
     setHtml(btn.querySelector('.cost')!, costHtml(cost, stock));
+  }
+  // The tab of the building being placed shows that building.
+  for (const tab of $('buildbar').querySelectorAll<HTMLElement>('[data-cat]')) {
+    const category = CATEGORIES.find((c) => c.id === tab.dataset.cat)!;
+    const active = placing !== null && category.types.includes(placing);
+    tab.classList.toggle('active', active);
+    const img = tab.querySelector('img')!;
+    const src = buildingIcons?.[active && placing ? placing : category.types[0]!];
+    if (src && img.getAttribute('src') !== src) img.setAttribute('src', src);
+  }
+  const pill = $('placing');
+  pill.hidden = placing === null;
+  if (placing) {
+    const cost = costFor(placing, 1);
+    setHtml(
+      pill.querySelector('.placing-what')!,
+      `${iconImg(placing)}<span>Placing <b>${BUILDING_NAMES[placing]}</b></span><span class="cost">${costHtml(cost, stock)}</span>`,
+    );
   }
 }
 
