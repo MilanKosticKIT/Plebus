@@ -63,23 +63,34 @@ Balance values are in `shared/src/config.ts` (from `Entwurf/Gebaeude_Tabellen.xl
 
 ## Homelab
 
-Runs in the k3s cluster at **https://plebus.milan-kostic.ch**, LAN and WireGuard only. Deployed
-from GitLab `misc/plebus` (this GitHub repo is the origin) following
-[infra/handbook](https://git.milan-kostic.ch/infra/handbook): the manifests are in infra/gitops
-(`apps/plebus/`), Flux rolls out every tested `main` image. Caddy on the NUC (infra/caddy) forwards
-`plebus.milan-kostic.ch` to the cluster's ingress (also reachable as `plebus.cluster.milan-kostic.ch`),
-the WebSocket included. Homepage tile and Uptime Kuma monitor are entries in infra/homepage and
+Runs in the k3s cluster, LAN and WireGuard only, in two environments:
+
+| | Branch | URL | infra/gitops | Data |
+| --- | --- | --- | --- | --- |
+| Prod | `main` | **https://plebus.milan-kostic.ch** | `apps/plebus/` | PVC `data` in namespace `plebus` |
+| Dev | `develop` | **https://plebus-dev.milan-kostic.ch** | `apps/plebus-dev/` | PVC `data` in namespace `plebus-dev` |
+
+Deployed from GitLab `misc/plebus` (this GitHub repo is the origin) following
+[infra/handbook](https://git.milan-kostic.ch/infra/handbook). Flux rolls out every `main-*` image to
+prod and every `develop-*` image to dev. Caddy on the NUC (infra/caddy) forwards both names to the
+cluster's ingress (`plebus.cluster.milan-kostic.ch`, `plebus-dev.cluster.milan-kostic.ch`), the
+WebSocket included. Homepage tile and Uptime Kuma monitor are entries in infra/homepage and
 infra/monitoring.
+
+Work goes feature branch → merge request into `develop` (dev shows it) → merge request `develop` into
+`main`. Everything that goes into `main` gets the full run, the browser test included, before it can be
+merged; keep "Pipelines must succeed" on and both branches protected.
 
 | Trigger | Jobs (all in the k3s cluster) |
 | --- | --- |
-| Merge request to `main` | node (typecheck, tests, build, smoke), shellcheck, build, ui-test |
-| Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it) |
+| Feature branch, merge request to `develop` | node (typecheck, tests, build, smoke), shellcheck, build; ui-test by hand |
+| Merged into `develop` | plus `release-dev` (tag `develop-<pipeline>-<sha>`, Flux deploys it to dev) |
+| Merge request to `main` | node, shellcheck, build, **ui-test** |
+| Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it to prod) |
 
 | | |
 | --- | --- |
 | Image | `$CI_REGISTRY_IMAGE:<commit>`, built with BuildKit from the node job's `client/dist` |
-| Data | PVC `data` in namespace `plebus` (`current.json`, `saves/`) |
 | Backups | same volume, `backups/`, before every start of the pod, the last 20 |
 | Health | `/api/health` |
 
@@ -87,13 +98,13 @@ infra/monitoring.
 portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locally:
 `npm run build && docker build -t plebus:local . && APP_IMAGE=plebus:local sh tests/ui.sh`, screenshots in `ui-shots/`.
 
-Roll back: pin the old tag in infra/gitops `apps/plebus/deployment.yaml` (README there). Anyone who
+Roll back: pin the old tag in infra/gitops `apps/plebus/deployment.yaml` (dev: `apps/plebus-dev/`). Anyone who
 can reach the page may start, load and save games, so it stays off the internet.
 
 ### GitHub and GitLab
 
 GitHub (`MilanKosticKIT/Plebus`, branch `master`) is where cloud sessions work; GitLab `misc/plebus`
-(branch `main`) tests and deploys. Nothing syncs by itself, so changes go both ways by hand. In a clone
+tests and deploys (`develop` to dev, `main` to prod). Nothing syncs by itself, so changes go both ways by hand. In a clone
 with `origin` = GitLab and `github` = GitHub
 (`git remote add github https://github.com/MilanKosticKIT/Plebus.git`):
 
@@ -102,8 +113,8 @@ with `origin` = GitLab and `github` = GitHub
 git fetch origin
 git fetch github
 
-# 2. Branch from GitLab main and merge GitHub master into it
-git switch -c feature/github-sync origin/main
+# 2. Branch from GitLab develop and merge GitHub master into it
+git switch -c feature/github-sync origin/develop
 git merge github/master            # on conflicts: fix the files, git add, git commit
 
 # 3. Optional: check locally
@@ -111,13 +122,15 @@ npm ci && npm run typecheck && npm test
 
 # 4. Push to GitLab, open the merge request and merge it once the pipeline is green
 git push origin HEAD:refs/heads/feature/github-sync \
-  -o merge_request.create -o merge_request.target=main \
+  -o merge_request.create -o merge_request.target=develop \
   -o merge_request.merge_when_pipeline_succeeds \
   -o merge_request.remove_source_branch
 ```
 
-There is no separate deploy step: the merge runs the `main` pipeline, `release` tags the image and
-Flux rolls it out. Instead of the push options, the merge request can also be merged in GitLab.
+There is no separate deploy step: the merge runs the `develop` pipeline, `release-dev` tags the image
+and Flux rolls it out to dev. Instead of the push options, the merge request can also be merged in
+GitLab. To bring it to prod, open the merge request `develop` → `main` in GitLab; it merges after the
+full run.
 
 Afterwards bring GitHub up to date with the merged state:
 
