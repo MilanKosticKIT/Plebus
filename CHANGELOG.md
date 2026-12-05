@@ -5,7 +5,7 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
-## 1.1.0 – unreleased
+## 1.1.0 – 2026-12-05
 
 Balancing: five building levels, every level is worth as much as a new building, and every
 library level brings something.
