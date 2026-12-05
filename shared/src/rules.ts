@@ -10,6 +10,8 @@ import {
   MONEY_PER_RESIDENT,
   MAP_SIZES,
   PLANTING_COST,
+  UPKEEP_INTERVAL_MS,
+  upkeepPerMinute,
   PLANTING_MS,
   RECIPES,
   REQUIRED_NEIGHBOR,
@@ -83,6 +85,7 @@ export function createWorld(settings: GameSettings): World {
     buildings: [],
     winner: null,
     forest: {},
+    upkeepMs: 0,
   };
 }
 
@@ -141,8 +144,12 @@ function harborSea(world: World, b: Building): Dir {
 /** Brings an older saved world up to date: forest state, and the trader from the harbor to its owner. */
 export function upgradeSavedWorld(world: World): World {
   world.forest ??= {};
+  world.upkeepMs ??= 0;
   world.players = world.players.map(upgradeSavedPlayer);
   for (const b of world.buildings) {
+    // Saves from the time of ten levels: higher buildings stay at the new top level.
+    b.level = Math.min(b.level, maxLevel(b.type));
+    if (b.type === 'house') b.residents = Math.min(b.residents, houseCapacity(b.level));
     // Trade posts from before the berths get one on their best side, as far as the map allows.
     if ((b.type === 'harbor' || b.type === 'caravan') && !b.dir) b.dir = savedBerthDir(world, b);
     if (b.type !== 'harbor' || !b.trader) continue;
@@ -372,11 +379,6 @@ export function traderOffer(route: TradeRoute, level: number): { stock: Partial<
   return { stock, budget: spec.budget };
 }
 
-/** Stock above the player's reserve: what workshops, reforesting and auto-sell may use. */
-export const available = (player: Player, r: Resource) => Math.max(0, player.stock[r] - (player.reserve[r] ?? 0));
-
-const canAffordAuto = (player: Player, cost: Cost) =>
-  (Object.entries(cost) as [Resource, number][]).every(([r, n]) => available(player, r) >= n);
 
 /** Why this player cannot build this type yet (research, residents, one per player), or undefined. */
 export function buildLock(world: World, player: Player, type: BuildingType): string | undefined {
@@ -554,7 +556,7 @@ export function setRoute(world: World, playerId: string, route: TradeRoute): Res
   return OK;
 }
 
-/** Keeps `amount` of a good back from workshops, reforesting and auto-sell (0 removes the reserve). */
+/** Keeps `amount` of a good back from auto-sell: the trader never buys it below that (0 removes it). */
 export function setReserve(world: World, playerId: string, resource: Resource, amount: number): Result {
   const player = findPlayer(world, playerId);
   if (!player) return fail('Unknown player');
@@ -574,6 +576,18 @@ export function togglePriority(world: World, playerId: string, buildingId: numbe
 }
 
 /** Woodcutter: switches between sustainable felling and full cut. */
+/** Switches automatic replanting of a woodcutter on or off (needs the Replanting research). */
+export function toggleAutoPlant(world: World, playerId: string, buildingId: number): Result {
+  const player = findPlayer(world, playerId);
+  if (!player) return fail('Unknown player');
+  const building = findOwnBuilding(world, playerId, buildingId);
+  if ('ok' in building) return building;
+  if (building.type !== 'woodcutter') return fail('Only woodcutters plant trees');
+  if (!player.research.includes('replanting')) return fail('Research Replanting in the library');
+  building.autoPlant = !building.autoPlant;
+  return OK;
+}
+
 export function toggleFullCut(world: World, playerId: string, buildingId: number): Result {
   const building = findOwnBuilding(world, playerId, buildingId);
   if ('ok' in building) return building;
@@ -592,7 +606,7 @@ export function reforestLock(world: World, player: Player, woodcutter: Building,
   }
   const lock = plantLock(world, cell);
   if (lock) return lock;
-  if (!canAffordAuto(player, PLANTING_COST)) return 'Not enough wood above your reserve';
+  if (!canAfford(player, PLANTING_COST)) return 'Not enough wood';
   return undefined;
 }
 
@@ -633,11 +647,30 @@ export function demolish(world: World, playerId: string, buildingId: number): Re
 }
 
 /** The woodcutter fells in its reach, or gathers slowly without forest; it rests while planting. */
+/**
+ * Replanting: a woodcutter with nothing left to fell plants the nearest clearing in its
+ * reach, as a player would (1 wood, the woodcutter rests meanwhile).
+ */
+function autoPlant(world: World, player: Player, producer: Producer): boolean {
+  if (!producer.autoPlant || !player.research.includes('replanting')) return false;
+  if (nextTree(world, producer) !== undefined || !canAfford(player, PLANTING_COST)) return false;
+  const spot = workArea(world, producer)
+    .filter(({ cell }) => plantLock(world, cell) === undefined)
+    .sort((a, b) => a.dist - b.dist || a.cell - b.cell)[0];
+  if (!spot) return false;
+  pay(player, PLANTING_COST);
+  plant(world, spot.cell, PLANTING_MS);
+  producer.plantingMs = PLANTING_MS;
+  producer.progressMs = 0;
+  return true;
+}
+
 function runWoodcutter(world: World, player: Player, producer: Producer, dt: number): void {
   if (producer.plantingMs) {
     producer.plantingMs = Math.max(0, producer.plantingMs - dt);
     return;
   }
+  if (autoPlant(world, player, producer)) return;
   const capacity = storageCapacity(world, player.id);
   producer.progressMs += dt;
   for (;;) {
@@ -659,7 +692,7 @@ function runWoodcutter(world: World, player: Player, producer: Producer, dt: num
 }
 
 function runProducer(world: World, player: Player, producer: Producer, dt: number): void {
-  if (producer.paused) return;
+  if (producer.paused || producer.unpaid) return;
   if (producer.type === 'woodcutter') return runWoodcutter(world, player, producer, dt);
   const recipe = RECIPES[producer.type];
   const duration = productionMs(producer.type, producer.level);
@@ -673,7 +706,7 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
       producer.progressMs = duration;
       return;
     }
-    if (!canAffordAuto(player, recipe.inputs)) {
+    if (!canAfford(player, recipe.inputs)) {
       producer.blocked = false;
       producer.starved = true;
       producer.progressMs = duration;
@@ -769,6 +802,26 @@ function runHouse(player: Player, house: House, dt: number): void {
   }
 }
 
+/**
+ * Every UPKEEP_INTERVAL_MS each building costs its owner upkeep, in the order they were built.
+ * A building the owner cannot pay for is unpaid until the next time; producers stand still
+ * meanwhile. Paused producers cost nothing.
+ */
+function payUpkeep(world: World, players: Map<string, Player>): void {
+  const share = UPKEEP_INTERVAL_MS / 60_000;
+  for (const b of world.buildings) {
+    const player = players.get(b.owner);
+    if (!player) continue;
+    const cost = isProducer(b) && b.paused ? 0 : upkeepPerMinute(b.type, b.level) * share;
+    if (player.stock.money >= cost) {
+      player.stock.money -= cost;
+      delete b.unpaid;
+    } else {
+      b.unpaid = true;
+    }
+  }
+}
+
 /** Advances the simulation by `dt` milliseconds of game time. */
 export function advance(world: World, dt: number): void {
   world.time += dt;
@@ -778,6 +831,11 @@ export function advance(world: World, dt: number): void {
   for (const b of world.buildings) {
     const player = players.get(b.owner);
     if (player && b.type === 'house') runHouse(player, b, dt);
+  }
+  world.upkeepMs = (world.upkeepMs ?? 0) + dt;
+  while (world.upkeepMs >= UPKEEP_INTERVAL_MS) {
+    world.upkeepMs -= UPKEEP_INTERVAL_MS;
+    payUpkeep(world, players);
   }
   // Workshops with priority go first; the others take turns, a different one first every second.
   const producers = world.buildings.filter(isProducer);

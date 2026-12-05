@@ -431,12 +431,12 @@ export class Scene {
         color = trader.docked ? 0xfacc15 : 0x94a3b8;
       } else if (isProducer(b)) {
         const duration = productionMs(b.type, b.level);
-        const running = !b.paused && !b.blocked && !b.starved && !b.plantingMs;
+        const running = !b.paused && !b.unpaid && !b.blocked && !b.starved && !b.plantingMs;
         const batch = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : duration;
         fraction = Math.min(1, (b.progressMs + (running ? elapsed : 0)) / batch);
-        color = b.blocked || b.starved ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
+        color = b.blocked || b.starved || b.unpaid ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
         if (b.paused) drawPause(view.status);
-        else if (b.blocked || b.starved) drawWarning(view.status);
+        else if (b.blocked || b.starved || b.unpaid) drawWarning(view.status);
       } else {
         continue;
       }

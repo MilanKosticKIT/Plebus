@@ -40,6 +40,7 @@ import {
   type World,
   TECHS,
   BUILDING_TEXT,
+  upkeepPerMinute,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
@@ -227,8 +228,8 @@ function infoHtml(category: (typeof CATEGORIES)[number]): string {
         : type === 'harbor' || type === 'caravan'
           ? 'Each level: a bigger budget, more goods per visit.'
           : type === 'woodcutter'
-            ? `Fells forest within 2 cells, 1 s faster per level; without forest 1 wood per ${SLOW_GATHER_MS / 1000} s.`
-            : `Each level 1 s faster, ${formatAmount(perMinute(type, maxLevel(type)))}/min at level ${maxLevel(type)}.`;
+            ? `Fells forest within 2 cells; each level makes as much as level 1 again; without forest 1 wood per ${SLOW_GATHER_MS / 1000} s.`
+            : `Each level makes as much as level 1 again: ${formatAmount(perMinute(type, maxLevel(type)))}/min at level ${maxLevel(type)}.`;
   const place =
     type === 'harbor'
       ? '2 shore cells with the shallow water in front, and 2×2 open water beyond for the ship'
@@ -279,6 +280,29 @@ export function closeBuildMenu(): void {
 
 export const isBuildMenuOpen = () => openCategory !== null;
 
+const BAR_KEY = 'plebus.buildbar';
+const HAMMER = `<svg class="when-closed" viewBox="0 0 24 24"><g transform="rotate(45 12 12)" fill="currentColor"><rect x="5.5" y="2.5" width="13" height="5.5" rx="1.2"/><rect x="10.6" y="7.5" width="2.8" height="14" rx="1.4" opacity=".8"/></g></svg>`;
+const CHEVRON = `<svg class="when-open" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const isBuildBarOpen = () => !$('buildbar').classList.contains('collapsed');
+
+/** Shows the category tabs, or folds the bar down to its build button (like in Anno). */
+export function setBuildBarOpen(open: boolean): void {
+  const bar = $('buildbar');
+  bar.classList.toggle('collapsed', !open);
+  const toggle = bar.querySelector<HTMLElement>('.build-toggle');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.title = open ? 'Hide the build bar (B)' : 'Build (B)';
+  }
+  if (!open) closeBuildMenu();
+  try {
+    localStorage.setItem(BAR_KEY, open ? 'open' : 'closed');
+  } catch {
+    // Without storage the bar just opens again next time.
+  }
+}
+
 /**
  * Builds the category bar once; updateBuildBar keeps it current. A category opens its
  * buildings above the bar (onOpen); picking one starts placing it and closes the menu.
@@ -291,14 +315,24 @@ export function createBuildBar(
 ): void {
   buildingIcons = icons;
   const bar = $('buildbar');
-  bar.innerHTML = CATEGORIES.map(
-    (c) => `
+  bar.innerHTML =
+    `<button class="build-toggle" type="button" aria-label="Build bar" aria-expanded="true">${HAMMER}${CHEVRON}</button>` +
+    CATEGORIES.map(
+      (c) => `
       <button class="build-tab" data-cat="${c.id}" title="${c.name}">
         <img src="${icons[c.types[0]!]}" alt="" />
         <span>${c.name}</span>
       </button>`,
-  ).join('');
+    ).join('');
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(BAR_KEY);
+  } catch {
+    // Private mode or blocked storage: start open.
+  }
+  setBuildBarOpen(stored !== 'closed');
   bar.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.build-toggle')) return setBuildBarOpen(!isBuildBarOpen());
     const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
     if (!tab) return;
     const category = tab.dataset.cat as Category;
@@ -379,11 +413,13 @@ export type PanelAction =
   | 'market'
   | 'priority'
   | 'fullCut'
+  | 'autoPlant'
   | 'plant'
   | 'reserves'
   | 'help';
 
 const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
+const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>';
 
 function describe(world: World, b: Building, capacity: number, owner: Player): [string, string][] {
   if (b.type === 'library') {
@@ -417,7 +453,9 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
   if (b.type === 'woodcutter') {
     const status = b.paused
       ? 'Paused'
-      : b.plantingMs
+      : b.unpaid
+        ? UNPAID
+        : b.plantingMs
         ? `<span class="status-good">Planting trees, ${Math.ceil(b.plantingMs / 1000)} s</span>`
         : b.blocked
           ? '<span class="status-bad">Storage full</span>'
@@ -429,6 +467,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       ['Produces', `<span class="goods">${RESOURCE_ICONS.wood}</span> / ${per / 1000} s`],
       ['Forest in reach', `${reachableWood(world, b)} ${RESOURCE_ICONS.wood} to fell`],
       ['Mode', b.fullCut ? 'Full cut: fells cells bare' : `Sustainable: leaves ${SUSTAINABLE_WOOD_LEFT} wood per cell`],
+      ...(owner.research.includes('replanting') ? [['Replanting', b.autoPlant ? 'Automatic: plants clearings when nothing is left' : 'By hand'] as [string, string]] : []),
       ['Status', status],
     ];
   }
@@ -458,7 +497,9 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     .map(([r]) => RESOURCE_NAMES[r].toLowerCase());
   const status = b.paused
     ? 'Paused'
-    : b.blocked
+    : b.unpaid
+      ? UNPAID
+      : b.blocked
       ? '<span class="status-bad">Storage full</span>'
       : b.starved
         ? `<span class="status-bad">Waiting for ${missing.join(' and ') || 'ingredients'}</span>`
@@ -488,7 +529,11 @@ export function renderPanel(
   }
   panel.hidden = false;
   const mine = me?.id === owner.id;
-  const rows = describe(world, b, capacity, owner)
+  const upkeep = upkeepPerMinute(b.type, b.level);
+  const upkeepRow: [string, string][] = upkeep
+    ? [['Upkeep', `${formatAmount(upkeep)} ${RESOURCE_ICONS.money} / min${isProducer(b) && b.paused ? ' (none while paused)' : ''}`]]
+    : [];
+  const rows = [...describe(world, b, capacity, owner), ...upkeepRow]
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
     .join('');
   let actions = '';
@@ -509,7 +554,11 @@ export function renderPanel(
     const woodcutter =
       b.type === 'woodcutter'
         ? `<button class="action" data-action="fullCut">${b.fullCut ? 'Switch to sustainable' : 'Switch to full cut'}</button>
-           <button class="action primary-action" data-action="plant" ${b.plantingMs ? 'disabled' : ''}>Plant trees <span class="cost">${RESOURCE_ICONS.wood}1</span></button>`
+           <button class="action primary-action" data-action="plant" ${b.plantingMs ? 'disabled' : ''}>Plant trees <span class="cost">${RESOURCE_ICONS.wood}1</span></button>${
+             me.research.includes('replanting')
+               ? `<button class="action" data-action="autoPlant">${b.autoPlant ? 'Stop replanting by itself' : 'Replant by itself'}</button>`
+               : ''
+           }`
         : '';
     const workshop =
       isProducer(b) && Object.keys(RECIPES[b.type].inputs).length
@@ -600,6 +649,7 @@ export function renderStats(players: Player[], shown: Player, myId: string | und
     e.starved ? `${e.starved} waiting for ingredients` : '',
     e.paused ? `${e.paused} paused` : '',
     e.hungry ? `${e.hungry} ${e.hungry === 1 ? 'house' : 'houses'} hungry` : '',
+    e.unpaid ? `${e.unpaid} unpaid: no money for upkeep` : '',
   ].filter(Boolean);
   const status = problems.length
     ? problems.map((p) => `<span class="chip status-bad">${p}</span>`).join('')
@@ -635,7 +685,7 @@ export function renderStats(players: Player[], shown: Player, myId: string | und
     $('stats-reserves'),
     mine
       ? `<h3>Reserves</h3>
-         <p class="hint">Workshops, planting trees and auto-sell leave this much in store. Your own building, research and sales may still use it.</p>
+         <p class="hint">Auto-sell never sells below this. Workshops, planting, building and research may use everything; you can still sell by hand.</p>
          <div class="reserves">${goodsKept
            .map(
              (r) => `<label title="${RESOURCE_NAMES[r]}">${RESOURCE_ICONS[r]}<span>${RESOURCE_NAMES[r]}</span>

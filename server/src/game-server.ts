@@ -23,6 +23,7 @@ import {
   setAutoSell,
   setReserve,
   setRoute,
+  toggleAutoPlant,
   toggleFullCut,
   togglePause,
   togglePriority,
@@ -74,6 +75,7 @@ export type GameAction = Extract<
       | 'setReserve'
       | 'priority'
       | 'fullCut'
+      | 'autoPlant'
       | 'reforest';
   }
 >;
@@ -170,6 +172,8 @@ export class GameServer {
         return togglePriority(this.world, playerId, msg.id);
       case 'fullCut':
         return toggleFullCut(this.world, playerId, msg.id);
+      case 'autoPlant':
+        return toggleAutoPlant(this.world, playerId, msg.id);
       case 'reforest':
         return reforest(this.world, playerId, msg.id, msg.x, msg.y);
     }
@@ -257,6 +261,7 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'demolish':
     case 'priority':
     case 'fullCut':
+    case 'autoPlant':
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
     case 'reforest':
       return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;

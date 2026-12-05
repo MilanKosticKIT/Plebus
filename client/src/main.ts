@@ -46,7 +46,9 @@ import { Scene } from './scene.ts';
 import {
   closeBuildMenu,
   createBuildBar,
+  isBuildBarOpen,
   isBuildMenuOpen,
+  setBuildBarOpen,
   escapeHtml,
   renderPanel,
   renderStats,
@@ -172,7 +174,7 @@ const bookIcons: BookIcons = {
   building: icons,
   library: await Promise.all(levels.map((l) => scene.iconFor('library', l))),
   harbor: await Promise.all(levels.map((l) => scene.iconFor('harbor', l))),
-  caravan: await Promise.all(levels.slice(0, 4).map((l) => scene.iconFor('caravan', l))),
+  caravan: await Promise.all(levels.map((l) => scene.iconFor('caravan', l))),
 };
 createBuildBar(
   icons,
@@ -615,7 +617,7 @@ function act(action: PanelAction): void {
   if (action === 'research' || action === 'market') return openBook(action);
   if (action === 'reserves') return openStats();
   if (action === 'plant') return setPlantFor(plantFor === b.id ? null : b.id);
-  if (action === 'priority' || action === 'fullCut') return conn.send({ t: action, id: b.id });
+  if (action === 'priority' || action === 'fullCut' || action === 'autoPlant') return conn.send({ t: action, id: b.id });
   if (action === 'demolish' && performance.now() >= demolishArmedUntil) {
     demolishArmedUntil = performance.now() + CONFIRM_MS;
     setTimeout(render, CONFIRM_MS + 50);
@@ -774,7 +776,7 @@ function closeHelp(): void {
   helpFrame.blur();
 }
 
-$('help-btn').addEventListener('click', () => openHelp());
+$('menu-help').addEventListener('click', () => openHelp());
 $('main-help').addEventListener('click', () => openHelp());
 $('help-close').addEventListener('click', closeHelp);
 // Esc inside the pages closes the overlay as well (same origin).
@@ -822,6 +824,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') return openBook('market');
   if (e.key === 's' || e.key === 'S') return openStats();
   if (e.key === 'e' || e.key === 'E') return openHelp();
+  if (e.key === 'b' || e.key === 'B') return setBuildBarOpen(!isBuildBarOpen());
   const type = /^[1-9]$/.test(e.key) ? BUILDING_TYPES[Number(e.key) - 1] : undefined;
   if (type) {
     closeBuildMenu();

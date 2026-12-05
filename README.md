@@ -38,13 +38,14 @@ To delete everything including saves: `docker compose down -v`.
 | --- | --- |
 | Build bar | Open a category (raw materials, food, living, storage), pick a building; click on the map to place (stays active) |
 | `1`–`9` | Pick a building directly (workshops through the build bar) |
+| `B` / hammer button | Fold the build bar away or open it again |
 | Right click / `Esc` / ✕ | Cancel placing / deselect; `Esc` closes the build menu, with nothing selected it opens the menu |
 | Click a building | Show its details |
 | `U` / `P` / `Del` | Upgrade / pause or resume / demolish (press twice) the selected building |
 | Drag, mouse wheel, `+` `-` | Pan, zoom; `H` centres on your buildings |
 | `S` | Statistics: production and use per resource, every player |
 | `R` / `M` | Research book of your library / market of your harbor |
-| `E`, book button, `?` in a panel | Encyclopedia: every building, good and research with numbers and charts |
+| `E`, Menu → Encyclopedia, `?` in a panel | Encyclopedia: every building, good and research with numbers and charts |
 | Touch | Tap shows the spot, a second tap or Build places it; drag and pinch to pan and zoom |
 
 ## Rules
@@ -52,15 +53,22 @@ To delete everything including saves: `docker compose down -v`.
 - Buildings cover 2×2 grassland or forest cells. Mountains and water cannot be built on.
 - The first water cell that shares an edge with land is shallow. Shallow water is turquoise, and deep water is blue.
 - A **quarry** must share an edge with mountains, a **fishery** with water (ocean, lake or pond).
-- Woodcutter, quarry, fishery and farm make 1 unit every 10 s at level 1, 1 s faster per level (level 10: 1 s).
+- Woodcutter, quarry, fishery and farm make 1 unit every 10 s at level 1; level L works L times as fast (level 5: 2 s).
+  Buildings go up to level 5. The first upgrade costs 5 of each resource (workshops a little more), every
+  further level adds that again.
 - **Forest:** every forest cell holds 8 wood. A woodcutter fells free forest cells up to two steps from its
   footprint (water and mountains block the way), nearest first. In sustainable mode it leaves 2 wood per cell, in
   full cut it clears them. Cells with 1–7 wood regrow 1 wood every 90 s. Without forest in reach it gathers
   1 wood every 30 s, at any level. *Plant trees* costs 1 wood: the woodcutter rests 60 s, then the cell is a
   young forest with 4 wood. A new building clears the forest under it without yield.
-- **Reserves** per good (statistics) are kept back from workshops, planting and auto-sell; your own building,
-  research and sales may use them. Workshops with *priority* get shared ingredients first, the others take turns.
+- **Reserves** per good (statistics) protect goods from auto-sell: the trader never buys them below the reserve.
+  Workshops, planting, building and research use everything; selling by hand is still possible. Workshops with
+  *priority* get shared ingredients first, the others take turns.
 - Storage per resource is the starting amount (50, 75 or 100) plus 10 per warehouse level; money is unlimited.
+- Start money is 150, 225 or 300. Every building except houses costs **upkeep** every 30 s: per minute and
+  level 1 money (woodcutter, quarry, fishery, farm, warehouse), 2 (sawmill, mine, smithy, paper mill, caravan
+  post), 3 (brickworks, glassworks, window workshop, harbor) or 5 (library). Without money a building is unpaid
+  until the next time, and producers stand still meanwhile; paused producers cost nothing.
   A producer waits when storage is full, so at the start wood and stone only grow once you spend some.
 - Every 30 s each resident of a house eats ½ fish or bread and pays ½ money, or ¾ if the house got both kinds
   (per minute: 1 food, 1 or 1.5 money). Halves are carried to the next meal, and an odd unit alternates between
@@ -68,10 +76,11 @@ To delete everything including saves: `docker compose down -v`.
   nothing is eaten, paid or gained.
 - The first player whose residents reach the people goal, or whose money reaches the gold goal, wins.
   Everyone is told, and the game goes on. With both goals off the game is endless.
-- Ordinary buildings go up to level 2 at first. Once a player had 100 residents, they can build one **library**
-  (5 levels). Each library level allows two more building levels (level 5: up to 10) and opens research,
-  paid at once in wood and stone, later also gold and paper. Upgrades from level 3 also cost boards, from 5 nails,
-  from 7 roof tiles and from 9 windows. Research and the level limit stay when the library is demolished.
+- Ordinary buildings stay at level 1 at first. Once a player had 50 residents, they can build one **library**
+  (5 levels). Library levels 1 to 4 each allow one more building level (up to 5) and the research for the material
+  it needs: upgrades from level 2 cost boards (sawmill, library 1), from 3 nails (library 2), from 4 roof tiles
+  (library 3), level 5 windows (library 4). Research is paid at once in wood and stone, later also gold and paper.
+  Library level 5 brings improvements: **Replanting** lets a woodcutter plant clearings in its reach by itself. Research and the level limit stay when the library is demolished.
 - **Workshops** (researched in the library) turn goods into building materials: sawmill (2 wood → 1 board),
   iron mine (next to mountains), smithy (1 iron → 2 nails), paper mill (2 wood → 1 paper), brickworks
   (2 wood → 2 roof tiles), glassworks (2 wood + 1 stone → 1 glass), window workshop (1 glass + 1 iron → 1 window).
@@ -81,7 +90,7 @@ To delete everything including saves: `docker compose down -v`.
   harbor level (5 levels, each researched). Prices are fixed and selling pays less than buying. Auto-sell sells
   surplus on arrival, keeping the higher of its minimum and your reserve. The market keeps a log of the last 100
   trades per player.
-- The **caravan post** (researched from library level 2, 4 levels) keeps 2×2 free land beside it for the wagon
+- The **caravan post** (researched from library level 1, 5 levels) keeps 2×2 free land beside it for the wagon
   (west if possible) and brings the same trader by land: half the goods,
   a smaller budget, and the goods of a harbor one level higher. With both built you choose the route; a change
   applies from the next visit and keeps the trader's times.
@@ -135,6 +144,20 @@ checks that). To release, bump both in the merge request into `develop`; when th
 runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the GitLab release with the
 changelog section. Minor and major releases (`x.y.0`) also get the encyclopedia as a zip (the job's artifact,
 kept for good) and a link to it in the game. A merge into `main` without a new version releases nothing.
+
+### Balancing simulator
+
+A computer player (`shared/src/bot.ts`) plays the real rules alone and fast: food before growth,
+the library as soon as it opens, research and library levels, one of each workshop, raw materials for
+them, a trade post, and more beds when few are free. Same seed, same game. `sim/simulate.ts` records when
+it reached each milestone (residents, library levels, building levels, trade post, gold), what held it
+back (hungry houses, blocked producers, starved workshops, saving up for a good) and a timeline per minute.
+
+- Every pipeline: `sim/test/balance.test.ts` (part of `npm test`, a few seconds) plays island / little start
+  with three seeds for 120 minutes; each milestone must stay within its range in `sim/targets.ts`. After an
+  intended balancing change, move the ranges on purpose.
+- Report: `node sim/cli.ts [--seeds 1-5] [--maps …] [--starts …] [--minutes 120] [--out sim-report]`, or the
+  manual CI job `balance-report` (artifact `sim-report/`: `summary.md`, `report.json`, CSV per game).
 
 ### Encyclopedia
 
@@ -203,3 +226,4 @@ npm run typecheck
 - `client/` – PixiJS map and HTML/CSS interface
 - `manual/` – the encyclopedia generator (`node manual/build.ts [out-dir]`)
 - `ci/release.ts` – tag and GitLab release of a new version
+- `sim/` – balancing simulator (bot in `shared/src/bot.ts`)

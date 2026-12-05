@@ -92,7 +92,12 @@ export type TechId =
   | 'caravanPost'
   | 'caravanRoutes'
   | 'caravanserai'
-  | 'tradeLeague';
+  | 'tradeLeague'
+  | 'caravanGuild'
+  | 'replanting';
+
+/** Improvements researched in the library (level 5) that change how buildings work. */
+export type Improvement = 'replanting';
 
 interface BuildingBase {
   id: number;
@@ -100,6 +105,8 @@ interface BuildingBase {
   x: number;
   y: number;
   level: number;
+  /** The owner could not pay this building's last upkeep; a producer stands still until paid. */
+  unpaid?: boolean;
 }
 
 export interface Producer extends BuildingBase {
@@ -115,6 +122,8 @@ export interface Producer extends BuildingBase {
   priority?: boolean;
   /** Woodcutter: may clear forest cells completely instead of leaving some wood standing. */
   fullCut?: boolean;
+  /** Woodcutter (after the Replanting research): plants clearings in its reach by itself. */
+  autoPlant?: boolean;
   /** Woodcutter: no forest with wood in reach, so it gathers slowly. */
   slow?: boolean;
   /** Woodcutter: game time left of a planting, during which it does not fell. */
@@ -269,6 +278,8 @@ export interface World {
   winner: Winner | null;
   /** Forest cells that changed: felled, cleared, regrowing or planted. Key: cell index. */
   forest: Record<number, ForestCell>;
+  /** Time since buildings last cost upkeep. */
+  upkeepMs?: number;
 }
 
 export type Result = { ok: true } | { ok: false; error: string };

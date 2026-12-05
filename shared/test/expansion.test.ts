@@ -26,6 +26,9 @@ import {
   type Producer,
   type Terrain,
   type World,
+  levelLimit,
+  upgradeSavedWorld,
+  libraryFor,
 } from '../src/index.ts';
 
 /** '.' grass, '~' ocean, '=' shallow, '^' mountain. */
@@ -62,11 +65,11 @@ const MAP = [
 function setup(): { world: World; player: Player } {
   const world = worldFrom(MAP);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
-  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 1000, boards: 100, nails: 100, tiles: 100, windows: 100, paper: 100 };
+  player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 20000, boards: 500, nails: 500, tiles: 500, windows: 500, paper: 100 };
   return { world, player };
 }
 
-/** A player who reached 100 residents once and owns a library of this level. */
+/** A player who reached the library's residents once and owns a library of this level. */
 function withLibrary(level: number) {
   const { world, player } = setup();
   player.libraryOpen = true;
@@ -76,11 +79,11 @@ function withLibrary(level: number) {
 }
 
 describe('library', () => {
-  it('opens at 100 residents and stays open', () => {
+  it('opens at 50 residents and stays open', () => {
     const { world, player } = setup();
-    expect(buildLock(world, player, 'library')).toBe('Needs 100 residents');
+    expect(buildLock(world, player, 'library')).toBe('Needs 50 residents');
     for (let i = 0; i < 5; i++) expect(build(world, 'p1', 'house', 2 * i, 4)).toEqual({ ok: true });
-    for (const b of world.buildings) (b as House).residents = 20;
+    for (const b of world.buildings) (b as House).residents = 10;
     advance(world, 1);
     expect(player.libraryOpen).toBe(true);
     world.buildings = [];
@@ -92,7 +95,7 @@ describe('library', () => {
     expect(build(world, 'p1', 'library', 6, 3)).toEqual({ ok: false, error: 'You already have a library' });
   });
 
-  it('raises the level limit of ordinary buildings by two per level, and keeps it after demolition', () => {
+  it('raises the level limit of ordinary buildings step by step, and keeps it after demolition', () => {
     const { world, player } = withLibrary(1);
     build(world, 'p1', 'house', 6, 3);
     expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
@@ -101,13 +104,20 @@ describe('library', () => {
     expect(player.libraryLevel).toBe(2);
     expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
     expect(demolish(world, 'p1', 1)).toEqual({ ok: true });
-    expect(upgrade(world, 'p1', 2)).toEqual({ ok: true });
-    expect(world.buildings[0]!.level).toBe(4);
+    expect(upgrade(world, 'p1', 2)).toEqual({ ok: false, error: 'Needs library level 3' });
+    expect(world.buildings[0]!.level).toBe(3);
   });
 
-  it('costs building materials on upgrades above level 2', () => {
-    expect(costFor('house', 3)).toEqual({ wood: 12, stone: 12, boards: 2 });
-    expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70 });
+  it('allows one more building level with each of the library levels 1 to 4', () => {
+    expect([0, 1, 2, 3, 4, 5].map(levelLimit)).toEqual([1, 2, 3, 4, 5, 5]);
+    expect([1, 2, 3, 4, 5].map(libraryFor)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('costs building materials on every upgrade', () => {
+    expect(costFor('house', 2)).toEqual({ wood: 5, stone: 5, boards: 2 });
+    expect(costFor('house', 3)).toEqual({ wood: 10, stone: 10, boards: 3, nails: 2 });
+    expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70, money: 600, boards: 40 });
+    expect(costFor('library', 5)).toEqual({ wood: 155, stone: 125, money: 6000, boards: 100, nails: 80, tiles: 60, windows: 30 });
     expect(costFor('harbor', 3)).toEqual(HARBOR_LEVELS[3]!.cost);
   });
 });
@@ -118,8 +128,7 @@ describe('research', () => {
     expect(research(world, 'p1', 'sawmill')).toEqual({ ok: false, error: 'Build a library first' });
     player.libraryOpen = true;
     build(world, 'p1', 'library', 2, 3);
-    expect(research(world, 'p1', 'sawmill')).toEqual({ ok: false, error: 'Needs library level 2' });
-    upgrade(world, 'p1', 1);
+    expect(research(world, 'p1', 'brickworks')).toEqual({ ok: false, error: 'Needs library level 3' });
     upgrade(world, 'p1', 1);
     expect(research(world, 'p1', 'smithy')).toEqual({ ok: false, error: 'Research Iron mine first' });
     const wood = player.stock.wood;
@@ -129,7 +138,7 @@ describe('research', () => {
   });
 
   it('unlocks building a workshop', () => {
-    const { world } = withLibrary(2);
+    const { world } = withLibrary(1);
     expect(build(world, 'p1', 'sawmill', 6, 3)).toEqual({ ok: false, error: 'Research Sawmill in the library' });
     research(world, 'p1', 'sawmill');
     expect(build(world, 'p1', 'sawmill', 6, 3)).toEqual({ ok: true });
@@ -277,5 +286,18 @@ describe('old saves', () => {
     const player = upgradeSavedPlayer(old);
     expect(player.stock).toMatchObject({ wood: 1, boards: 0, windows: 0 });
     expect(player).toMatchObject({ research: [], libraryLevel: 0, libraryOpen: false, autoSell: [], trades: [] });
+  });
+});
+
+describe('saves from the time of ten levels', () => {
+  it('lowers buildings above level 5 to level 5 and houses to their capacity', () => {
+    const { world } = setup();
+    build(world, 'p1', 'house', 6, 3);
+    const house = world.buildings[0] as House;
+    house.level = 8;
+    house.residents = 80;
+    upgradeSavedWorld(world);
+    expect(house.level).toBe(5);
+    expect(house.residents).toBe(50);
   });
 });
