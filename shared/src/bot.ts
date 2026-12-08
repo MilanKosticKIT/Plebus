@@ -7,6 +7,7 @@ import {
   FOOTPRINT,
   HOUSE_INTERVAL_MS,
   HOUSE_NEEDS,
+  TRADE_GOODS,
   RECIPES,
   TECHS,
   costFor,
@@ -33,6 +34,7 @@ import {
   needsMainBase,
   marketInReach,
   marketReach,
+  trade,
 } from './rules.ts';
 import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type ProducerType, type Resource, type TechId, type World } from './types.ts';
 
@@ -169,6 +171,7 @@ function libraryReserve(world: World, player: Player): Cost {
 }
 
 function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: Resource | undefined): string | undefined {
+  buyWithSpareMoney(world, player);
   const warehouses = own(world, player, 'warehouse').length;
   if (bot.noSpotWarehouses !== warehouses) {
     bot.noSpot.clear();
@@ -247,6 +250,8 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Food for every bed, before the beds fill up.
   const houses = own(world, player, 'house') as House[];
   const beds = houses.reduce((n, h) => n + houseCapacity(h.level), 0);
+  // Beds that fill: a house that lacks a need does not grow, its free beds do not count.
+  const growingBeds = houses.reduce((n, h) => n + (h.missing?.length ? h.residents : houseCapacity(h.level)), 0);
   const perResident = FOOD_PER_RESIDENT * (60_000 / HOUSE_INTERVAL_MS);
   const fish = capacityOf(world, player, 'fishery');
   const bread = capacityOf(world, player, 'farm');
@@ -306,7 +311,7 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Grow: more beds once few are free and the food for all of them is there, so several
   // houses fill at the same time (each gains one resident per meal).
   const residents = houses.reduce((n, h) => n + h.residents, 0);
-  if (beds - residents < Math.max(10, residents / 5) && food >= fed) list.push({ kind: 'grow', type: 'house', why: 'residents' });
+  if (growingBeds - residents < Math.max(10, residents / 5) && food >= fed) list.push({ kind: 'grow', type: 'house', why: 'residents' });
   return list;
 }
 
@@ -393,6 +398,25 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
 }
 
 /** Once there is a trade post, surplus near the storage limit is sold to the trader. */
+/** Money the bot keeps; above it, it buys what its building materials are made of. */
+const MONEY_KEPT = 3000;
+
+/**
+ * While the trader is docked, spare money buys wood, boards and paper (what the needs
+ * workshops and upgrades compete for), up to the free storage.
+ */
+function buyWithSpareMoney(world: World, player: Player): void {
+  const trader = player.trader;
+  if (!trader) return;
+  for (const resource of ['wood', 'boards', 'paper'] as const) {
+    const price = TRADE_GOODS[resource]?.buy;
+    if (!price) continue;
+    const room = storageCapacity(world, player.id) - player.stock[resource];
+    const amount = Math.min(trader.stock[resource] ?? 0, room, Math.floor((player.stock.money - MONEY_KEPT) / price));
+    if (amount > 0) trade(world, player.id, resource, amount);
+  }
+}
+
 function keepTrading(world: World, player: Player): void {
   if (!harborOf(world, player.id) && !caravanOf(world, player.id)) return;
   const keep = Math.floor(storageCapacity(world, player.id) * 0.8);
