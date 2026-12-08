@@ -19,4 +19,4 @@ Use column 0 of the relevant building row in the research book. Draw an ore cell
 
 The previews pair every new cell with the existing paper mill at 192 px and 48 px. The ore entries show the overlays on top of the existing mountain artwork.
 
-[Light preview](Grafiken/preview-1.3-1.4-light.png) · [Dark preview](Grafiken/preview-1.3-1.4-dark.png)
+[Light preview](Grafiken/preview-1.3-1.4-light.webp) · [Dark preview](Grafiken/preview-1.3-1.4-dark.webp)
