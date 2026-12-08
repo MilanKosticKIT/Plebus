@@ -12,5 +12,10 @@ export default defineConfig({
     port: 5173,
     proxy: { '/ws': { target: 'ws://127.0.0.1:8080', ws: true } },
   },
-  test: { root: '.', include: ['shared/test/**/*.test.ts', 'server/test/**/*.test.ts', 'sim/test/**/*.test.ts'] },
+  // The balance check (sim/test, the bot plays a few games) runs only in MRs into main and at
+  // night (npm run test:balance), not with every npm test.
+  test: {
+    root: '.',
+    include: process.env.BALANCE ? ['sim/test/**/*.test.ts'] : ['shared/test/**/*.test.ts', 'server/test/**/*.test.ts'],
+  },
 });

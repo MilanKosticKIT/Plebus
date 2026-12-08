@@ -2,10 +2,15 @@
 #
 #   merge request → develop   test → build                            (nothing deploys)
 #   merged into develop       test → build → release-dev              https://plebus-dev.milan-kostic.ch
-#   merge request → main      test → build → ui-test                  full check before the merge
+#   merge request → main      test + balance-check → build → ui-test  full check before the merge
 #   merged into main          test → build → ui-test → release        https://plebus.milan-kostic.ch
 #                                                    → version        tag + GitLab release (new version only)
 #   any other branch          test → build (ui-test by hand)
+#   schedule "nightly" 01:00  balance-nightly only, on develop        skipped when develop has no new commit
+#
+# The balancing simulator (sim/) runs only in MRs into main (balance-check, the short check
+# with fixed seeds) and at night (balance-nightly, the full benchmark), never in develop's
+# own pipelines, so it does not slow down dev.
 #
 # Work goes feature branch → MR into develop (dev shows it) → MR develop into main.
 # The browser test (ui-test, a few minutes) runs for everything that goes into main;
@@ -46,6 +51,13 @@ variables:
   DEV_BRANCH: develop
   PROD_URL: https://plebus.milan-kostic.ch
 
+# The nightly schedule runs only balance-nightly; every other job leaves it out.
+.not-nightly:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: on_success
+
 default:
   tags: [k3s]
 
@@ -75,6 +87,7 @@ node:
   stage: test
   image: node:24.22.3-alpine
   interruptible: true
+  rules: !reference [.not-nightly, rules]
   variables:
     NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.cache/npm
     NPM_CONFIG_UPDATE_NOTIFIER: "false"
@@ -93,29 +106,53 @@ node:
     paths: [client/dist/, node_modules/ws/]
     expire_in: 1 day
 
-# Balancing simulator (sim/): the bot plays every map type and start amount with 5 seeds for
-# two game hours; summary.md (also in the log), report.json and a CSV timeline per game as
-# artifact. A button on every pipeline. The short check with fixed seeds is part of npm test.
-balance-report:
+# Balance check before a merge into main: the simulator bot plays short games with fixed seeds
+# and its milestones must stay within sim/targets.ts (npm run test:balance).
+balance-check:
   stage: test
   image: node:24.22.3-alpine
   needs: []
   interruptible: true
   rules:
-    - when: manual
-      allow_failure: true
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+  variables:
+    NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.cache/npm
+    NPM_CONFIG_UPDATE_NOTIFIER: "false"
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.cache/npm]
+    policy: pull
   script:
-    - node --disable-warning=ExperimentalWarning sim/cli.ts --seeds 1-5 --minutes 120 --out sim-report
+    - npm ci
+    - npm run test:balance
+
+# Nightly benchmark (ci/balance-nightly.sh), from the pipeline schedule "nightly" on develop
+# with NIGHTLY=balance: every map type and start amount, 5 seeds, three game hours, in 4
+# threads (a job pod has up to 4 cores); compare.md lists what moved since the last night.
+# Without a new develop commit it only keeps last night's report.
+balance-nightly:
+  stage: test
+  image: node:24.22.3-alpine
+  needs: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY == "balance"
+  timeout: 2h
+  script:
+    - sh ci/balance-nightly.sh
   artifacts:
     paths: [sim-report/]
-    expire_in: 30 days
+    expire_in: 90 days
 
 shellcheck:
   stage: test
   image: koalaman/shellcheck-alpine:v0.10.0
   interruptible: true
+  rules: !reference [.not-nightly, rules]
   script:
-    - shellcheck tests/*.sh
+    - shellcheck tests/*.sh ci/*.sh
 
 # --- build ---------------------------------------------------------------------
 
@@ -124,6 +161,7 @@ build:
   stage: build
   needs: [node]
   interruptible: true
+  rules: !reference [.not-nightly, rules]
   script:
     - bk "$APP_IMAGE"
 
@@ -136,6 +174,8 @@ ui-test:
   needs: [build]
   interruptible: true
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
     - when: manual
@@ -174,7 +214,7 @@ release:
   extends: .release
   needs: [node, ui-test]
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
   environment:
     name: k3s
     url: $PROD_URL
@@ -184,7 +224,7 @@ release-dev:
   extends: .release
   needs: [node, build]
   rules:
-    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
   environment:
     name: dev
     url: https://plebus-dev.milan-kostic.ch
@@ -197,7 +237,7 @@ version:
   image: node:24.22.3-alpine
   needs: [node, release]
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
   resource_group: plebus-version
   script:
     - node --disable-warning=ExperimentalWarning ci/release.ts

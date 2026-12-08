@@ -153,11 +153,17 @@ them, a trade post, and more beds when few are free. Same seed, same game. `sim/
 it reached each milestone (residents, library levels, building levels, trade post, gold), what held it
 back (hungry houses, blocked producers, starved workshops, saving up for a good) and a timeline per minute.
 
-- Every pipeline: `sim/test/balance.test.ts` (part of `npm test`, a few seconds) plays island / little start
-  with three seeds for 120 minutes; each milestone must stay within its range in `sim/targets.ts`. After an
-  intended balancing change, move the ranges on purpose.
-- Report: `node sim/cli.ts [--seeds 1-5] [--maps …] [--starts …] [--minutes 120] [--out sim-report]`, or the
-  manual CI job `balance-report` (artifact `sim-report/`: `summary.md`, `report.json`, CSV per game).
+- Balance check: `npm run test:balance` (`sim/test/balance.test.ts`) plays island / little start with three
+  seeds for 120 minutes; each milestone must stay within its range in `sim/targets.ts`. CI runs it only in
+  MRs into main (job `balance-check`), not in develop's pipelines. After an intended balancing change, move
+  the ranges on purpose.
+- Report: `node sim/cli.ts [--seeds 1-5] [--maps …] [--starts …] [--minutes 120] [--workers 4] [--out sim-report]`
+  writes `summary.md`, `medians.json`, `report.json` and a CSV per game; `node sim/compare.ts old.json new.json`
+  lists what moved between two reports.
+- Nightly: the pipeline schedule "nightly" (develop, 01:00 Europe/Zurich, variable `NIGHTLY=balance`) runs
+  only `balance-nightly` (`ci/balance-nightly.sh`): every map and start, 5 seeds, three game hours, 4 threads,
+  and `compare.md` against the night before. Without a new develop commit it skips the run and keeps the
+  previous report (artifact `sim-report/`, 90 days).
 
 ### Encyclopedia
 

@@ -24,5 +24,7 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Handbuch/Enzyklopädie: `manual/build.ts` erzeugt die Seiten beim `npm run build` aus `shared/src/config.ts`;
   im Spiel unter `/manual/` (Taste E, Pausenmenü, `?` im Gebäude-Panel).
 - Balancing-Simulator: Bot `shared/src/bot.ts`, Lauf `sim/simulate.ts`, Bericht `node sim/cli.ts`
-  (CI-Job `balance-report`, manuell). Kurzer Check mit Zielbereichen `sim/targets.ts` läuft in `npm test`;
-  nach gewollten Balance-Änderungen die Bereiche bewusst nachziehen.
+  (`--workers 4`), Vergleich `node sim/compare.ts`. Kurzer Check mit Zielbereichen `sim/targets.ts`:
+  `npm run test:balance`, in CI nur in MRs nach main (`balance-check`); voller Bericht nachts um 01:00
+  (`balance-nightly`, nur bei neuem develop-Commit). Nach gewollten Balance-Änderungen die Bereiche bewusst
+  nachziehen. Eigene Simulationsläufe im k3s (Namespace `claude-sandbox`), nicht auf dem NUC.
