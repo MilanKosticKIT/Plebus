@@ -56,6 +56,8 @@ const WOODS = [...MAP.slice(0, 4), '...ff.....'];
 function setup(rows = MAP) {
   const world = worldFrom(rows);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
+  // These tests are about other rules: the player's territory covers the whole test map.
+  player.home = { x: world.width / 2, y: world.height / 2 };
   player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, fish: 0, bread: 0, money: 1000 };
   return { world, player };
 }
@@ -93,6 +95,8 @@ describe('start settings', () => {
   ] as const)('gives %s players %i wood, stone and storage and %i money', (start, amount, money) => {
     const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start, peopleGoal: 0, goldGoal: 0 });
     const player = addPlayer(world, 'p1', 'Ann', '#fff');
+    // These tests are about other rules: the player's territory covers the whole test map.
+    player.home = { x: world.width / 2, y: world.height / 2 };
     expect(player.stock).toEqual({ ...EMPTY_STOCK, wood: amount, stone: amount, fish: 5, bread: 5, money });
     expect(storageCapacity(world, 'p1')).toBe(amount);
   });
@@ -336,7 +340,7 @@ describe('upkeep', () => {
 describe('ownership and demolition', () => {
   it('only lets the owner change a building', () => {
     const { world } = setup();
-    addPlayer(world, 'p2', 'Bob', '#000');
+    addPlayer(world, 'p2', 'Bob', '#000'); // never builds, so no territory
     build(world, 'p1', 'woodcutter', 3, 2);
     expect(upgrade(world, 'p2', 1)).toEqual({ ok: false, error: 'Not your building' });
     expect(togglePause(world, 'p2', 1).ok).toBe(false);
@@ -369,7 +373,7 @@ describe('victory', () => {
     const { world, player } = setup();
     world.settings.peopleGoal = peopleGoal;
     world.settings.goldGoal = goldGoal;
-    const bob = addPlayer(world, 'p2', 'Bob', '#000');
+    const bob = addPlayer(world, 'p2', 'Bob', '#000'); // never builds, so no territory
     build(world, 'p1', 'house', 3, 2);
     return { world, ann: player, bob, house: world.buildings[0] as House };
   }

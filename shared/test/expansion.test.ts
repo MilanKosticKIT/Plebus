@@ -65,6 +65,8 @@ const MAP = [
 function setup(): { world: World; player: Player } {
   const world = worldFrom(MAP);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
+  // These tests are about other rules: the player's territory covers the whole test map.
+  player.home = { x: world.width / 2, y: world.height / 2 };
   player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 20000, boards: 500, nails: 500, tiles: 500, windows: 500, paper: 100 };
   return { world, player };
 }

@@ -76,6 +76,8 @@ export class Scene {
   private readonly forestMarks = new Graphics();
   /** The selected woodcutter's reach, or the cells it can plant. */
   private readonly area = new Graphics();
+  /** The border of every player's territory, in their colour. */
+  private readonly borders = new Graphics();
   private forest: Record<number, ForestCell> = {};
   /** Each tree sprite's full size, before it thins out. */
   private readonly treeScale = new Map<Sprite, { x: number; y: number }>();
@@ -116,7 +118,7 @@ export class Scene {
     this.ghost.visible = false;
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.grid, this.area,
+      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.grid, this.borders, this.area,
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
@@ -151,6 +153,7 @@ export class Scene {
     this.forest = {};
     this.forestMarks.clear();
     this.area.clear();
+    this.borders.clear();
     this.groundLayer.addChild(new TilingSprite({
       texture: this.terrainArt.meadow,
       width: width * TILE,
@@ -308,6 +311,30 @@ export class Scene {
         g.circle(cx - 4, cy + 2, r * 0.8).fill(0x2f6b2c).circle(cx + 4, cy, r * 0.85).fill(0x3d8a36);
         g.circle(cx, cy - 4, r * 0.75).fill(0x4fa443);
       }
+    }
+  }
+
+  /**
+   * Draws the edge of every territory: a line along each cell side whose neighbour is not in
+   * the same territory, in the owner's colour, with a faint band on the inside.
+   */
+  setTerritories(areas: { cells: Set<number>; color: string }[]): void {
+    const g = this.borders.clear();
+    const w = this.width;
+    for (const { cells, color } of areas) {
+      const c = Number.parseInt(color.slice(1), 16);
+      for (const cell of cells) {
+        const x = (cell % w) * TILE;
+        const y = Math.floor(cell / w) * TILE;
+        const edges: [boolean, number, number, number, number][] = [
+          [!cells.has(cell - w), x, y, x + TILE, y],
+          [!cells.has(cell + w), x, y + TILE, x + TILE, y + TILE],
+          [cell % w === 0 || !cells.has(cell - 1), x, y, x, y + TILE],
+          [cell % w === w - 1 || !cells.has(cell + 1), x + TILE, y, x + TILE, y + TILE],
+        ];
+        for (const [open, x1, y1, x2, y2] of edges) if (open) g.moveTo(x1, y1).lineTo(x2, y2);
+      }
+      g.stroke({ width: 3, color: c, alpha: 0.85, cap: 'round' });
     }
   }
 

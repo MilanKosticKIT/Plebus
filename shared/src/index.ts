@@ -7,3 +7,4 @@ export * from './economy.ts';
 export * from './names.ts';
 export * from './forest.ts';
 export * from './footprint.ts';
+export * from './territory.ts';
