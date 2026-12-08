@@ -92,6 +92,28 @@ export function reachableWood(world: World, woodcutter: Producer): number {
   return workArea(world, woodcutter).reduce((sum, { cell }) => sum + Math.max(0, woodAt(world, cell) - keep), 0);
 }
 
+/**
+ * What a woodcutter at (x, y) would reach, before it is built: its cells, the wood it could
+ * fell there in sustainable mode, and how much of that the player's other woodcutters
+ * already reach (they share those trees).
+ */
+export function woodcutterForecast(world: World, playerId: string, x: number, y: number): { cells: number[]; wood: number; shared: number } {
+  const area = workArea(world, { x, y } as Building);
+  const others = new Set(
+    world.buildings
+      .filter((b) => b.type === 'woodcutter' && b.owner === playerId)
+      .flatMap((b) => workArea(world, b).map((a) => a.cell)),
+  );
+  let wood = 0;
+  let shared = 0;
+  for (const { cell } of area) {
+    const fellable = Math.max(0, woodAt(world, cell) - SUSTAINABLE_WOOD_LEFT);
+    wood += fellable;
+    if (others.has(cell)) shared += fellable;
+  }
+  return { cells: area.map((a) => a.cell), wood, shared };
+}
+
 /** Takes one unit of wood from a cell. Felling does not restart its regrowth time. */
 export function fell(world: World, cell: number): void {
   const entry = world.forest[cell];

@@ -206,6 +206,15 @@ async function run(device) {
     await shot('3b-build-menu');
     await page.click('#buildbar [data-cat="raw"]');
     check(name, 'the same tab closes the menu', await page.locator('#buildmenu').isHidden());
+    if (!touch) {
+      // Number keys like in Anno: 2 opens the second category, 1 picks its first building.
+      await page.keyboard.press('2');
+      check(name, 'key 2 opens Food', ((await page.textContent('#buildmenu .build-title').catch(() => '')) ?? '') === 'Food');
+      await page.keyboard.press('1');
+      check(name, 'then key 1 places a fishery', /Fishery/.test((await page.textContent('#placing').catch(() => '')) ?? ''));
+      await page.click('#placing-stop');
+      await page.waitForSelector('#placing', { state: 'hidden' });
+    }
 
     // Place a woodcutter.
     const spot = await inTurn(async () => {
@@ -305,7 +314,22 @@ async function run(device) {
     await page.locator('#menu-close').scrollIntoViewIfNeeded();
     check(name, 'Back to the game reachable', await page.locator('#menu-close').isVisible());
     await shot('8-menu');
+    // Nerd mode: switched on in the menu, shows its numbers next to the game.
+    await page.locator('#menu-nerd').scrollIntoViewIfNeeded();
+    await page.click('#menu-nerd');
     await page.click('#menu-close');
+    await page.waitForSelector('#nerd:not([hidden]) .nerd-flows', { timeout: 5000 }).catch(() => {});
+    check(name, 'nerd mode shows the economy', (await page.locator('#nerd .nerd-flows tbody tr').count()) > 0);
+    check(name, 'nerd mode starts on screen', await inView(page, '#nerd'));
+    await shot('9-nerd');
+    if (touch) {
+      await page.click('#menu-btn');
+      await page.locator('#menu-nerd').scrollIntoViewIfNeeded();
+      await page.click('#menu-nerd');
+      await page.locator('#menu-close').scrollIntoViewIfNeeded();
+      await page.click('#menu-close');
+    } else await page.keyboard.press('n');
+    check(name, 'nerd mode switches off again', await page.locator('#nerd').isHidden());
 
     check(name, 'no sideways scrolling', !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   } catch (e) {

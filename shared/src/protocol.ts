@@ -58,6 +58,8 @@ export type ServerMessage =
       buildings: Building[];
       winner: Winner | null;
       forest: Record<number, ForestCell>;
+      /** Time since the last upkeep payment (nerd mode shows when the next is due). */
+      upkeepMs?: number;
     }
   | { t: 'saves'; saves: SaveInfo[] }
   | { t: 'saved'; name: string }

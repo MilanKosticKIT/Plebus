@@ -190,8 +190,8 @@ export class GameServer {
   }
 
   stateMessage(): ServerMessage {
-    const { time, speed, players, buildings, winner, forest } = this.world;
-    return { t: 'state', time, speed, players, buildings, winner, forest };
+    const { time, speed, players, buildings, winner, forest, upkeepMs } = this.world;
+    return { t: 'state', time, speed, players, buildings, winner, forest, upkeepMs };
   }
 }
 

@@ -18,6 +18,8 @@ import {
   reforestLock,
   woodAt,
   workArea,
+  woodcutterForecast,
+  SLOW_GATHER_MS,
   costFor,
   economy,
   population,
@@ -41,9 +43,11 @@ import { BUILDING_NAMES } from './art.ts';
 import { initResearch, renderResearch, type BookIcons } from './library.ts';
 import { initMarket, renderMarket } from './market.ts';
 import { Connection, sessions } from './net.ts';
+import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
 import {
+  buildKey,
   closeBuildMenu,
   createBuildBar,
   isBuildBarOpen,
@@ -130,6 +134,11 @@ function canPlace(type: BuildingType, x: number, y: number): Result {
 const conn = new Connection(onMessage, (online) => {
   $('offline').hidden = online;
 });
+let lastMessageSize = 0;
+conn.onRaw = (bytes) => (lastMessageSize = bytes);
+conn.onLost = nerdReconnect;
+/** The cell under the pointer, for nerd mode. */
+let hoverCell: { x: number; y: number } | undefined;
 
 const scene = await Scene.create($('stage'), {
   canPlace,
@@ -153,10 +162,13 @@ const scene = await Scene.create($('stage'), {
     else select(null);
   },
   onHover(x, y, clientX, clientY) {
+    hoverCell = x === undefined || y === undefined ? undefined : { x, y };
+    if (placing === 'woodcutter') showArea();
     if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
     if (placing) {
       const check = canPlace(placing, x, y);
-      return showTip(check.ok ? undefined : check.error, clientX, clientY);
+      const forecast = placing === 'woodcutter' ? forecastText(x, y) : undefined;
+      return showTip(check.ok ? forecast : check.error, clientX, clientY);
     }
     if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
     const b = buildingAt(world, x, y);
@@ -191,6 +203,10 @@ $('placing-stop').addEventListener('click', () => setPlacing(null));
 new ResizeObserver(() => {
   document.documentElement.style.setProperty('--buildbar-h', `${$('buildbar').offsetHeight}px`);
 }).observe($('buildbar'));
+// Nerd mode sits below the top bar, which takes two rows when many goods are shown.
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
+}).observe($('top'));
 
 // --- Forest ------------------------------------------------------------------
 
@@ -233,6 +249,9 @@ function setPlantFor(id: number | null): void {
 
 /** The selected woodcutter's reach on the map; in plant mode the cells it can plant. */
 function showArea(): void {
+  // While placing a woodcutter: the reach it would have at the spot under the pointer or tapped.
+  const spot = placing === 'woodcutter' && myId ? (pending ?? hoverCell) : undefined;
+  if (spot && myId) return scene.setArea(woodcutterForecast(world, myId, spot.x, spot.y).cells);
   const b = selected();
   const player = me();
   if (!b || b.type !== 'woodcutter' || b.owner !== myId || !player) return scene.setArea(null);
@@ -244,6 +263,13 @@ function showArea(): void {
   );
 }
 
+/** The forecast of a woodcutter at (x, y) in words: wood it could fell, and what it shares. */
+function forecastText(x: number, y: number): string {
+  const { wood, shared } = woodcutterForecast(world, myId ?? '', x, y);
+  if (!wood) return `No forest in reach: 1 wood per ${SLOW_GATHER_MS / 1000} s`;
+  return `${wood} wood in reach${shared ? `, ${shared} of it shared with your other woodcutters` : ''}`;
+}
+
 // --- Screens ---------------------------------------------------------------
 
 function showScreen(next: Screen): void {
@@ -253,6 +279,7 @@ function showScreen(next: Screen): void {
   closeStats();
   closeBook();
   for (const id of ['top', 'buildbar', 'zoom']) $(id).hidden = next !== 'game';
+  $('nerd').hidden = next !== 'game' || !isNerd();
   if (next !== 'game') {
     closeBuildMenu();
     $('panel').hidden = true;
@@ -319,6 +346,7 @@ function setPending(cell: { x: number; y: number } | null): void {
   pending = cell;
   scene.setPinned(cell ?? undefined);
   renderConfirm();
+  showArea();
 }
 
 /** The bar that confirms a spot chosen by touch, with the reason when it does not fit. */
@@ -328,7 +356,9 @@ function renderConfirm(): void {
   if (bar.hidden || !placing || !pending) return;
   const check = canPlace(placing, pending.x, pending.y);
   const text = $('confirm-text');
-  text.textContent = check.ok ? `${BUILDING_NAMES[placing]} here?` : check.error;
+  text.textContent = check.ok
+    ? `${BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : ''}`
+    : check.error;
   text.classList.toggle('status-bad', !check.ok);
   $<HTMLButtonElement>('confirm-build').disabled = !check.ok;
 }
@@ -412,6 +442,8 @@ function onMessage(msg: ServerMessage): void {
       world.buildings = msg.buildings;
       world.winner = msg.winner;
       world.forest = msg.forest ?? {};
+      world.upkeepMs = msg.upkeepMs;
+      nerdMessage(lastMessageSize);
       scene.setForest(world.forest);
       receivedAt = performance.now();
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
@@ -837,14 +869,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 's' || e.key === 'S') return openStats();
   if (e.key === 'e' || e.key === 'E') return openHelp();
   if (e.key === 'b' || e.key === 'B') return setBuildBarOpen(!isBuildBarOpen());
-  const type = /^[1-9]$/.test(e.key) ? BUILDING_TYPES[Number(e.key) - 1] : undefined;
-  if (type) {
-    closeBuildMenu();
-    const player = me();
-    const lock = player && buildLock(world, player, type);
-    if (lock && placing !== type) return toast(lock, 'info');
-    setPlacing(placing === type ? null : type);
-  } else if (e.key === 'Escape') {
+  if (/^[1-9]$/.test(e.key)) buildKey(Number(e.key));
+  else if (e.key === 'Escape') {
     if (plantFor !== null) setPlantFor(null);
     else if (isBuildMenuOpen()) closeBuildMenu();
     else if (placing) setPlacing(null);
@@ -856,10 +882,15 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '+' || e.key === '=') scene.zoomBy(ZOOM_STEP);
   else if (e.key === '-') scene.zoomBy(1 / ZOOM_STEP);
   else if (e.key === 'h' || e.key === 'H') centerOnMine();
+  else if (e.key === 'n' || e.key === 'N') setNerd(!isNerd());
 });
+$('menu-nerd').addEventListener('click', () => setNerd(!isNerd()));
+setNerd(isNerd());
 
 function frame(): void {
   tickPanel(selected(), me()?.trader, (performance.now() - receivedAt) * world.speed);
+  nerdFrame();
+  if (screen === 'game') renderNerd({ world, player: me(), hover: hoverCell, selected: selected() });
   requestAnimationFrame(frame);
 }
 

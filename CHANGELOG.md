@@ -8,6 +8,15 @@ download. Patch releases (`x.y.z`) are for fixes.
 ## 1.2.0 – unreleased
 
 - The main menu and the pause menu show the game's version.
+- Number keys work like in Anno: 1–6 open the categories of the build bar (also when it is
+  folded), then 1, 2, … pick the buildings of the open one (1, 1 = woodcutter; 4, 1 = warehouse).
+  Tabs and cards show their number.
+- Placing a woodcutter shows its reach before it is built, and how much wood it could fell there
+  (and how much of it your other woodcutters already reach).
+- Nerd mode (key N, or in the pause menu): frame rate, state updates from the server (rate, size,
+  gaps), game timers (next meal, next upkeep, trader), the economy per minute with a measured
+  column next to the estimate and when each stock runs full or empty, building problems, the cell
+  under the pointer and the selected building's raw data.
 
 ## 1.1.0 – 2026-12-08
 
