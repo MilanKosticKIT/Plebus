@@ -2355,3 +2355,98 @@ button.primary-action {
   color: inherit;
   border-color: currentColor;
 }
+
+/* Nerd mode: measurements on the left, never in the way of clicks on the map. */
+.nerd {
+  position: fixed;
+  left: calc(var(--gap) + var(--safe-left));
+  top: calc(2 * var(--gap) + var(--top-h, 64px) + var(--safe-top));
+  width: 330px;
+  max-height: calc(100% - 4 * var(--gap) - var(--top-h, 64px) - var(--safe-top) - var(--safe-bottom) - var(--buildbar-h, 80px));
+  overflow: hidden;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.nerd h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.nerd h4 {
+  margin: 8px 0 2px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.nerd p {
+  margin: 3px 0 0;
+}
+
+.nerd table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.nerd th,
+.nerd td {
+  padding: 0 4px 0 0;
+  text-align: left;
+  font-weight: normal;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.nerd th {
+  color: var(--muted);
+  width: 1%;
+}
+
+.nerd td {
+  white-space: normal;
+}
+
+.nerd .nerd-flows td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nerd .nerd-flows thead th {
+  text-align: right;
+  font-size: 10px;
+}
+
+.nerd .nerd-flows thead th:first-child {
+  text-align: left;
+}
+
+.nerd .dim {
+  color: var(--muted);
+}
+
+.nerd .bad,
+.nerd .bad th {
+  color: var(--bad);
+}
+
+.nerd .warn,
+.nerd .warn th {
+  color: #fbbf24;
+}
+
+/* Phones: across the top, scrollable, smaller. */
+@media (max-width: 700px) {
+  .nerd {
+    right: calc(var(--gap) + var(--safe-right));
+    width: auto;
+    max-height: 42%;
+    overflow-y: auto;
+    font-size: 10.5px;
+    pointer-events: auto;
+  }
+}

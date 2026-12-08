@@ -521,6 +521,7 @@ ${table(
     ['<kbd>S</kbd>', 'Statistics button', 'Production, use and reserves per resource'],
     ['<kbd>R</kbd> <kbd>M</kbd>', 'Tap library / harbor', 'Research book, market'],
     ['<kbd>E</kbd>, Menu → Encyclopedia', 'Menu → Encyclopedia', 'This encyclopedia'],
+    ['<kbd>N</kbd>, Menu → Nerd mode', 'Menu → Nerd mode', 'Frame rate, network, timers, economy per minute, raw data'],
   ],
 )}`,
 };

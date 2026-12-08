@@ -5,6 +5,9 @@ export class Connection {
   private ws: WebSocket | undefined;
   private readonly onMessage: (msg: ServerMessage) => void;
   private readonly onStatus: (online: boolean) => void;
+  /** Size of every message in characters (nerd mode), and every lost connection. */
+  onRaw: (bytes: number) => void = () => {};
+  onLost: () => void = () => {};
 
   constructor(onMessage: (msg: ServerMessage) => void, onStatus: (online: boolean) => void) {
     this.onMessage = onMessage;
@@ -15,8 +18,12 @@ export class Connection {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     this.ws = ws;
     ws.onopen = () => this.onStatus(true);
-    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as ServerMessage);
+    ws.onmessage = (e) => {
+      this.onRaw((e.data as string).length);
+      this.onMessage(JSON.parse(e.data as string) as ServerMessage);
+    };
     ws.onclose = () => {
+      this.onLost();
       this.onStatus(false);
       setTimeout(() => this.connect(), 1000);
     };

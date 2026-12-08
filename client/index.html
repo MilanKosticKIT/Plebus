@@ -34,6 +34,7 @@
     </header>
 
     <aside id="panel" class="glass panel" hidden></aside>
+    <aside id="nerd" class="glass nerd" hidden></aside>
 
     <!-- Touch: confirm the spot chosen with the first tap -->
     <div id="confirm" class="glass confirm" hidden>
@@ -196,6 +197,7 @@
           <dt><kbd>S</kbd></dt><dd>Statistics: production and use per resource, every player</dd>
           <dt><kbd>R</kbd> <kbd>M</kbd></dt><dd>Research book of your library, market of your harbor or caravan post</dd>
           <dt><kbd>B</kbd></dt><dd>Fold the build bar away or open it again (also its hammer button)</dd>
+          <dt><kbd>N</kbd></dt><dd>Nerd mode: frame rate, network, timers, economy per minute, the cell under the pointer and the selected building's raw data</dd>
           <dt><kbd>E</kbd></dt><dd>Encyclopedia: every building, good and research with numbers; <b>?</b> in a building's panel opens its page; also in this menu</dd>
           <dt>Woodcutter</dt><dd>Selected, it shows its reach; Plant trees, then click a free cell in reach</dd>
         </dl>
@@ -206,6 +208,7 @@
           <dt>Drag, pinch</dt><dd>Move and zoom the map; the buttons on the right zoom and centre</dd>
         </dl>
         <button id="menu-help" type="button" class="action">Encyclopedia <span class="cost key-hint">E</span></button>
+        <button id="menu-nerd" type="button" class="action">Nerd mode: <span data-nerd-state>off</span> <span class="cost key-hint">N</span></button>
         <div class="row">
           <button id="menu-load" type="button" class="action">Load game</button>
           <button id="menu-main" type="button" class="action">Main menu</button>
