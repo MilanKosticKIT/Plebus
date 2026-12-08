@@ -147,6 +147,8 @@ export interface House extends BuildingBase {
 
 export interface Warehouse extends BuildingBase {
   type: 'warehouse';
+  /** The player's main base: the free first warehouse, centre of the territory, not demolishable. */
+  main?: boolean;
 }
 
 export interface Library extends BuildingBase {
@@ -216,6 +218,8 @@ export interface Player {
   id: string;
   name: string;
   color: string;
+  /** Centre of the player's first building: the middle of the starting territory. */
+  home?: { x: number; y: number };
   stock: Stock;
   /** Finished research; kept when the library is demolished. */
   research: TechId[];

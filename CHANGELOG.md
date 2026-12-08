@@ -20,6 +20,18 @@ cheapest way to grow, and the building materials piled up unused.
   and farms 6 + 5 (food follows the houses), every other producer 3 + 2 (13 at library 5). The
   build menu shows built / allowed (e.g. 4/7); at the limit it says when more are allowed.
   Library, harbor, caravan post and warehouses have no limit.
+- Main base: every player starts with a free warehouse that cannot be demolished. The game
+  suggests a spot whose area has forest and mountains (required) and water, and centres the view
+  on it; build it there or pick another place (H returns to the suggestion).
+- Territory, like in Anno: you build only inside your own area, a circle of 12 cells around your
+  main base, and every warehouse adds a circle of 8 cells around itself. Placing a warehouse
+  shows the land it adds. The borders of all players show on the map; nobody builds on another
+  player's land. Saved games start the area at the player's first building; buildings outside it
+  stay.
+- Forest regrows faster: 1 wood per cell every 60 s instead of 90 s, since the territory limits
+  the forest a town can reach.
+- The computer player keeps the materials for its next library level, builds warehouses towards
+  water, mountains or forest it lacks room for, and builds a woodcutter only where wood is in reach.
 - Simulator reports the number of buildings and their average level.
 
 - The main menu and the pause menu show the game's version.

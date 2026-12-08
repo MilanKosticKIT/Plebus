@@ -69,6 +69,8 @@ const MAP = [
 function setup(rows = MAP): { world: World; player: Player; cell: (x: number, y: number) => number } {
   const world = worldFrom(rows);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
+  // These tests are about other rules: the player's territory covers the whole test map.
+  player.home = { x: world.width / 2, y: world.height / 2 };
   player.stock = { ...EMPTY_STOCK, wood: 0, stone: 100, money: 100 };
   return { world, player, cell: (x, y) => y * world.width + x };
 }
@@ -95,8 +97,12 @@ describe('woodcutter and forest', () => {
     for (let i = 0; i < 5; i++) advance(world, 10_000);
     expect(woodAt(world, cell(4, 2))).toBe(2);
     expect(woodAt(world, cell(5, 2))).toBe(8);
+    // A minute after the first felling the nearest cell has regrown a wood, which comes first.
     advance(world, 10_000);
+    expect(player.stock.wood).toBe(7);
     expect(woodAt(world, cell(4, 2))).toBe(2);
+    expect(woodAt(world, cell(5, 2))).toBe(8);
+    advance(world, 10_000);
     expect(woodAt(world, cell(5, 2))).toBe(7);
   });
 
@@ -122,7 +128,7 @@ describe('woodcutter and forest', () => {
     expect((world.buildings[0] as Producer).slow).toBe(true);
   });
 
-  it('regrows 1 wood every 90 s on cells with 1 to 7 wood; felling keeps the running time', () => {
+  it('regrows 1 wood every minute on cells with 1 to 7 wood; felling keeps the running time', () => {
     const { world, cell } = setup(['..f.', '....', '....']);
     build(world, 'p1', 'woodcutter', 0, 1);
     advance(world, 10_000); // 8 → 7, regrowth starts
@@ -246,6 +252,8 @@ const TOWN = [
 function town(libraryLevel: number) {
   const world = worldFrom(TOWN);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
+  // These tests are about other rules: the player's territory covers the whole test map.
+  player.home = { x: world.width / 2, y: world.height / 2 };
   player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, money: 20000, boards: 500, nails: 500, tiles: 500, windows: 500, paper: 100 };
   player.libraryOpen = true;
   build(world, 'p1', 'library', 2, 0);

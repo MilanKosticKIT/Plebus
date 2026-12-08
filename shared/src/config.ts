@@ -82,6 +82,20 @@ export const MONEY_PER_RESIDENT = 0.5;
 export const BOTH_FOODS_MULTIPLIER = 1.5;
 export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
 
+/**
+ * Territory, like in Anno: a player builds only inside their own area. It starts as a circle
+ * around the first building and every warehouse adds a circle around itself, so a town grows
+ * outwards warehouse by warehouse. Radii in cells, measured from the building's centre.
+ */
+export const TERRITORY_START_RADIUS = 12;
+export const TERRITORY_WAREHOUSE_RADIUS = 8;
+/**
+ * The main base (the free first warehouse) may only stand where its starting territory has
+ * this much wood to fell and this many mountain cells, so every start can build and quarry.
+ */
+export const START_MIN_WOOD = 60;
+export const START_MIN_MOUNTAINS = 4;
+
 // --- Upkeep -----------------------------------------------------------------------
 
 /** Buildings cost upkeep this often, in the rhythm of the meals. */
@@ -173,7 +187,7 @@ export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water
 export const FOREST_WOOD = 8;
 export const YOUNG_FOREST_WOOD = 4;
 /** A forest cell with 1 to 7 wood gains 1 wood this often. */
-export const FOREST_REGROWTH_MS = 90_000;
+export const FOREST_REGROWTH_MS = 60_000;
 /** Cells a woodcutter reaches, counted in steps across cell edges from its footprint. */
 export const WOODCUTTER_RANGE = 2;
 /** In sustainable mode the woodcutter leaves this much wood on every cell. */

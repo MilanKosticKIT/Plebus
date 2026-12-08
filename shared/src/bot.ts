@@ -14,6 +14,7 @@ import {
 } from './config.ts';
 import { economy, type Economy } from './economy.ts';
 import { woodAt, workArea } from './forest.ts';
+import { startCheck, suggestStart, territories, territoryGainCells, territoryLock } from './territory.ts';
 import {
   build,
   buildLock,
@@ -28,8 +29,9 @@ import {
   storageCapacity,
   upgrade,
   upgradeLock,
+  needsMainBase,
 } from './rules.ts';
-import type { Building, BuildingType, Cost, House, Player, ProducerType, Resource, TechId, World } from './types.ts';
+import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type ProducerType, type Resource, type TechId, type World } from './types.ts';
 
 /** The order the bot researches in: building materials first, trade alongside. */
 const RESEARCH_PLAN: readonly TechId[] = [
@@ -71,8 +73,6 @@ const MATERIAL_WEIGHT = 0;
 /** Food per minute the bot keeps above what all its beds eat. */
 const FOOD_MARGIN = 2;
 
-/** Spots within this many cells of home are considered for new buildings. */
-const SEARCH_RADIUS = 40;
 
 export interface Bot {
   playerId: string;
@@ -82,6 +82,8 @@ export interface Bot {
   spots?: [number, number][];
   /** Types the bot found no place for, so it does not search again every turn. */
   noSpot: Set<BuildingType>;
+  /** Warehouses when noSpot was last cleared: a new one brings new territory to look in. */
+  noSpotWarehouses?: number;
   /** The good the bot saved up for in its last turn, if it waited. */
   waitingFor?: Resource;
   /** Turns in a row the bot has been saving up for each good. */
@@ -111,7 +113,10 @@ type Outcome = { done: string } | { wait: Resource } | 'skip';
 export function botTurn(world: World, bot: Bot): string | undefined {
   const player = world.players.find((p) => p.id === bot.playerId);
   if (!player) return undefined;
-  bot.home ??= chooseHome(world);
+  // Home is the main base: the suggested start, or where it stands in a loaded game.
+  bot.home ??= player.home
+    ? { x: Math.floor(player.home.x) - 1, y: Math.floor(player.home.y) - 1 }
+    : (suggestStart(world, player.id, (x, y) => checkPlacement(world, 'warehouse', x, y).ok) ?? chooseHome(world));
   const econ = economy(world, player.id);
   const waited = bot.waitingFor;
   bot.waitingFor = undefined;
@@ -141,7 +146,15 @@ function libraryReserve(world: World, player: Player): Cost {
 }
 
 function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: Resource | undefined): string | undefined {
+  const warehouses = own(world, player, 'warehouse').length;
+  if (bot.noSpotWarehouses !== warehouses) {
+    bot.noSpot.clear();
+    bot.noSpotWarehouses = warehouses;
+  }
   const list = wishes(world, player, econ);
+  // No room left in the territory for something it wants: a warehouse at the edge, first.
+  const cramped = [...bot.noSpot].some((t) => t !== 'harbor' && t !== 'caravan' && t !== 'warehouse');
+  if (cramped && !bot.noSpot.has('warehouse')) list.splice(Math.min(list.length, firstWishes(list)), 0, { kind: 'build', type: 'warehouse', why: 'territory' });
   bot.reserve = libraryReserve(world, player);
   // Saving up for too long: make more of that good, right after the town's basics.
   if (waited && (bot.waits[waited] ?? 0) >= PATIENCE) {
@@ -181,6 +194,8 @@ const own = (world: World, player: Player, type: BuildingType) =>
 
 /** The bot's list for this moment, most urgent first. */
 function wishes(world: World, player: Player, econ: Economy): Wish[] {
+  // Nothing goes before the main base.
+  if (needsMainBase(player)) return [{ kind: 'build', type: 'warehouse', why: 'main' }];
   const list: Wish[] = [];
   const has = (type: BuildingType) => own(world, player, type).length > 0;
   // A town needs these before anything else.
@@ -299,7 +314,7 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
       run: () => {
         const missing = afford(world, bot, player, econ, cost, bot.reserve);
         if (missing) return missing;
-        const spot = findSpot(world, bot, wish.type);
+        const spot = findSpot(world, bot, wish.type, wish.why);
         if (!spot) {
           bot.noSpot.add(wish.type);
           return 'skip';
@@ -363,12 +378,77 @@ function spotsAround(world: World, bot: Bot): [number, number][] {
   if (bot.spots) return bot.spots;
   const { x: hx, y: hy } = bot.home!;
   const spots: [number, number][] = [];
-  for (let y = Math.max(0, hy - SEARCH_RADIUS); y <= Math.min(world.height - FOOTPRINT, hy + SEARCH_RADIUS); y++) {
-    for (let x = Math.max(0, hx - SEARCH_RADIUS); x <= Math.min(world.width - FOOTPRINT, hx + SEARCH_RADIUS); x++) spots.push([x, y]);
+  // The whole map, nearest first; the territory decides what is in reach.
+  for (let y = 0; y <= world.height - FOOTPRINT; y++) {
+    for (let x = 0; x <= world.width - FOOTPRINT; x++) spots.push([x, y]);
   }
   const d = ([x, y]: [number, number]) => Math.hypot(x - hx, y - hy);
   spots.sort((a, b) => d(a) - d(b) || a[1] - b[1] || a[0] - b[0]);
   return (bot.spots = spots);
+}
+
+/** A woodcutter needs at least this much wood in reach, else the bot grows its territory to a forest. */
+const MIN_WOOD_IN_REACH = 16;
+
+/** What the buildings the bot found no place for need nearby, in the order it goes for them. */
+const NEEDS: [BuildingType, (world: World, cell: number) => boolean][] = [
+  ['fishery', (world, cell) => isWaterTerrain(world.tiles[cell])],
+  ['quarry', (world, cell) => world.tiles[cell] === 'mountain'],
+  ['woodcutter', (world, cell) => woodAt(world, cell) > 2],
+  ['mine', (world, cell) => world.tiles[cell] === 'mountain'],
+  ['harbor', (world, cell) => world.tiles[cell] === 'shallow'],
+];
+
+/** Steps from every cell to the nearest cell that passes `test` (breadth first over the map). */
+function distanceTo(world: World, test: (cell: number) => boolean): Int32Array {
+  const { width, height } = world;
+  const dist = new Int32Array(width * height).fill(-1);
+  const queue: number[] = [];
+  for (let cell = 0; cell < dist.length; cell++) {
+    if (test(cell)) {
+      dist[cell] = 0;
+      queue.push(cell);
+    }
+  }
+  for (let i = 0; i < queue.length; i++) {
+    const cell = queue[i]!;
+    const x = cell % width;
+    for (const next of [cell - width, cell + width, x > 0 ? cell - 1 : -1, x < width - 1 ? cell + 1 : -1]) {
+      if (next < 0 || next >= dist.length || dist[next] !== -1) continue;
+      dist[next] = dist[cell]! + 1;
+      queue.push(next);
+    }
+  }
+  return dist;
+}
+
+/**
+ * Where a warehouse grows the territory: towards what the bot lacks room for (water for a
+ * fishery, mountains for a quarry or mine, forest for a woodcutter, shore for the harbor).
+ * The best spot brings most of that into the territory; if none reaches it yet, the one
+ * closest to it, so the next warehouse can. Without such a need: the most new land.
+ */
+function expansionSpot(world: World, bot: Bot, fits: (x: number, y: number) => boolean): [number, number] | undefined {
+  const need = NEEDS.find(([type]) => bot.noSpot.has(type));
+  const dist = need ? distanceTo(world, (cell) => need[1](world, cell)) : undefined;
+  let best: [number, number] | undefined;
+  let bestScore = -Infinity;
+  for (const [x, y] of spotsAround(world, bot)) {
+    if (!fits(x, y)) continue;
+    const gained = territoryGainCells(world, bot.playerId, x, y);
+    if (!gained.length) continue;
+    let score = gained.length / 10;
+    if (need && dist) {
+      const found = gained.filter((cell) => need[1](world, cell)).length;
+      const centre = (y + 1) * world.width + x + 1;
+      score += found * 100 - (dist[centre]! < 0 ? 1000 : dist[centre]!);
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = [x, y];
+    }
+  }
+  return best;
 }
 
 const onForest = (world: World, x: number, y: number) =>
@@ -378,27 +458,37 @@ const onForest = (world: World, x: number, y: number) =>
  * Where a new building goes: a woodcutter where most wood is in reach, everything else at the
  * nearest place that fits, keeping off the forest while there is other ground.
  */
-function findSpot(world: World, bot: Bot, type: BuildingType): [number, number] | undefined {
+function findSpot(world: World, bot: Bot, type: BuildingType, why = ''): [number, number] | undefined {
+  const own = territories(world).get(bot.playerId);
+  // The territory first: a set lookup rules out most of the map before the placement check.
+  const fits = (x: number, y: number) =>
+    (!own || own.has(y * world.width + x)) && checkPlacement(world, type, x, y).ok && !territoryLock(world, bot.playerId, x, y);
   const spots = spotsAround(world, bot);
+  if (type === 'warehouse' && why === 'territory') return expansionSpot(world, bot, fits);
+  if (type === 'warehouse' && why === 'main') {
+    const home = bot.home!;
+    return fits(home.x, home.y) && !startCheck(world, home.x, home.y).error ? [home.x, home.y] : undefined;
+  }
   if (type === 'woodcutter') {
     let best: [number, number] | undefined;
-    let bestWood = -1;
+    let bestWood = 0;
     let seen = 0;
     for (const [x, y] of spots) {
-      if (!checkPlacement(world, type, x, y).ok) continue;
+      if (!fits(x, y)) continue;
       const fake = { type, x, y } as Building;
       const wood = workArea(world, fake).reduce((sum, a) => sum + woodAt(world, a.cell), 0);
       if (wood > bestWood) {
         bestWood = wood;
         best = [x, y];
       }
-      if (++seen >= 80) break;
+      if (++seen >= 400) break;
     }
-    return best;
+    // Without forest in reach it would only gather slowly: better grow the territory to a forest.
+    return bestWood >= MIN_WOOD_IN_REACH ? best : undefined;
   }
   let fallback: [number, number] | undefined;
   for (const [x, y] of spots) {
-    if (!checkPlacement(world, type, x, y).ok) continue;
+    if (!fits(x, y)) continue;
     if (type === 'harbor' || !onForest(world, x, y)) return [x, y];
     fallback ??= [x, y];
   }

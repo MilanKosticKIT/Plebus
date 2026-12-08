@@ -19,6 +19,14 @@ import {
   reforestLock,
   woodAt,
   workArea,
+  buildCost,
+  needsMainBase,
+  startArea,
+  startCheck,
+  suggestStart,
+  territoryGainCells,
+  territoryLock,
+  territories,
   placementHints,
   woodcutterForecast,
   SLOW_GATHER_MS,
@@ -129,7 +137,13 @@ function canPlace(type: BuildingType, x: number, y: number): Result {
   if (lock) return { ok: false, error: lock };
   const placement = checkPlacement(world, type, x, y);
   if (!placement.ok) return placement;
-  const affordable = player && Object.entries(costFor(type, 1)).every(([r, n]) => player.stock[r as Resource] >= (n ?? 0));
+  const outside = myId ? territoryLock(world, myId, x, y) : undefined;
+  if (outside) return { ok: false, error: outside };
+  if (player && needsMainBase(player)) {
+    const start = startCheck(world, x, y);
+    if (start.error) return { ok: false, error: start.error };
+  }
+  const affordable = player && Object.entries(buildCost(player, type)).every(([r, n]) => player.stock[r as Resource] >= (n ?? 0));
   return affordable ? { ok: true } : { ok: false, error: 'Not enough resources' };
 }
 
@@ -166,11 +180,13 @@ const scene = await Scene.create($('stage'), {
   },
   onHover(x, y, clientX, clientY) {
     hoverCell = x === undefined || y === undefined ? undefined : { x, y };
-    if (placing === 'woodcutter') showArea();
+    if (placing === 'woodcutter' || placing === 'warehouse') showArea();
     if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
     if (placing) {
       const check = canPlace(placing, x, y);
-      const forecast = placing === 'woodcutter' ? forecastText(x, y) : undefined;
+      const player = me();
+      const main = placing === 'warehouse' && player && needsMainBase(player);
+      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
       return showTip(check.ok ? forecast : check.error, clientX, clientY);
     }
     if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
@@ -255,8 +271,13 @@ function showArea(): void {
   // While placing a woodcutter: the reach it would have at the spot under the pointer or tapped.
   const spot = placing === 'woodcutter' && myId ? (pending ?? hoverCell) : undefined;
   if (spot && myId) return scene.setArea(woodcutterForecast(world, myId, spot.x, spot.y).cells);
-  const b = selected();
+  // A warehouse: the land it adds; the main base: its whole starting territory.
+  const at = placing === 'warehouse' && myId ? (pending ?? hoverCell) : undefined;
   const player = me();
+  if (at && myId && player) {
+    return scene.setArea(needsMainBase(player) ? startArea(world, at.x, at.y) : territoryGainCells(world, myId, at.x, at.y));
+  }
+  const b = selected();
   if (!b || b.type !== 'woodcutter' || b.owner !== myId || !player) return scene.setArea(null);
   const cells = workArea(world, b).map((a) => a.cell);
   if (plantFor === null) return scene.setArea(cells);
@@ -264,6 +285,47 @@ function showArea(): void {
     cells.filter((c) => !isPlanting(world, c) && !reforestLock(world, player, b, c % world.width, Math.floor(c / world.width))),
     true,
   );
+}
+
+let territoryKey = '';
+/** Redraws the territory borders when buildings came or went (territories() caches the rest). */
+function showTerritories(): void {
+  const areas = territories(world);
+  const key = [...areas].map(([id, cells]) => `${id}:${cells.size}`).join('|') + `@${world.nextId}`;
+  if (key === territoryKey) return;
+  territoryKey = key;
+  scene.setTerritories(
+    [...areas].map(([id, cells]) => ({ cells, color: world.players.find((p) => p.id === id)?.color ?? '#ffffff' })),
+  );
+}
+
+/** What a warehouse at (x, y) brings, in words: the main base's start area, or new territory. */
+function warehouseText(x: number, y: number): string {
+  const player = me();
+  if (!player || !myId) return '';
+  if (!needsMainBase(player)) return `+${territoryGainCells(world, myId, x, y).length} cells of territory`;
+  const { wood, mountains, water } = startCheck(world, x, y);
+  return `Free · ${wood} wood · ${mountains} mountain · ${water} water cells in its area`;
+}
+
+let suggestedFor = '';
+/**
+ * A player without a main base gets a suggested spot: placing starts with the warehouse there,
+ * the view centres on it, and Build (or a click elsewhere) places it.
+ */
+function suggestMainBase(): void {
+  const player = me();
+  if (screen !== 'game' || !player || !myId || !needsMainBase(player)) return;
+  // Once per game, and again when someone else took the suggested spot meanwhile.
+  const stale = placing === 'warehouse' && pending !== null && !canPlace('warehouse', pending.x, pending.y).ok;
+  if (suggestedFor === `${gameId}/${myId}` && !stale) return;
+  suggestedFor = `${gameId}/${myId}`;
+  const spot = suggestStart(world, myId, (x, y) => checkPlacement(world, 'warehouse', x, y).ok);
+  setPlacing('warehouse');
+  if (!spot) return void toast('Place your main base where its area has forest and mountains', 'info');
+  setPending(spot);
+  scene.centerOn(spot.x + 1, spot.y + 1);
+  toast('Your main base: the marked spot has forest and mountains. Build it there or pick another place.', 'info');
 }
 
 /** The forecast of a woodcutter at (x, y) in words: wood it could fell, and what it shares. */
@@ -359,8 +421,10 @@ function renderConfirm(): void {
   if (bar.hidden || !placing || !pending) return;
   const check = canPlace(placing, pending.x, pending.y);
   const text = $('confirm-text');
+  const player = me();
+  const mainBase = placing === 'warehouse' && !!player && needsMainBase(player);
   text.textContent = check.ok
-    ? `${BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : ''}`
+    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
     : check.error;
   text.classList.toggle('status-bad', !check.ok);
   $<HTMLButtonElement>('confirm-build').disabled = !check.ok;
@@ -428,6 +492,7 @@ function onMessage(msg: ServerMessage): void {
       break;
     case 'map': {
       const changed = msg.gameId !== gameId;
+      territoryKey = '';
       if (changed) {
         if (gameId !== undefined && screen === 'game' && !switchedByMe) toast('Another game was started or loaded', 'info');
         gameId = msg.gameId;
@@ -460,6 +525,8 @@ function onMessage(msg: ServerMessage): void {
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);
       scene.setState(world.players, world.buildings, world.speed);
+      showTerritories();
+      suggestMainBase();
       scene.refreshGhost();
       if (screen === 'login') renderLogin();
       if (screen === 'main') renderMain();
@@ -780,6 +847,12 @@ $('confirm-cancel').addEventListener('click', () => setPending(null));
 
 /** The middle of this player's buildings, or of the map if there are none. */
 function centerOnMine(): void {
+  const player = me();
+  if (player && needsMainBase(player)) {
+    // No main base yet: back to the suggested spot.
+    suggestedFor = '';
+    return suggestMainBase();
+  }
   const mine = world.buildings.filter((b) => b.owner === myId);
   if (mine.length === 0) return scene.centerOn(world.width / 2, world.height / 2);
   const avg = (f: (b: Building) => number) => mine.reduce((sum, b) => sum + f(b), 0) / mine.length + 1;
