@@ -33,6 +33,9 @@ cheapest way to grow, and the building materials piled up unused.
 - The computer player keeps the materials for its next library level, builds warehouses towards
   water, mountains or forest it lacks room for, and builds a woodcutter only where wood is in reach.
 - Simulator reports the number of buildings and their average level.
+- Gold goals 5,000 / 35,000 / 125,000 (were 1,000 / 2,000 / 3,000, reached within the first hour):
+  each takes about as long as the people goal beside it (500 / 1000 / 1500), about 1½, 2½ and
+  3½ hours for the computer player.
 
 - The main menu and the pause menu show the game's version.
 - Number keys work like in Anno: 1–6 open the categories of the build bar (also when it is
