@@ -107,6 +107,8 @@ const bottleneckRows: [string, (r: SimResult) => number][] = [
   ['residents at the end', (r) => r.final.residents],
   ['money at the end', (r) => r.final.money],
   ['highest building level', (r) => r.final.topLevel],
+  ['buildings at the end', (r) => r.final.buildings],
+  ['average building level', (r) => r.final.avgLevel],
 ];
 lines.push(`| **Bottlenecks and end state** | ${maps.flatMap(() => starts.map(() => '')).join(' | ')} |`);
 for (const [label, value] of bottleneckRows) {

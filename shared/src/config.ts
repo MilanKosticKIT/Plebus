@@ -110,9 +110,15 @@ export const UPKEEP_PER_LEVEL: Record<BuildingType, number> = {
   caravan: 2,
 };
 
+/**
+ * Upkeep of a level as a multiple of level 1: higher levels are cheaper per unit, so a
+ * building at level 5 makes 5 times as much for 3.6 times the upkeep (upgrade, don't copy).
+ */
+export const UPKEEP_LEVEL_FACTOR: readonly number[] = [0, 1, 1.8, 2.5, 3.1, 3.6];
+
 /** Money per minute a building of this level costs. */
 export function upkeepPerMinute(type: BuildingType, level: number): number {
-  return UPKEEP_PER_LEVEL[type] * level;
+  return UPKEEP_PER_LEVEL[type] * (UPKEEP_LEVEL_FACTOR[Math.min(level, UPKEEP_LEVEL_FACTOR.length - 1)] ?? 0);
 }
 
 export function houseCapacity(level: number): number {
@@ -180,9 +186,10 @@ export const PLANTING_MS = 60_000;
 // --- Building costs -----------------------------------------------------------------
 
 /**
- * Ordinary buildings: what level 1 costs, and what the first upgrade (to level 2) costs.
- * Every further level adds the first upgrade's cost again (level 3 costs twice as much,
- * level 5 four times), plus the building material surcharge.
+ * Ordinary buildings: what level 1 costs, and what every upgrade costs in raw goods and
+ * money (the same for every level), plus the building material surcharge of the target
+ * level. Raw goods stay flat so that upgrading beats building a copy; the materials grow
+ * with the level and are what higher levels really cost.
  * The library, the harbor and the caravan post have their own tables below.
  */
 export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' | 'caravan'>, { build: Cost; upgrade: Cost }> = {
@@ -212,10 +219,10 @@ export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' |
 
 /** Building materials an ordinary upgrade needs on top, by target level. */
 export const MATERIAL_SURCHARGE: Record<number, Cost> = {
-  2: { boards: 2 },
-  3: { boards: 3, nails: 2 },
-  4: { boards: 4, nails: 3, tiles: 2 },
-  5: { boards: 5, nails: 4, tiles: 3, windows: 2 },
+  2: { boards: 4 },
+  3: { boards: 6, nails: 4 },
+  4: { boards: 8, nails: 6, tiles: 4 },
+  5: { boards: 10, nails: 8, tiles: 6, windows: 4 },
 };
 
 // --- Library and research -------------------------------------------------------------
@@ -453,7 +460,5 @@ export function costFor(type: BuildingType, level: number): Cost {
   if (type === 'caravan') return CARAVAN_LEVELS[level]?.cost ?? {};
   const { build, upgrade } = ORDINARY_COSTS[type];
   if (level === 1) return build;
-  const cost: Cost = {};
-  for (const [r, n] of Object.entries(upgrade) as [Resource, number][]) cost[r] = n * (level - 1);
-  return { ...cost, ...MATERIAL_SURCHARGE[level] };
+  return { ...upgrade, ...MATERIAL_SURCHARGE[level] };
 }

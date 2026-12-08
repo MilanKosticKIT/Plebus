@@ -114,8 +114,8 @@ describe('library', () => {
   });
 
   it('costs building materials on every upgrade', () => {
-    expect(costFor('house', 2)).toEqual({ wood: 5, stone: 5, boards: 2 });
-    expect(costFor('house', 3)).toEqual({ wood: 10, stone: 10, boards: 3, nails: 2 });
+    expect(costFor('house', 2)).toEqual({ wood: 5, stone: 5, boards: 4 });
+    expect(costFor('house', 3)).toEqual({ wood: 5, stone: 5, boards: 6, nails: 4 });
     expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70, money: 600, boards: 40 });
     expect(costFor('library', 5)).toEqual({ wood: 155, stone: 125, money: 6000, boards: 100, nails: 80, tiles: 60, windows: 30 });
     expect(costFor('harbor', 3)).toEqual(HARBOR_LEVELS[3]!.cost);

@@ -59,9 +59,14 @@ const MUST_RESEARCH = new Set<TechId>(['sawmill', 'mine', 'smithy', 'papermill',
 /** Workshops the bot keeps one of each, once researched. */
 const WORKSHOPS: readonly ProducerType[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
 
-/** How much a unit of a good weighs when the bot compares two ways to grow. */
+/**
+ * How much a unit of a good weighs when the bot compares two ways to grow. Only raw goods
+ * and money count: building materials pile up once their workshops run, so an upgrade wins
+ * whenever it costs fewer raw goods than a new building (when nobody makes a material yet,
+ * the upgrade is out of reach and the bot builds instead).
+ */
 const WEIGHT: Partial<Record<Resource, number>> = { money: 1, wood: 1, stone: 1 };
-const MATERIAL_WEIGHT = 3;
+const MATERIAL_WEIGHT = 0;
 
 /** Food per minute the bot keeps above what all its beds eat. */
 const FOOD_MARGIN = 2;
@@ -81,6 +86,8 @@ export interface Bot {
   waitingFor?: Resource;
   /** Turns in a row the bot has been saving up for each good. */
   waits: Partial<Record<Resource, number>>;
+  /** Building materials kept for the next library level; other wishes may not spend them. */
+  reserve?: Cost;
 }
 
 export const createBot = (playerId: string): Bot => ({ playerId, noSpot: new Set(), waits: {} });
@@ -116,8 +123,26 @@ export function botTurn(world: World, bot: Bot): string | undefined {
   return result;
 }
 
+/** Goods that are not raw goods or money: what upgrades and the library compete for. */
+const isMaterial = (r: Resource) => WEIGHT[r] === undefined;
+
+/**
+ * Materials the next library level needs, once the bot is ready for it, so that upgrades do
+ * not eat them first and the library never gets its turn.
+ */
+function libraryReserve(world: World, player: Player): Cost {
+  const library = libraryOf(world, player.id);
+  if (!library || upgradeLock(player, library) !== undefined) return {};
+  const ready = [...MUST_RESEARCH].every((t) => TECHS[t].library > library.level || player.research.includes(t));
+  if (!ready) return {};
+  return Object.fromEntries(
+    (Object.entries(costFor('library', library.level + 1)) as [Resource, number][]).filter(([r]) => isMaterial(r)),
+  );
+}
+
 function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: Resource | undefined): string | undefined {
   const list = wishes(world, player, econ);
+  bot.reserve = libraryReserve(world, player);
   // Saving up for too long: make more of that good, right after the town's basics.
   if (waited && (bot.waits[waited] ?? 0) >= PATIENCE) {
     const maker = MAKER[waited];
@@ -213,9 +238,15 @@ function weight(cost: Cost): number {
   return (Object.entries(cost) as [Resource, number][]).reduce((sum, [r, n]) => sum + n * (WEIGHT[r] ?? MATERIAL_WEIGHT), 0);
 }
 
-/** Pays for something, or says what is missing. Storage too small for the cost means a warehouse first. */
-function afford(world: World, bot: Bot, player: Player, econ: Economy, cost: Cost): Outcome | undefined {
-  if (canAfford(player, cost)) return undefined;
+/**
+ * Pays for something, or says what is missing. Storage too small for the cost means a
+ * warehouse first. Materials kept for the library (`reserved`) count as not there; lacking
+ * only those skips the wish, so the bot does something else instead of waiting.
+ */
+function afford(world: World, bot: Bot, player: Player, econ: Economy, cost: Cost, reserved: Cost = {}): Outcome | undefined {
+  const spare = (r: Resource) => player.stock[r] - (reserved[r] ?? 0);
+  if ((Object.entries(cost) as [Resource, number][]).every(([r, n]) => spare(r) >= n)) return undefined;
+  if ((Object.entries(cost) as [Resource, number][]).every(([r, n]) => player.stock[r] >= n)) return 'skip';
   const capacity = storageCapacity(world, player.id);
   for (const [r, n] of Object.entries(cost) as [Resource, number][]) {
     if (player.stock[r] >= n) continue;
@@ -255,7 +286,7 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
     options.push({
       cost,
       run: () => {
-        const missing = afford(world, bot, player, econ, cost);
+        const missing = afford(world, bot, player, econ, cost, bot.reserve);
         if (missing) return missing;
         return upgrade(world, player.id, target.id).ok ? { done: `upgrade ${wish.type} to ${target.level} (${wish.why})` } : 'skip';
       },
@@ -266,7 +297,7 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
     options.push({
       cost,
       run: () => {
-        const missing = afford(world, bot, player, econ, cost);
+        const missing = afford(world, bot, player, econ, cost, bot.reserve);
         if (missing) return missing;
         const spot = findSpot(world, bot, wish.type);
         if (!spot) {
