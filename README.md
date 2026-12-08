@@ -177,45 +177,45 @@ can reach the page may start, load and save games, so it stays off the internet.
 
 ### GitHub and GitLab
 
-GitHub (`MilanKosticKIT/Plebus`, branch `master`) is where cloud sessions work; GitLab `misc/plebus`
-tests and deploys (`develop` to dev, `main` to prod). Nothing syncs by itself, so changes go both ways by hand. In a clone
-with `origin` = GitLab and `github` = GitHub
-(`git remote add github https://github.com/MilanKosticKIT/Plebus.git`):
+GitLab `misc/plebus` is the source: it tests and deploys (`develop` to dev, `main` to prod).
+GitHub (`MilanKosticKIT/Plebus`) is a copy for cloud sessions: GitLab **push-mirrors** its protected
+branches `main` and `develop` to GitHub after every push (*Settings → Repository → Mirroring
+repositories*, "Mirror only protected branches" and "Keep divergent refs" on; the GitHub token there
+is fine-grained, only this repository, *Contents: Read and write*, renew it before it expires).
+
+Rules for work on GitHub:
+
+- **Only push to your own branches** (e.g. `feature/…`, `claude/…`). Never commit to or merge into
+  `main` or `develop` on GitHub: the mirror keeps such diverged branches and then stops updating them
+  until someone cleans up by hand.
+- Work comes into the game through GitLab: merge the GitHub branch into a GitLab branch and open a
+  merge request into `develop`. In a clone with `origin` = GitLab and `github` = GitHub
+  (`git remote add github https://github.com/MilanKosticKIT/Plebus.git`):
 
 ```sh
 # 1. Fetch both sides
 git fetch origin
 git fetch github
 
-# 2. Branch from GitLab develop and merge GitHub master into it
-git switch -c feature/github-sync origin/develop
-git merge github/master            # on conflicts: fix the files, git add, git commit
+# 2. Branch from GitLab develop and merge the GitHub branch into it
+git switch -c feature/from-github origin/develop
+git merge github/feature/…          # on conflicts: fix the files, git add, git commit
 
 # 3. Optional: check locally
 npm ci && npm run typecheck && npm test
 
-# 4. Push to GitLab, open the merge request and merge it once the pipeline is green
-git push origin HEAD:refs/heads/feature/github-sync \
+# 4. Push to GitLab and open the merge request
+git push origin HEAD:refs/heads/feature/from-github \
   -o merge_request.create -o merge_request.target=develop \
-  -o merge_request.merge_when_pipeline_succeeds \
   -o merge_request.remove_source_branch
 ```
 
 There is no separate deploy step: the merge runs the `develop` pipeline, `release-dev` tags the image
-and Flux rolls it out to dev. Instead of the push options, the merge request can also be merged in
-GitLab. To bring it to prod, open the merge request `develop` → `main` in GitLab; it merges after the
-full run.
+and Flux rolls it out to dev. To bring it to prod, open the merge request `develop` → `main` in
+GitLab; it merges after the full run. The mirror then brings both branches to GitHub by itself.
 
-Afterwards bring GitHub up to date with the merged state:
-
-```sh
-git fetch origin
-git push github origin/main:master
-```
-
-That push needs a GitHub login: user name and a token as password, or an SSH key with write access
-on the repository (*Settings → Deploy keys*) and `git@github.com:MilanKosticKIT/Plebus.git` as the
-`github` remote. Never put the token into the remote URL, it would end up in `.git/config`.
+Fetching from GitHub needs a login while the repository is private: a token as password, or an SSH
+key. Never put a token into the remote URL, it would end up in `.git/config`.
 
 ## Develop
 
