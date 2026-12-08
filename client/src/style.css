@@ -160,6 +160,7 @@ button {
 }
 
 .build-tab {
+  position: relative;
   width: 120px;
   display: flex;
   flex-direction: column;
@@ -1057,7 +1058,17 @@ button.action.big {
 }
 
 /* Keyboard hints mean nothing on a phone. */
+.build-tab .key {
+  position: absolute;
+  top: 4px;
+  left: 7px;
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--muted);
+}
+
 .touch .key-hint,
+.touch .build-tab .key,
 .touch .card-btn .key {
   display: none;
 }
@@ -1434,6 +1445,7 @@ button.chip.active {
     font-size: 12px;
   }
 
+  .build-tab .key,
   .card-btn .key {
     display: none;
   }

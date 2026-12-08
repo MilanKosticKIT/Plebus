@@ -18,6 +18,8 @@ import {
   reforestLock,
   woodAt,
   workArea,
+  woodcutterForecast,
+  SLOW_GATHER_MS,
   costFor,
   economy,
   population,
@@ -45,6 +47,7 @@ import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } fr
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
 import {
+  buildKey,
   closeBuildMenu,
   createBuildBar,
   isBuildBarOpen,
@@ -160,10 +163,12 @@ const scene = await Scene.create($('stage'), {
   },
   onHover(x, y, clientX, clientY) {
     hoverCell = x === undefined || y === undefined ? undefined : { x, y };
+    if (placing === 'woodcutter') showArea();
     if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
     if (placing) {
       const check = canPlace(placing, x, y);
-      return showTip(check.ok ? undefined : check.error, clientX, clientY);
+      const forecast = placing === 'woodcutter' ? forecastText(x, y) : undefined;
+      return showTip(check.ok ? forecast : check.error, clientX, clientY);
     }
     if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
     const b = buildingAt(world, x, y);
@@ -244,6 +249,9 @@ function setPlantFor(id: number | null): void {
 
 /** The selected woodcutter's reach on the map; in plant mode the cells it can plant. */
 function showArea(): void {
+  // While placing a woodcutter: the reach it would have at the spot under the pointer or tapped.
+  const spot = placing === 'woodcutter' && myId ? (pending ?? hoverCell) : undefined;
+  if (spot && myId) return scene.setArea(woodcutterForecast(world, myId, spot.x, spot.y).cells);
   const b = selected();
   const player = me();
   if (!b || b.type !== 'woodcutter' || b.owner !== myId || !player) return scene.setArea(null);
@@ -253,6 +261,13 @@ function showArea(): void {
     cells.filter((c) => !isPlanting(world, c) && !reforestLock(world, player, b, c % world.width, Math.floor(c / world.width))),
     true,
   );
+}
+
+/** The forecast of a woodcutter at (x, y) in words: wood it could fell, and what it shares. */
+function forecastText(x: number, y: number): string {
+  const { wood, shared } = woodcutterForecast(world, myId ?? '', x, y);
+  if (!wood) return `No forest in reach: 1 wood per ${SLOW_GATHER_MS / 1000} s`;
+  return `${wood} wood in reach${shared ? `, ${shared} of it shared with your other woodcutters` : ''}`;
 }
 
 // --- Screens ---------------------------------------------------------------
@@ -331,6 +346,7 @@ function setPending(cell: { x: number; y: number } | null): void {
   pending = cell;
   scene.setPinned(cell ?? undefined);
   renderConfirm();
+  showArea();
 }
 
 /** The bar that confirms a spot chosen by touch, with the reason when it does not fit. */
@@ -340,7 +356,9 @@ function renderConfirm(): void {
   if (bar.hidden || !placing || !pending) return;
   const check = canPlace(placing, pending.x, pending.y);
   const text = $('confirm-text');
-  text.textContent = check.ok ? `${BUILDING_NAMES[placing]} here?` : check.error;
+  text.textContent = check.ok
+    ? `${BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : ''}`
+    : check.error;
   text.classList.toggle('status-bad', !check.ok);
   $<HTMLButtonElement>('confirm-build').disabled = !check.ok;
 }
@@ -851,14 +869,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 's' || e.key === 'S') return openStats();
   if (e.key === 'e' || e.key === 'E') return openHelp();
   if (e.key === 'b' || e.key === 'B') return setBuildBarOpen(!isBuildBarOpen());
-  const type = /^[1-9]$/.test(e.key) ? BUILDING_TYPES[Number(e.key) - 1] : undefined;
-  if (type) {
-    closeBuildMenu();
-    const player = me();
-    const lock = player && buildLock(world, player, type);
-    if (lock && placing !== type) return toast(lock, 'info');
-    setPlacing(placing === type ? null : type);
-  } else if (e.key === 'Escape') {
+  if (/^[1-9]$/.test(e.key)) buildKey(Number(e.key));
+  else if (e.key === 'Escape') {
     if (plantFor !== null) setPlantFor(null);
     else if (isBuildMenuOpen()) closeBuildMenu();
     else if (placing) setPlacing(null);

@@ -512,7 +512,7 @@ ${table(
   ['Keys / mouse', 'Touch', 'What'],
   [
     ['Build bar, click on the map', 'Tap a category, a building, then the map; tap again or Build', 'Place a building'],
-    ['<kbd>1</kbd>–<kbd>9</kbd>', '–', 'Pick a building directly'],
+    ['<kbd>1</kbd>–<kbd>9</kbd>', '–', 'Open a build category, then pick its building by number (1, 1 = woodcutter)'],
     ['<kbd>B</kbd>, hammer button', 'Hammer button', 'Fold the build bar away or open it again'],
     ['Right click, <kbd>Esc</kbd>', '✕', 'Stop placing, deselect'],
     ['<kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd>', 'Panel buttons', 'Upgrade, pause, demolish'],

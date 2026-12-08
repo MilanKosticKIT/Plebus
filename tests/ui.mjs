@@ -206,6 +206,15 @@ async function run(device) {
     await shot('3b-build-menu');
     await page.click('#buildbar [data-cat="raw"]');
     check(name, 'the same tab closes the menu', await page.locator('#buildmenu').isHidden());
+    if (!touch) {
+      // Number keys like in Anno: 2 opens the second category, 1 picks its first building.
+      await page.keyboard.press('2');
+      check(name, 'key 2 opens Food', ((await page.textContent('#buildmenu .build-title').catch(() => '')) ?? '') === 'Food');
+      await page.keyboard.press('1');
+      check(name, 'then key 1 places a fishery', /Fishery/.test((await page.textContent('#placing').catch(() => '')) ?? ''));
+      await page.click('#placing-stop');
+      await page.waitForSelector('#placing', { state: 'hidden' });
+    }
 
     // Place a woodcutter.
     const spot = await inTurn(async () => {
