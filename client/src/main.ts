@@ -455,6 +455,8 @@ function onMessage(msg: ServerMessage): void {
 
 // --- Main menu, configurator and load list -----------------------------------
 
+for (const el of document.querySelectorAll('[data-version]')) el.textContent = `Version ${__PLEBUS_VERSION__}`;
+
 $('main-continue').addEventListener('click', enterGame);
 $('main-new').addEventListener('click', () => {
   newSettings = { ...newSettings, seed: randomSeed() };

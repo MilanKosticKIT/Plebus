@@ -5,6 +5,10 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.2.0 – unreleased
+
+- The main menu and the pause menu show the game's version.
+
 ## 1.1.0 – 2026-12-08
 
 Balancing: five building levels, every level is worth as much as a new building, and every
