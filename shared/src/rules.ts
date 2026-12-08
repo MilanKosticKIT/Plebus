@@ -27,6 +27,8 @@ import {
   costFor,
   houseCapacity,
   levelLimit,
+  buildingCap,
+  LIBRARY_MAX_LEVEL,
   libraryFor,
   maxLevel,
   productionMs,
@@ -38,7 +40,7 @@ import {
 import { DIRS, DIR_STEP, berthOrigin, footprintCells, hasBerth } from './footprint.ts';
 import { clearForest, fell, growForest, nextTree, plant, plantLock, workArea } from './forest.ts';
 import { generateMap } from './mapgen.ts';
-import { RESOURCE_NAMES, TECH_NAMES } from './names.ts';
+import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
 import { isWaterTerrain } from './types.ts';
 import type {
   AutoSell,
@@ -411,6 +413,11 @@ export function buildLock(world: World, player: Player, type: BuildingType): str
   if (tech && !player.research.includes(tech)) return `Research ${TECH_NAMES[tech]} in the library`;
   if (type === 'harbor' && harborOf(world, player.id)) return 'You already have a harbor market';
   if (type === 'caravan' && caravanOf(world, player.id)) return 'You already have a caravan post';
+  const cap = buildingCap(type, player.libraryLevel);
+  if (cap !== undefined && ownBuildings(world, player.id, type).length >= cap) {
+    const more = player.libraryLevel < LIBRARY_MAX_LEVEL ? `; more with library level ${player.libraryLevel + 1}` : '';
+    return `${BUILDING_NAMES[type]} limit: ${cap}${more}. Upgrade the ones you have`;
+  }
   return undefined;
 }
 

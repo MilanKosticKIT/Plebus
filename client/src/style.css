@@ -415,6 +415,15 @@ button {
   font-size: 13px;
 }
 
+.card-btn .count {
+  position: absolute;
+  top: 4px;
+  right: 7px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .card-btn .key {
   position: absolute;
   top: 4px;

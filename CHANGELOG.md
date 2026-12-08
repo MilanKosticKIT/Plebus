@@ -16,6 +16,10 @@ cheapest way to grow, and the building materials piled up unused.
 - Upkeep is cheaper per unit at higher levels: levels 1–5 cost 1 / 1.8 / 2.5 / 3.1 / 3.6 times
   level 1, so a level-5 building makes 5 times as much for 3.6 times the upkeep.
 - The computer player upgrades whenever that costs fewer raw goods than a new building.
+- Building limit per type, rising with the library: houses 8 + 6 per library level, fisheries
+  and farms 6 + 5 (food follows the houses), every other producer 3 + 2 (13 at library 5). The
+  build menu shows built / allowed (e.g. 4/7); at the limit it says when more are allowed.
+  Library, harbor, caravan post and warehouses have no limit.
 - Simulator reports the number of buildings and their average level.
 
 - The main menu and the pause menu show the game's version.
