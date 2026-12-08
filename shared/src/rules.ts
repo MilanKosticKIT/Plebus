@@ -27,6 +27,8 @@ import {
   costFor,
   houseCapacity,
   levelLimit,
+  buildingCap,
+  LIBRARY_MAX_LEVEL,
   libraryFor,
   maxLevel,
   productionMs,
@@ -38,7 +40,8 @@ import {
 import { DIRS, DIR_STEP, berthOrigin, footprintCells, hasBerth } from './footprint.ts';
 import { clearForest, fell, growForest, nextTree, plant, plantLock, workArea } from './forest.ts';
 import { generateMap } from './mapgen.ts';
-import { RESOURCE_NAMES, TECH_NAMES } from './names.ts';
+import { centreOf, startCheck, territoryLock } from './territory.ts';
+import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
 import { isWaterTerrain } from './types.ts';
 import type {
   AutoSell,
@@ -146,6 +149,11 @@ export function upgradeSavedWorld(world: World): World {
   world.forest ??= {};
   world.upkeepMs ??= 0;
   world.players = world.players.map(upgradeSavedPlayer);
+  // Saves from before territories: the area starts at the player's first building.
+  for (const player of world.players) {
+    const first = world.buildings.filter((b) => b.owner === player.id).sort((a, b) => a.id - b.id)[0];
+    if (!player.home && first) player.home = centreOf(first);
+  }
   for (const b of world.buildings) {
     // Saves from the time of ten levels: higher buildings stay at the new top level.
     b.level = Math.min(b.level, maxLevel(b.type));
@@ -313,6 +321,26 @@ export function berthDir(world: World, type: BuildingType, x: number, y: number)
   return undefined;
 }
 
+/**
+ * Cells around a spot that decide whether a building fits there, for the placing preview:
+ * a fishery's water or a quarry's mountains next to it (ok), or, when nothing there fits, the
+ * whole ring where it is looked for (not ok). Harbor and caravan post show their berth
+ * themselves when it fits; when not, their ring. Other buildings: none.
+ */
+export function placementHints(world: World, type: BuildingType, x: number, y: number): { x: number; y: number; ok: boolean }[] {
+  const ring = edgeNeighbors(x, y).filter(([nx, ny]) => terrainAt(world, nx, ny) !== undefined);
+  const needed = REQUIRED_NEIGHBOR[type];
+  if (needed) {
+    const found = ring.filter(([nx, ny]) => {
+      const terrain = terrainAt(world, nx, ny);
+      return needed === 'water' ? isWaterTerrain(terrain) : terrain === needed;
+    });
+    return found.length ? found.map(([cx, cy]) => ({ x: cx, y: cy, ok: true })) : ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
+  }
+  if (hasBerth(type) && !berthDir(world, type, x, y)) return ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
+  return [];
+}
+
 /** Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership. */
 export function checkPlacement(world: World, type: BuildingType, x: number, y: number): Result {
   for (let dy = 0; dy < FOOTPRINT; dy++) {
@@ -381,7 +409,16 @@ export function traderOffer(route: TradeRoute, level: number): { stock: Partial<
 
 
 /** Why this player cannot build this type yet (research, residents, one per player), or undefined. */
+/** A player without a main base yet: their first building must be it (a free warehouse). */
+export const needsMainBase = (player: Player) => !player.home;
+
+/** What building this costs the player: the main base is free. */
+export function buildCost(player: Player, type: BuildingType): Cost {
+  return needsMainBase(player) && type === 'warehouse' ? {} : costFor(type, 1);
+}
+
 export function buildLock(world: World, player: Player, type: BuildingType): string | undefined {
+  if (needsMainBase(player) && type !== 'warehouse') return 'Place your main base first: a free warehouse (Storage)';
   if (type === 'library') {
     if (!player.libraryOpen && population(world, player.id) < LIBRARY_RESIDENTS) return `Needs ${LIBRARY_RESIDENTS} residents`;
     if (libraryOf(world, player.id)) return 'You already have a library';
@@ -391,6 +428,11 @@ export function buildLock(world: World, player: Player, type: BuildingType): str
   if (tech && !player.research.includes(tech)) return `Research ${TECH_NAMES[tech]} in the library`;
   if (type === 'harbor' && harborOf(world, player.id)) return 'You already have a harbor market';
   if (type === 'caravan' && caravanOf(world, player.id)) return 'You already have a caravan post';
+  const cap = buildingCap(type, player.libraryLevel);
+  if (cap !== undefined && ownBuildings(world, player.id, type).length >= cap) {
+    const more = player.libraryLevel < LIBRARY_MAX_LEVEL ? `; more with library level ${player.libraryLevel + 1}` : '';
+    return `${BUILDING_NAMES[type]} limit: ${cap}${more}. Upgrade the ones you have`;
+  }
   return undefined;
 }
 
@@ -443,15 +485,26 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
   if (lock) return fail(lock);
   const placement = checkPlacement(world, type, x, y);
   if (!placement.ok) return placement;
-  const cost = costFor(type, 1);
+  const outside = territoryLock(world, playerId, x, y);
+  if (outside) return fail(outside);
+  const main = needsMainBase(player);
+  if (main) {
+    const start = startCheck(world, x, y);
+    if (start.error) return fail(start.error);
+  }
+  const cost = buildCost(player, type);
   if (!canAfford(player, cost)) return fail('Not enough resources');
   pay(player, cost);
+  // The main base is the middle of the player's territory.
+  if (main) player.home = centreOf({ x, y });
   const base = { id: world.nextId++, owner: playerId, x, y, level: 1 };
   if (type === 'house') {
     world.buildings.push({ ...base, type, residents: 1, timerMs: 0, lastMeal: 'none' });
-  } else if (type === 'warehouse' || type === 'library') {
+  } else if (type === 'warehouse') {
+    world.buildings.push(main ? { ...base, type, main } : { ...base, type });
+  } else if (type === 'library') {
     world.buildings.push({ ...base, type });
-    if (type === 'library') player.libraryLevel = Math.max(player.libraryLevel, 1);
+    player.libraryLevel = Math.max(player.libraryLevel, 1);
   } else if (type === 'harbor' || type === 'caravan') {
     // The first trade post brings the trader; the first one built is the route.
     if (!tradePostOf(world, playerId, type === 'harbor' ? 'caravan' : 'harbor')) player.route = type;
@@ -637,6 +690,7 @@ export function demolish(world: World, playerId: string, buildingId: number): Re
   if (!player) return fail('Unknown player');
   const building = findOwnBuilding(world, playerId, buildingId);
   if ('ok' in building) return building;
+  if (building.type === 'warehouse' && building.main) return fail('The main base cannot be demolished');
   if (building.type === 'warehouse') {
     const remaining = storageCapacity(world, playerId) - warehouseCapacity(building.level);
     const overflow = Object.entries(player.stock).some(([r, n]) => r !== 'money' && n > remaining);

@@ -54,6 +54,8 @@ export interface SceneHandlers {
   canPlace(type: BuildingType, x: number, y: number): Result;
   /** Harbor market and caravan post: the side their berth would take at (x, y), if it fits. */
   berthFor(type: BuildingType, x: number, y: number): Dir | undefined;
+  /** Neighbour cells the building needs at (x, y): green where they are, red where it looked. */
+  hintsFor(type: BuildingType, x: number, y: number): { x: number; y: number; ok: boolean }[];
 }
 
 export class Scene {
@@ -74,6 +76,8 @@ export class Scene {
   private readonly forestMarks = new Graphics();
   /** The selected woodcutter's reach, or the cells it can plant. */
   private readonly area = new Graphics();
+  /** The border of every player's territory, in their colour. */
+  private readonly borders = new Graphics();
   private forest: Record<number, ForestCell> = {};
   /** Each tree sprite's full size, before it thins out. */
   private readonly treeScale = new Map<Sprite, { x: number; y: number }>();
@@ -114,7 +118,7 @@ export class Scene {
     this.ghost.visible = false;
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.grid, this.area,
+      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.grid, this.borders, this.area,
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
@@ -149,6 +153,7 @@ export class Scene {
     this.forest = {};
     this.forestMarks.clear();
     this.area.clear();
+    this.borders.clear();
     this.groundLayer.addChild(new TilingSprite({
       texture: this.terrainArt.meadow,
       width: width * TILE,
@@ -309,6 +314,30 @@ export class Scene {
     }
   }
 
+  /**
+   * Draws the edge of every territory: a line along each cell side whose neighbour is not in
+   * the same territory, in the owner's colour, with a faint band on the inside.
+   */
+  setTerritories(areas: { cells: Set<number>; color: string }[]): void {
+    const g = this.borders.clear();
+    const w = this.width;
+    for (const { cells, color } of areas) {
+      const c = Number.parseInt(color.slice(1), 16);
+      for (const cell of cells) {
+        const x = (cell % w) * TILE;
+        const y = Math.floor(cell / w) * TILE;
+        const edges: [boolean, number, number, number, number][] = [
+          [!cells.has(cell - w), x, y, x + TILE, y],
+          [!cells.has(cell + w), x, y + TILE, x + TILE, y + TILE],
+          [cell % w === 0 || !cells.has(cell - 1), x, y, x, y + TILE],
+          [cell % w === w - 1 || !cells.has(cell + 1), x + TILE, y, x + TILE, y + TILE],
+        ];
+        for (const [open, x1, y1, x2, y2] of edges) if (open) g.moveTo(x1, y1).lineTo(x2, y2);
+      }
+      g.stroke({ width: 3, color: c, alpha: 0.85, cap: 'round' });
+    }
+  }
+
   /** Highlights cells: the selected woodcutter's reach (`plant` marks where it can plant). */
   setArea(cells: number[] | null, plant = false): void {
     const g = this.area.clear();
@@ -385,6 +414,15 @@ export class Scene {
         .roundRect(dx * SIZE + 3, dy * SIZE + 3, SIZE - 6, SIZE - 6, 10)
         .fill({ color: 0x22c55e, alpha: 0.12 })
         .stroke({ width: 2, color: 0x4ade80, alpha: 0.8 });
+    }
+    // Water or mountains a fishery or quarry needs next to it; red ring when there are none.
+    for (const hint of this.handlers.hintsFor(placing, cell.x, cell.y)) {
+      const hx = (hint.x - cell.x) * TILE;
+      const hy = (hint.y - cell.y) * TILE;
+      this.ghostBerth
+        .roundRect(hx + 2, hy + 2, TILE - 4, TILE - 4, 5)
+        .fill({ color: hint.ok ? 0x22c55e : 0xef4444, alpha: hint.ok ? 0.28 : 0.1 })
+        .stroke({ width: 2, color: hint.ok ? 0x4ade80 : 0xf87171, alpha: hint.ok ? 0.95 : 0.6 });
     }
   }
 

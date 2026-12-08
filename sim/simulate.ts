@@ -4,6 +4,7 @@
 import { createBot, botTurn } from '../shared/src/bot.ts';
 import {
   DEFAULT_SETTINGS,
+  GOLD_GOALS,
   RESOURCES,
   addPlayer,
   advance,
@@ -39,6 +40,8 @@ export interface TimelineRow {
   buildings: number;
   /** Highest level of any ordinary building. */
   topLevel: number;
+  /** Average level of the ordinary buildings: does the town grow up or out? */
+  avgLevel: number;
   stock: Partial<Record<Resource, number>>;
   /** Units per minute produced, from the statistics. */
   produced: Partial<Record<Resource, number>>;
@@ -63,12 +66,14 @@ export interface SimResult {
   timeline: TimelineRow[];
 }
 
-export const RESIDENT_MILESTONES = [50, 100, 250, 500, 1000] as const;
-export const GOLD_MILESTONES = [1000, 2000, 3000] as const;
+export const RESIDENT_MILESTONES = [50, 100, 250, 500, 1000, 1500] as const;
+/** The gold goals of the game, so the report says how long each one takes. */
+export const GOLD_MILESTONES = GOLD_GOALS.filter((g) => g > 0);
 
 const ORDINARY = new Set(['woodcutter', 'quarry', 'fishery', 'farm', 'house', 'warehouse', 'sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks']);
 
 const round = (n: number, digits = 1) => Math.round(n * 10 ** digits) / 10 ** digits;
+const average = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
 
 export function simulate(options: SimOptions): SimResult {
   const { seed, mapType, start, minutes, stepMs = 1_000, turnMs = 5_000 } = options;
@@ -102,6 +107,7 @@ export function simulate(options: SimOptions): SimResult {
       libraryLevel: player.libraryLevel,
       buildings: mine.length,
       topLevel: Math.max(0, ...mine.filter((b) => ORDINARY.has(b.type)).map((b) => b.level)),
+      avgLevel: round(average(mine.filter((b) => ORDINARY.has(b.type)).map((b) => b.level)), 2),
       stock: Object.fromEntries(RESOURCES.map((r) => [r, round(player.stock[r])])),
       produced: Object.fromEntries(RESOURCES.map((r) => [r, round(econ.flows[r].produced)])),
     };
@@ -163,7 +169,7 @@ export function simulate(options: SimOptions): SimResult {
 /** The timeline as CSV: one row per game minute, stock and production per good. */
 export function timelineCsv(result: SimResult): string {
   const goods = RESOURCES.filter((r) => r !== 'money');
-  const head = ['minute', 'residents', 'money', 'library', 'buildings', 'topLevel', ...goods.map((r) => `stock_${r}`), ...goods.map((r) => `per_min_${r}`)];
+  const head = ['minute', 'residents', 'money', 'library', 'buildings', 'topLevel', 'avgLevel', ...goods.map((r) => `stock_${r}`), ...goods.map((r) => `per_min_${r}`)];
   const rows = result.timeline.map((t) => [
     t.minute,
     t.residents,
@@ -171,6 +177,7 @@ export function timelineCsv(result: SimResult): string {
     t.libraryLevel,
     t.buildings,
     t.topLevel,
+    t.avgLevel,
     ...goods.map((r) => t.stock[r] ?? 0),
     ...goods.map((r) => t.produced[r] ?? 0),
   ]);

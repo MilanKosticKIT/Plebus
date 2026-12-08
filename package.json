@@ -1,6 +1,6 @@
 {
   "name": "plebus",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Plebus - a small multiplayer economy builder (web remake of the school game)",
   "type": "module",
@@ -13,6 +13,7 @@
     "build": "vite build && node --disable-warning=ExperimentalWarning manual/build.ts",
     "start": "node --disable-warning=ExperimentalWarning server/src/main.ts",
     "test": "vitest run",
+    "test:balance": "BALANCE=1 vitest run",
     "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
     "up": "npm run build && docker compose up -d --build",
     "down": "docker compose down"

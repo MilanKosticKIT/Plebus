@@ -38,7 +38,12 @@ export const SPEEDS: readonly Speed[] = [1, 2, 5];
 
 /** Victory goals; 0 means the goal is off. */
 export const PEOPLE_GOALS: readonly number[] = [0, 500, 1000, 1500];
-export const GOLD_GOALS: readonly number[] = [0, 1000, 2000, 3000];
+/**
+ * Each gold goal takes about as long as the people goal beside it (simulator, 2026-12-08, median
+ * over all maps and start amounts: 500 people and 5,000 gold ≈ 98 min, 1000 and 35,000 ≈ 150 min,
+ * 1500 and 125,000 ≈ 208 min).
+ */
+export const GOLD_GOALS: readonly number[] = [0, 5_000, 35_000, 125_000];
 
 export const DEFAULT_SETTINGS: Omit<GameSettings, 'seed'> = {
   mapType: 'island',
@@ -82,6 +87,20 @@ export const MONEY_PER_RESIDENT = 0.5;
 export const BOTH_FOODS_MULTIPLIER = 1.5;
 export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
 
+/**
+ * Territory, like in Anno: a player builds only inside their own area. It starts as a circle
+ * around the first building and every warehouse adds a circle around itself, so a town grows
+ * outwards warehouse by warehouse. Radii in cells, measured from the building's centre.
+ */
+export const TERRITORY_START_RADIUS = 12;
+export const TERRITORY_WAREHOUSE_RADIUS = 8;
+/**
+ * The main base (the free first warehouse) may only stand where its starting territory has
+ * this much wood to fell and this many mountain cells, so every start can build and quarry.
+ */
+export const START_MIN_WOOD = 60;
+export const START_MIN_MOUNTAINS = 4;
+
 // --- Upkeep -----------------------------------------------------------------------
 
 /** Buildings cost upkeep this often, in the rhythm of the meals. */
@@ -110,9 +129,15 @@ export const UPKEEP_PER_LEVEL: Record<BuildingType, number> = {
   caravan: 2,
 };
 
+/**
+ * Upkeep of a level as a multiple of level 1: higher levels are cheaper per unit, so a
+ * building at level 5 makes 5 times as much for 3.6 times the upkeep (upgrade, don't copy).
+ */
+export const UPKEEP_LEVEL_FACTOR: readonly number[] = [0, 1, 1.8, 2.5, 3.1, 3.6];
+
 /** Money per minute a building of this level costs. */
 export function upkeepPerMinute(type: BuildingType, level: number): number {
-  return UPKEEP_PER_LEVEL[type] * level;
+  return UPKEEP_PER_LEVEL[type] * (UPKEEP_LEVEL_FACTOR[Math.min(level, UPKEEP_LEVEL_FACTOR.length - 1)] ?? 0);
 }
 
 export function houseCapacity(level: number): number {
@@ -167,7 +192,7 @@ export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water
 export const FOREST_WOOD = 8;
 export const YOUNG_FOREST_WOOD = 4;
 /** A forest cell with 1 to 7 wood gains 1 wood this often. */
-export const FOREST_REGROWTH_MS = 90_000;
+export const FOREST_REGROWTH_MS = 60_000;
 /** Cells a woodcutter reaches, counted in steps across cell edges from its footprint. */
 export const WOODCUTTER_RANGE = 2;
 /** In sustainable mode the woodcutter leaves this much wood on every cell. */
@@ -180,9 +205,10 @@ export const PLANTING_MS = 60_000;
 // --- Building costs -----------------------------------------------------------------
 
 /**
- * Ordinary buildings: what level 1 costs, and what the first upgrade (to level 2) costs.
- * Every further level adds the first upgrade's cost again (level 3 costs twice as much,
- * level 5 four times), plus the building material surcharge.
+ * Ordinary buildings: what level 1 costs, and what every upgrade costs in raw goods and
+ * money (the same for every level), plus the building material surcharge of the target
+ * level. Raw goods stay flat so that upgrading beats building a copy; the materials grow
+ * with the level and are what higher levels really cost.
  * The library, the harbor and the caravan post have their own tables below.
  */
 export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' | 'caravan'>, { build: Cost; upgrade: Cost }> = {
@@ -212,13 +238,40 @@ export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' |
 
 /** Building materials an ordinary upgrade needs on top, by target level. */
 export const MATERIAL_SURCHARGE: Record<number, Cost> = {
-  2: { boards: 2 },
-  3: { boards: 3, nails: 2 },
-  4: { boards: 4, nails: 3, tiles: 2 },
-  5: { boards: 5, nails: 4, tiles: 3, windows: 2 },
+  2: { boards: 4 },
+  3: { boards: 6, nails: 4 },
+  4: { boards: 8, nails: 6, tiles: 4 },
+  5: { boards: 10, nails: 8, tiles: 6, windows: 4 },
 };
 
 // --- Library and research -------------------------------------------------------------
+
+/**
+ * How many buildings of a type a player may have: a base without library plus more per
+ * library level, so a town grows up (upgrades) instead of across the whole map. Food
+ * producers follow the houses, since every resident eats; library, harbor and caravan post
+ * are one each anyway, warehouses are limited by the territory.
+ */
+export const BUILDING_CAP: Partial<Record<BuildingType, { base: number; perLibrary: number }>> = {
+  house: { base: 8, perLibrary: 6 },
+  fishery: { base: 6, perLibrary: 5 },
+  farm: { base: 6, perLibrary: 5 },
+  woodcutter: { base: 3, perLibrary: 2 },
+  quarry: { base: 3, perLibrary: 2 },
+  sawmill: { base: 3, perLibrary: 2 },
+  mine: { base: 3, perLibrary: 2 },
+  smithy: { base: 3, perLibrary: 2 },
+  papermill: { base: 3, perLibrary: 2 },
+  brickworks: { base: 3, perLibrary: 2 },
+  glassworks: { base: 3, perLibrary: 2 },
+  windowworks: { base: 3, perLibrary: 2 },
+};
+
+/** The most buildings of this type a player with this library level may have, or undefined for no cap. */
+export function buildingCap(type: BuildingType, libraryLevel: number): number | undefined {
+  const cap = BUILDING_CAP[type];
+  return cap && cap.base + cap.perLibrary * libraryLevel;
+}
 
 /** Residents a player needs once before the library can be built. */
 export const LIBRARY_RESIDENTS = 50;
@@ -453,7 +506,5 @@ export function costFor(type: BuildingType, level: number): Cost {
   if (type === 'caravan') return CARAVAN_LEVELS[level]?.cost ?? {};
   const { build, upgrade } = ORDINARY_COSTS[type];
   if (level === 1) return build;
-  const cost: Cost = {};
-  for (const [r, n] of Object.entries(upgrade) as [Resource, number][]) cost[r] = n * (level - 1);
-  return { ...cost, ...MATERIAL_SURCHARGE[level] };
+  return { ...upgrade, ...MATERIAL_SURCHARGE[level] };
 }

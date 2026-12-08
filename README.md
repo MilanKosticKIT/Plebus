@@ -153,11 +153,17 @@ them, a trade post, and more beds when few are free. Same seed, same game. `sim/
 it reached each milestone (residents, library levels, building levels, trade post, gold), what held it
 back (hungry houses, blocked producers, starved workshops, saving up for a good) and a timeline per minute.
 
-- Every pipeline: `sim/test/balance.test.ts` (part of `npm test`, a few seconds) plays island / little start
-  with three seeds for 120 minutes; each milestone must stay within its range in `sim/targets.ts`. After an
-  intended balancing change, move the ranges on purpose.
-- Report: `node sim/cli.ts [--seeds 1-5] [--maps …] [--starts …] [--minutes 120] [--out sim-report]`, or the
-  manual CI job `balance-report` (artifact `sim-report/`: `summary.md`, `report.json`, CSV per game).
+- Balance check: `npm run test:balance` (`sim/test/balance.test.ts`) plays island / little start with three
+  seeds for 120 minutes; each milestone must stay within its range in `sim/targets.ts`. CI runs it only in
+  MRs into main (job `balance-check`), not in develop's pipelines. After an intended balancing change, move
+  the ranges on purpose.
+- Report: `node sim/cli.ts [--seeds 1-5] [--maps …] [--starts …] [--minutes 120] [--workers 4] [--out sim-report]`
+  writes `summary.md`, `medians.json`, `report.json` and a CSV per game; `node sim/compare.ts old.json new.json`
+  lists what moved between two reports.
+- Nightly: the pipeline schedule "nightly" (develop, 01:00 Europe/Zurich, variable `NIGHTLY=balance`) runs
+  only `balance-nightly` (`ci/balance-nightly.sh`): every map and start, 5 seeds, three game hours, 4 threads,
+  and `compare.md` against the night before. Without a new develop commit it skips the run and keeps the
+  previous report (artifact `sim-report/`, 90 days).
 
 ### Encyclopedia
 
@@ -171,45 +177,45 @@ can reach the page may start, load and save games, so it stays off the internet.
 
 ### GitHub and GitLab
 
-GitHub (`MilanKosticKIT/Plebus`, branch `master`) is where cloud sessions work; GitLab `misc/plebus`
-tests and deploys (`develop` to dev, `main` to prod). Nothing syncs by itself, so changes go both ways by hand. In a clone
-with `origin` = GitLab and `github` = GitHub
-(`git remote add github https://github.com/MilanKosticKIT/Plebus.git`):
+GitLab `misc/plebus` is the source: it tests and deploys (`develop` to dev, `main` to prod).
+GitHub (`MilanKosticKIT/Plebus`) is a copy for cloud sessions: GitLab **push-mirrors** its protected
+branches `main` and `develop` to GitHub after every push (*Settings → Repository → Mirroring
+repositories*, "Mirror only protected branches" and "Keep divergent refs" on; the GitHub token there
+is fine-grained, only this repository, *Contents: Read and write*, renew it before it expires).
+
+Rules for work on GitHub:
+
+- **Only push to your own branches** (e.g. `feature/…`, `claude/…`). Never commit to or merge into
+  `main` or `develop` on GitHub: the mirror keeps such diverged branches and then stops updating them
+  until someone cleans up by hand.
+- Work comes into the game through GitLab: merge the GitHub branch into a GitLab branch and open a
+  merge request into `develop`. In a clone with `origin` = GitLab and `github` = GitHub
+  (`git remote add github https://github.com/MilanKosticKIT/Plebus.git`):
 
 ```sh
 # 1. Fetch both sides
 git fetch origin
 git fetch github
 
-# 2. Branch from GitLab develop and merge GitHub master into it
-git switch -c feature/github-sync origin/develop
-git merge github/master            # on conflicts: fix the files, git add, git commit
+# 2. Branch from GitLab develop and merge the GitHub branch into it
+git switch -c feature/from-github origin/develop
+git merge github/feature/…          # on conflicts: fix the files, git add, git commit
 
 # 3. Optional: check locally
 npm ci && npm run typecheck && npm test
 
-# 4. Push to GitLab, open the merge request and merge it once the pipeline is green
-git push origin HEAD:refs/heads/feature/github-sync \
+# 4. Push to GitLab and open the merge request
+git push origin HEAD:refs/heads/feature/from-github \
   -o merge_request.create -o merge_request.target=develop \
-  -o merge_request.merge_when_pipeline_succeeds \
   -o merge_request.remove_source_branch
 ```
 
 There is no separate deploy step: the merge runs the `develop` pipeline, `release-dev` tags the image
-and Flux rolls it out to dev. Instead of the push options, the merge request can also be merged in
-GitLab. To bring it to prod, open the merge request `develop` → `main` in GitLab; it merges after the
-full run.
+and Flux rolls it out to dev. To bring it to prod, open the merge request `develop` → `main` in
+GitLab; it merges after the full run. The mirror then brings both branches to GitHub by itself.
 
-Afterwards bring GitHub up to date with the merged state:
-
-```sh
-git fetch origin
-git push github origin/main:master
-```
-
-That push needs a GitHub login: user name and a token as password, or an SSH key with write access
-on the repository (*Settings → Deploy keys*) and `git@github.com:MilanKosticKIT/Plebus.git` as the
-`github` remote. Never put the token into the remote URL, it would end up in `.git/config`.
+Fetching from GitHub needs a login while the repository is private: a token as password, or an SSH
+key. Never put a token into the remote URL, it would end up in `.git/config`.
 
 ## Develop
 

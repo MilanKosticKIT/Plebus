@@ -75,18 +75,28 @@ async function waitForBuildings(page, count) {
   return false;
 }
 
-/** A free 2×2 buildable spot near the middle of the screen, as screen coordinates of its centre. */
-async function freeSpot(page) {
+/**
+ * A free 2×2 buildable spot near the middle of the screen, inside the player's territory, as
+ * screen coordinates of its centre. The view is centred on the player's main base.
+ */
+async function freeSpot(page, name) {
   const { map, state } = await serverGame(page);
   const { width: sw, height: sh } = page.viewportSize();
+  const me = state.players.find((p) => p.name === name.slice(0, 16));
+  const base = state.buildings.find((b) => b.owner === me?.id && b.main);
+  const others = state.buildings.filter((b) => b.main && b.owner !== me?.id);
+  if (!base) return undefined;
   const buildable = (x, y) => ['g', 'f'].includes(map.tiles[y * map.width + x]);
   // Keep a cell of distance to every building, so taps cannot hit a neighbour.
   const taken = (x, y) => state.buildings.some((b) => x > b.x - 3 && x < b.x + 3 && y > b.y - 3 && y < b.y + 3);
-  const screen = (x, y) => ({ x: sw / 2 + (x + 1 - map.width / 2) * CELL_PX, y: sh / 2 + (y + 1 - map.height / 2) * CELL_PX });
+  // Well inside the own starting territory (radius 12) and out of everybody else's.
+  const dist = (x, y, b) => Math.hypot(x - b.x, y - b.y);
+  const ownLand = (x, y) => dist(x, y, base) <= 9 && others.every((o) => dist(x, y, o) > 14);
+  const screen = (x, y) => ({ x: sw / 2 + (x - base.x) * CELL_PX, y: sh / 2 + (y - base.y) * CELL_PX });
   const spots = [];
   for (let y = 0; y < map.height - 1; y++) {
     for (let x = 0; x < map.width - 1; x++) {
-      if (!buildable(x, y) || !buildable(x + 1, y) || !buildable(x, y + 1) || !buildable(x + 1, y + 1) || taken(x, y)) continue;
+      if (!buildable(x, y) || !buildable(x + 1, y) || !buildable(x, y + 1) || !buildable(x + 1, y + 1) || taken(x, y) || !ownLand(x, y)) continue;
       const p = screen(x, y);
       // Clear of the top bar, the build bar and the zoom buttons.
       if (p.x < sw * 0.2 || p.x > sw * 0.75 || p.y < sh * 0.35 || p.y > sh * 0.6) continue;
@@ -153,6 +163,7 @@ async function run(device) {
   try {
     await page.goto(BASE);
     await page.waitForSelector('#main:not([hidden])');
+    check(name, 'main menu shows the version', /^Version \d+\.\d+\.\d+$/.test((await page.locator('#main .version').textContent()) ?? ''));
     await shot('1-main');
 
     if (device.newGame) {
@@ -176,6 +187,24 @@ async function run(device) {
     await page.locator('#colors button:not(:disabled)').first().click();
     await page.click('#login-form button[type=submit]');
     await page.waitForSelector('#buildbar:not([hidden]) .build-tab');
+
+    // The main base first: the game suggests a spot with forest and mountains and centres on it.
+    await inTurn(async () => {
+      const before = await buildingCount(page);
+      // Wait until the suggestion is valid (another device may just have taken the first one).
+      const ready = await page
+        .waitForFunction(() => {
+          const bar = document.getElementById('confirm');
+          const build = document.getElementById('confirm-build');
+          return !bar.hidden && !build.disabled && /Main base/.test(document.getElementById('confirm-text').textContent ?? '');
+        }, undefined, { timeout: 8000 })
+        .then(() => true, () => false);
+      check(name, 'main base suggested with its area', ready);
+      await shot('2b-main-base');
+      await page.click('#confirm-build');
+      check(name, 'main base built', await waitForBuildings(page, before + 1));
+      if (await page.locator('#placing').isVisible()) await page.click('#placing-stop');
+    });
     await shot('3-game');
 
     // Build bar: a tab per category, all on screen at the same height.
@@ -205,11 +234,20 @@ async function run(device) {
     await shot('3b-build-menu');
     await page.click('#buildbar [data-cat="raw"]');
     check(name, 'the same tab closes the menu', await page.locator('#buildmenu').isHidden());
+    if (!touch) {
+      // Number keys like in Anno: 2 opens the second category, 1 picks its first building.
+      await page.keyboard.press('2');
+      check(name, 'key 2 opens Food', ((await page.textContent('#buildmenu .build-title').catch(() => '')) ?? '') === 'Food');
+      await page.keyboard.press('1');
+      check(name, 'then key 1 places a fishery', /Fishery/.test((await page.textContent('#placing').catch(() => '')) ?? ''));
+      await page.click('#placing-stop');
+      await page.waitForSelector('#placing', { state: 'hidden' });
+    }
 
     // Place a woodcutter.
     const spot = await inTurn(async () => {
       const before = await buildingCount(page);
-      const spot = await freeSpot(page);
+      const spot = await freeSpot(page, name);
       check(name, 'a free spot near the middle', !!spot);
       await page.click('#buildbar [data-cat="raw"]');
       await page.click('#buildmenu [data-type="woodcutter"]');
@@ -272,10 +310,11 @@ async function run(device) {
     await page.click('#stats-btn');
     await page.waitForSelector('#stats:not([hidden]) .flows');
     check(name, 'statistics list every resource', (await page.locator('#stats .flows tbody tr').count()) === 5);
-    // Wood starts full, so after its first unit the woodcutter waits for storage.
+    // Wood starts full, so after its first unit the woodcutter waits for storage. With forest in
+    // reach it makes 6 wood/min, without (a spot next to the main base may have none) 2.
     const woodMade = (await page.textContent('#stats .flows tbody tr:first-child td:nth-child(3)'))?.trim();
     const waiting = (await page.textContent('#stats .stats-status'))?.includes('waiting for storage');
-    check(name, `statistics count the woodcutter (${woodMade} wood/min${waiting ? ', waiting for storage' : ''})`, woodMade === '6' || !!waiting);
+    check(name, `statistics count the woodcutter (${woodMade} wood/min${waiting ? ', waiting for storage' : ''})`, woodMade === '6' || woodMade === '2' || !!waiting);
     const chips = await page.locator('#stats-players .chip').count();
     if (chips > 1) {
       await page.locator('#stats-players .chip:not(.active)').first().click();
@@ -292,6 +331,7 @@ async function run(device) {
     await page.waitForSelector('#menu:not([hidden])');
     check(name, touch ? 'menu shows touch controls' : 'menu shows keyboard controls', await page.locator(touch ? 'dl.for-touch' : 'dl.for-keys').isVisible());
     check(name, 'menu hides the other controls', await page.locator(touch ? 'dl.for-keys' : 'dl.for-touch').isHidden());
+    check(name, 'menu shows the version', /^Version \d+\.\d+\.\d+$/.test((await page.locator('#menu .version').textContent()) ?? ''));
     // The menu opens the encyclopedia, at the page that was open last.
     await page.locator('#menu-help').scrollIntoViewIfNeeded();
     await page.click('#menu-help');
@@ -303,7 +343,22 @@ async function run(device) {
     await page.locator('#menu-close').scrollIntoViewIfNeeded();
     check(name, 'Back to the game reachable', await page.locator('#menu-close').isVisible());
     await shot('8-menu');
+    // Nerd mode: switched on in the menu, shows its numbers next to the game.
+    await page.locator('#menu-nerd').scrollIntoViewIfNeeded();
+    await page.click('#menu-nerd');
     await page.click('#menu-close');
+    await page.waitForSelector('#nerd:not([hidden]) .nerd-flows', { timeout: 5000 }).catch(() => {});
+    check(name, 'nerd mode shows the economy', (await page.locator('#nerd .nerd-flows tbody tr').count()) > 0);
+    check(name, 'nerd mode starts on screen', await inView(page, '#nerd'));
+    await shot('9-nerd');
+    if (touch) {
+      await page.click('#menu-btn');
+      await page.locator('#menu-nerd').scrollIntoViewIfNeeded();
+      await page.click('#menu-nerd');
+      await page.locator('#menu-close').scrollIntoViewIfNeeded();
+      await page.click('#menu-close');
+    } else await page.keyboard.press('n');
+    check(name, 'nerd mode switches off again', await page.locator('#nerd').isHidden());
 
     check(name, 'no sideways scrolling', !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   } catch (e) {

@@ -4,8 +4,11 @@ import {
   addPlayer,
   advance,
   build,
+  buildLock,
+  buildingCap,
   costFor,
   createWorld,
+  placementHints,
   population,
   demolish,
   productionMs,
@@ -53,6 +56,8 @@ const WOODS = [...MAP.slice(0, 4), '...ff.....'];
 function setup(rows = MAP) {
   const world = worldFrom(rows);
   const player = addPlayer(world, 'p1', 'Ann', '#fff');
+  // These tests are about other rules: the player's territory covers the whole test map.
+  player.home = { x: world.width / 2, y: world.height / 2 };
   player.stock = { ...EMPTY_STOCK, wood: 1000, stone: 1000, fish: 0, bread: 0, money: 1000 };
   return { world, player };
 }
@@ -60,17 +65,17 @@ function setup(rows = MAP) {
 describe('balance from the spreadsheet', () => {
   it('has the documented costs', () => {
     expect(costFor('woodcutter', 1)).toEqual({ stone: 12, money: 10 });
-    // The first upgrade costs 5 of each, every further level 5 more.
-    expect(costFor('woodcutter', 2)).toEqual({ stone: 5, money: 5, boards: 2 });
-    expect(costFor('woodcutter', 3)).toEqual({ stone: 10, money: 10, boards: 3, nails: 2 });
-    expect(costFor('woodcutter', 5)).toEqual({ stone: 20, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 });
+    // Every upgrade costs 5 of each raw good, at every level; the materials grow with the level.
+    expect(costFor('woodcutter', 2)).toEqual({ stone: 5, money: 5, boards: 4 });
+    expect(costFor('woodcutter', 3)).toEqual({ stone: 5, money: 5, boards: 6, nails: 4 });
+    expect(costFor('woodcutter', 5)).toEqual({ stone: 5, money: 5, boards: 10, nails: 8, tiles: 6, windows: 4 });
     expect(costFor('quarry', 1)).toEqual({ wood: 12, money: 10 });
-    expect(costFor('fishery', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 2 });
+    expect(costFor('fishery', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 4 });
     expect(costFor('house', 1)).toEqual({ wood: 10, stone: 10 });
     expect(costFor('warehouse', 1)).toEqual({ wood: 10, stone: 10, money: 10 });
-    expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 2 });
-    expect(costFor('house', 4)).toEqual({ wood: 15, stone: 15, boards: 4, nails: 3, tiles: 2 });
-    expect(costFor('sawmill', 3)).toEqual({ wood: 10, stone: 8, money: 6, boards: 3, nails: 2 });
+    expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 4 });
+    expect(costFor('house', 4)).toEqual({ wood: 5, stone: 5, boards: 8, nails: 6, tiles: 4 });
+    expect(costFor('sawmill', 3)).toEqual({ wood: 5, stone: 4, money: 3, boards: 6, nails: 4 });
   });
 
   it('makes level times as much as level 1: 10 s at level 1, 2 s at level 5', () => {
@@ -90,6 +95,8 @@ describe('start settings', () => {
   ] as const)('gives %s players %i wood, stone and storage and %i money', (start, amount, money) => {
     const world = createWorld({ seed: 1, mapType: 'land', mapSize: 'small', start, peopleGoal: 0, goldGoal: 0 });
     const player = addPlayer(world, 'p1', 'Ann', '#fff');
+    // These tests are about other rules: the player's territory covers the whole test map.
+    player.home = { x: world.width / 2, y: world.height / 2 };
     expect(player.stock).toEqual({ ...EMPTY_STOCK, wood: amount, stone: amount, fish: 5, bread: 5, money });
     expect(storageCapacity(world, 'p1')).toBe(amount);
   });
@@ -137,6 +144,32 @@ describe('placement', () => {
     expect(build(world, 'p1', 'fishery', 3, 3)).toEqual({ ok: false, error: 'A fishery must touch water' });
   });
 
+  it('caps buildings per type, more with every library level', () => {
+    const { world, player } = setup();
+    expect(buildingCap('woodcutter', 0)).toBe(3);
+    expect(buildingCap('woodcutter', 5)).toBe(13);
+    expect(buildingCap('house', 5)).toBe(38);
+    expect(buildingCap('fishery', 2)).toBe(16);
+    expect(buildingCap('library', 5)).toBeUndefined();
+    for (let i = 0; i < 3; i++) {
+      world.buildings.push({ id: 100 + i, owner: 'p1', x: 0, y: 0, level: 1, type: 'woodcutter', paused: false, progressMs: 0, blocked: false });
+    }
+    expect(buildLock(world, player, 'woodcutter')).toBe('Woodcutter limit: 3; more with library level 1. Upgrade the ones you have');
+    expect(buildLock(world, player, 'quarry')).toBeUndefined();
+    player.libraryLevel = 1;
+    expect(buildLock(world, player, 'woodcutter')).toBeUndefined();
+  });
+
+  it('shows which neighbours a fishery or quarry finds while placing', () => {
+    const { world } = setup();
+    const cells = (hints: { x: number; y: number; ok: boolean }[]) => hints.map(({ x, y, ok }) => `${x},${y}${ok ? '' : '!'}`).sort();
+    expect(cells(placementHints(world, 'fishery', 6, 0))).toEqual(['8,0', '8,1']);
+    expect(cells(placementHints(world, 'quarry', 2, 0))).toEqual(['1,0', '1,1']);
+    // No water anywhere next to it: the ring inside the map, marked missing.
+    expect(cells(placementHints(world, 'fishery', 3, 3))).toEqual(['2,3!', '2,4!', '3,2!', '4,2!', '5,3!', '5,4!']);
+    expect(placementHints(world, 'house', 3, 3)).toEqual([]);
+  });
+
   it('rejects building without enough resources', () => {
     const { world, player } = setup();
     player.stock.money = 9;
@@ -155,7 +188,7 @@ describe('production', () => {
     advance(world, 1);
     expect(player.stock.wood).toBe(1);
     player.libraryLevel = 1; // without a library buildings stay at level 1
-    player.stock.boards = 2;
+    player.stock.boards = 4;
     expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
     advance(world, 5_000);
     expect(player.stock.wood).toBe(2);
@@ -271,11 +304,16 @@ describe('upkeep', () => {
     advance(world, 1);
     expect(player.stock.money).toBe(9.5); // woodcutter level 1: 1 per minute
     player.libraryLevel = 1;
-    player.stock.boards = 2;
+    player.stock.boards = costFor('woodcutter', 2).boards!;
     player.stock.money = 10 + costFor('woodcutter', 2).money!;
     upgrade(world, 'p1', 1);
     advance(world, 30_000);
-    expect(player.stock.money).toBe(9); // level 2: twice as much
+    expect(player.stock.money).toBe(9.1); // level 2: 1.8 per minute, not twice as much
+  });
+
+  it('gets cheaper per unit at higher levels', () => {
+    expect([1, 2, 3, 4, 5].map((l) => upkeepPerMinute('woodcutter', l))).toEqual([1, 1.8, 2.5, 3.1, 3.6]);
+    expect(upkeepPerMinute('library', 5)).toBe(18);
   });
 
   it('stops a producer it cannot pay until money is there again; paused ones cost nothing', () => {
@@ -302,7 +340,7 @@ describe('upkeep', () => {
 describe('ownership and demolition', () => {
   it('only lets the owner change a building', () => {
     const { world } = setup();
-    addPlayer(world, 'p2', 'Bob', '#000');
+    addPlayer(world, 'p2', 'Bob', '#000'); // never builds, so no territory
     build(world, 'p1', 'woodcutter', 3, 2);
     expect(upgrade(world, 'p2', 1)).toEqual({ ok: false, error: 'Not your building' });
     expect(togglePause(world, 'p2', 1).ok).toBe(false);
@@ -335,7 +373,7 @@ describe('victory', () => {
     const { world, player } = setup();
     world.settings.peopleGoal = peopleGoal;
     world.settings.goldGoal = goldGoal;
-    const bob = addPlayer(world, 'p2', 'Bob', '#000');
+    const bob = addPlayer(world, 'p2', 'Bob', '#000'); // never builds, so no territory
     build(world, 'p1', 'house', 3, 2);
     return { world, ann: player, bob, house: world.buildings[0] as House };
   }

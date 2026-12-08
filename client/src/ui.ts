@@ -111,8 +111,8 @@ export function renderTopBar(
   const resources = visibleGoods(me, harborLevel).map((r) => {
     const n = me.stock[r];
     if (r === 'money') {
-      const goal = settings.goldGoal ? `<span class="cap">/ ${settings.goldGoal}</span>` : '';
-      const title = settings.goldGoal ? `Money (victory at ${settings.goldGoal})` : 'Money';
+      const goal = settings.goldGoal ? `<span class="cap">/ ${settings.goldGoal / 1000}k</span>` : '';
+      const title = settings.goldGoal ? `Money (victory at ${settings.goldGoal.toLocaleString('en-US')})` : 'Money';
       return `<div class="res" title="${title}">${RESOURCE_ICONS[r]}<b>${formatAmount(Math.floor(n * 10) / 10)}</b>${goal}</div>`;
     }
     const full = n >= capacity ? ' full' : '';
@@ -252,12 +252,13 @@ function renderBuildMenu(): void {
     menu.querySelector('.build-cards')!,
     category.types
       .map((type) => {
-        const key = BUILDING_TYPES.indexOf(type) + 1;
+        const key = category.types.indexOf(type) + 1;
         const needs = needsOf(type);
         const keyHint = key <= 9 ? `<span class="key">${key}</span>` : '';
         return `
         <button class="card-btn" data-type="${type}" title="${BUILDING_NAMES[type]}${key <= 9 ? ` (key ${key})` : ''}">
           ${keyHint}
+          <span class="count" title="Built / allowed"></span>
           ${iconImg(type)}
           <div class="name">${BUILDING_NAMES[type]}</div>
           <div class="cost"></div>
@@ -279,6 +280,47 @@ export function closeBuildMenu(): void {
 }
 
 export const isBuildMenuOpen = () => openCategory !== null;
+
+let callbacks: { onPick: (type: BuildingType) => void; onOpen: () => void; onLocked: (reason: string) => void } | undefined;
+
+/** Opens a category above the bar, or closes it when it is the open one. */
+function toggleCategory(category: Category): void {
+  const wasOpen = openCategory === category;
+  closeBuildMenu();
+  if (wasOpen) return;
+  if (!isBuildBarOpen()) setBuildBarOpen(true);
+  openCategory = category;
+  $('buildbar').querySelector(`[data-cat="${category}"]`)?.classList.add('open');
+  renderBuildMenu();
+  callbacks?.onOpen();
+}
+
+/** Starts placing a building from the open menu, unless it is still locked. */
+function pick(type: BuildingType): void {
+  const lock = locks[type];
+  if (lock) return callbacks?.onLocked(lock);
+  closeBuildMenu();
+  callbacks?.onPick(type);
+}
+
+/**
+ * Number keys, like in Anno: without an open category, 1–6 open the categories of the bar in
+ * order; with one open, they pick its buildings in order (1 then 1 = woodcutter). Returns
+ * false when the number means nothing here.
+ */
+export function buildKey(n: number): boolean {
+  const category = CATEGORIES.find((c) => c.id === openCategory);
+  if (category) {
+    const type = category.types[n - 1];
+    if (!type) return false;
+    pick(type);
+    return true;
+  }
+  const next = CATEGORIES[n - 1];
+  if (!next) return false;
+  toggleCategory(next.id);
+  return true;
+}
 
 const BAR_KEY = 'plebus.buildbar';
 const HAMMER = `<svg class="when-closed" viewBox="0 0 24 24"><g transform="rotate(45 12 12)" fill="currentColor"><rect x="5.5" y="2.5" width="13" height="5.5" rx="1.2"/><rect x="10.6" y="7.5" width="2.8" height="14" rx="1.4" opacity=".8"/></g></svg>`;
@@ -314,12 +356,14 @@ export function createBuildBar(
   onLocked: (reason: string) => void,
 ): void {
   buildingIcons = icons;
+  callbacks = { onPick, onOpen, onLocked };
   const bar = $('buildbar');
   bar.innerHTML =
     `<button class="build-toggle" type="button" aria-label="Build bar" aria-expanded="true">${HAMMER}${CHEVRON}</button>` +
     CATEGORIES.map(
-      (c) => `
-      <button class="build-tab" data-cat="${c.id}" title="${c.name}">
+      (c, i) => `
+      <button class="build-tab" data-cat="${c.id}" title="${c.name} (key ${i + 1})">
+        <span class="key">${i + 1}</span>
         <img src="${icons[c.types[0]!]}" alt="" />
         <span>${c.name}</span>
       </button>`,
@@ -335,24 +379,13 @@ export function createBuildBar(
     if ((e.target as HTMLElement).closest('.build-toggle')) return setBuildBarOpen(!isBuildBarOpen());
     const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
     if (!tab) return;
-    const category = tab.dataset.cat as Category;
-    const wasOpen = openCategory === category;
-    closeBuildMenu();
-    if (wasOpen) return;
-    openCategory = category;
-    tab.classList.add('open');
-    renderBuildMenu();
-    onOpen();
+    toggleCategory(tab.dataset.cat as Category);
   });
   const menu = $('buildmenu');
   menu.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-type]');
     if (!btn) return;
-    const type = btn.dataset.type as BuildingType;
-    const lock = locks[type];
-    if (lock) return onLocked(lock);
-    closeBuildMenu();
-    onPick(type);
+    pick(btn.dataset.type as BuildingType);
   });
   // With a mouse, the card under it shows its details; touch shows the category text.
   menu.addEventListener('pointerover', (e) => {
@@ -369,7 +402,12 @@ export function createBuildBar(
   });
 }
 
-export function updateBuildBar(stock: Stock, placing: BuildingType | null, lockOf: (type: BuildingType) => string | undefined): void {
+export function updateBuildBar(
+  stock: Stock,
+  placing: BuildingType | null,
+  lockOf: (type: BuildingType) => string | undefined,
+  countOf: (type: BuildingType) => string = () => '',
+): void {
   const previous = JSON.stringify(locks);
   locks = Object.fromEntries(BUILDING_TYPES.map((t) => [t, lockOf(t)]).filter(([, lock]) => lock));
   if (JSON.stringify(locks) !== previous && openCategory) renderBuildMenu();
@@ -381,6 +419,7 @@ export function updateBuildBar(stock: Stock, placing: BuildingType | null, lockO
     btn.classList.toggle('locked', lock !== undefined);
     btn.classList.toggle('poor', !lock && !canAfford(cost, stock));
     setHtml(btn.querySelector('.cost')!, costHtml(cost, stock));
+    setHtml(btn.querySelector('.count')!, countOf(type));
     const needs = btn.querySelector<HTMLElement>('.needs')!;
     setHtml(needs, lock ? `🔒 ${lock}` : (needs.dataset.needs ?? ''));
     needs.classList.toggle('lock', lock !== undefined);

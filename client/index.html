@@ -34,6 +34,7 @@
     </header>
 
     <aside id="panel" class="glass panel" hidden></aside>
+    <aside id="nerd" class="glass nerd" hidden></aside>
 
     <!-- Touch: confirm the spot chosen with the first tap -->
     <div id="confirm" class="glass confirm" hidden>
@@ -84,6 +85,7 @@
         <button id="main-new" type="button" class="action big">New game</button>
         <button id="main-load" type="button" class="action big">Load game</button>
         <button id="main-help" type="button" class="action">Encyclopedia</button>
+        <p class="version" data-version></p>
       </div>
     </div>
 
@@ -123,9 +125,9 @@
             <label>Victory: gold</label>
             <div class="segmented" data-setting="goldGoal">
               <button type="button" data-value="0">Off</button>
-              <button type="button" data-value="1000">1000</button>
-              <button type="button" data-value="2000">2000</button>
-              <button type="button" data-value="3000">3000</button>
+              <button type="button" data-value="5000">5k</button>
+              <button type="button" data-value="35000">35k</button>
+              <button type="button" data-value="125000">125k</button>
             </div>
             <label for="seed">Seed</label>
             <div class="seed">
@@ -187,7 +189,7 @@
         <h3 class="for-keys">Controls</h3>
         <dl class="controls for-keys">
           <dt>Build bar</dt><dd>Open a category, pick a building, click the map to place it</dd>
-          <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Pick a building directly (workshops via the build bar)</dd>
+          <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Open a category of the build bar, then pick its building by number (<kbd>1</kbd> <kbd>1</kbd> = woodcutter)</dd>
           <dt>Right click, <kbd>Esc</kbd></dt><dd>Stop placing / deselect</dd>
           <dt><kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd></dt><dd>Upgrade, pause, demolish the selected building</dd>
           <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
@@ -195,6 +197,7 @@
           <dt><kbd>S</kbd></dt><dd>Statistics: production and use per resource, every player</dd>
           <dt><kbd>R</kbd> <kbd>M</kbd></dt><dd>Research book of your library, market of your harbor or caravan post</dd>
           <dt><kbd>B</kbd></dt><dd>Fold the build bar away or open it again (also its hammer button)</dd>
+          <dt><kbd>N</kbd></dt><dd>Nerd mode: frame rate, network, timers, economy per minute, the cell under the pointer and the selected building's raw data</dd>
           <dt><kbd>E</kbd></dt><dd>Encyclopedia: every building, good and research with numbers; <b>?</b> in a building's panel opens its page; also in this menu</dd>
           <dt>Woodcutter</dt><dd>Selected, it shows its reach; Plant trees, then click a free cell in reach</dd>
         </dl>
@@ -205,12 +208,14 @@
           <dt>Drag, pinch</dt><dd>Move and zoom the map; the buttons on the right zoom and centre</dd>
         </dl>
         <button id="menu-help" type="button" class="action">Encyclopedia <span class="cost key-hint">E</span></button>
+        <button id="menu-nerd" type="button" class="action">Nerd mode: <span data-nerd-state>off</span> <span class="cost key-hint">N</span></button>
         <div class="row">
           <button id="menu-load" type="button" class="action">Load game</button>
           <button id="menu-main" type="button" class="action">Main menu</button>
         </div>
         <p class="hint">Main menu ends the game for everyone. It is kept as “Autosave” in Load game.</p>
         <button id="menu-close" type="button" class="primary">Back to the game</button>
+        <p class="version" data-version></p>
       </div>
     </div>
 

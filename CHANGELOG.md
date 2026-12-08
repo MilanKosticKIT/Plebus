@@ -5,6 +5,52 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.2.0 – 2026-12-08
+
+Balancing: grow up instead of out. Copying the same buildings across the map was always the
+cheapest way to grow, and the building materials piled up unused.
+
+- Every upgrade costs the same raw goods and money at every level (5 of each for basic
+  buildings); the building materials double and grow with the level (level 5: 10 boards, 8 nails,
+  6 roof tiles, 4 windows). Upgrading is now cheaper in wood and stone than building a copy.
+- Upkeep is cheaper per unit at higher levels: levels 1–5 cost 1 / 1.8 / 2.5 / 3.1 / 3.6 times
+  level 1, so a level-5 building makes 5 times as much for 3.6 times the upkeep.
+- The computer player upgrades whenever that costs fewer raw goods than a new building.
+- Building limit per type, rising with the library: houses 8 + 6 per library level, fisheries
+  and farms 6 + 5 (food follows the houses), every other producer 3 + 2 (13 at library 5). The
+  build menu shows built / allowed (e.g. 4/7); at the limit it says when more are allowed.
+  Library, harbor, caravan post and warehouses have no limit.
+- Main base: every player starts with a free warehouse that cannot be demolished. The game
+  suggests a spot whose area has forest and mountains (required) and water, and centres the view
+  on it; build it there or pick another place (H returns to the suggestion).
+- Territory, like in Anno: you build only inside your own area, a circle of 12 cells around your
+  main base, and every warehouse adds a circle of 8 cells around itself. Placing a warehouse
+  shows the land it adds. The borders of all players show on the map; nobody builds on another
+  player's land. Saved games start the area at the player's first building; buildings outside it
+  stay.
+- Forest regrows faster: 1 wood per cell every 60 s instead of 90 s, since the territory limits
+  the forest a town can reach.
+- The computer player keeps the materials for its next library level, builds warehouses towards
+  water, mountains or forest it lacks room for, and builds a woodcutter only where wood is in reach.
+- Simulator reports the number of buildings and their average level.
+- Gold goals 5,000 / 35,000 / 125,000 (were 1,000 / 2,000 / 3,000, reached within the first hour):
+  each takes about as long as the people goal beside it (500 / 1000 / 1500), about 1½, 2½ and
+  3½ hours for the computer player.
+
+- The main menu and the pause menu show the game's version.
+- Number keys work like in Anno: 1–6 open the categories of the build bar (also when it is
+  folded), then 1, 2, … pick the buildings of the open one (1, 1 = woodcutter; 4, 1 = warehouse).
+  Tabs and cards show their number.
+- Placing a fishery or quarry marks the water or mountain cells next to it in green; when there
+  are none, the ring where it looks turns red. Harbor market and caravan post do the same when their
+  berth does not fit.
+- Placing a woodcutter shows its reach before it is built, and how much wood it could fell there
+  (and how much of it your other woodcutters already reach).
+- Nerd mode (key N, or in the pause menu): frame rate, state updates from the server (rate, size,
+  gaps), game timers (next meal, next upkeep, trader), the economy per minute with a measured
+  column next to the estimate and when each stock runs full or empty, building problems, the cell
+  under the pointer and the selected building's raw data.
+
 ## 1.1.0 – 2026-12-08
 
 Balancing: five building levels, every level is worth as much as a new building, and every

@@ -3,8 +3,10 @@
 Aufbauspiel im Browser (Web-Remake des Schulprojekts): Node-WebSocket-Server, PixiJS-Client,
 Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.ch.
 
-- Ursprung: github.com/MilanKosticKIT/Plebus (Remote `github`). GitLab `misc/plebus`
-  (Remote `origin`) ist das Repo, aus dem deployt wird.
+- GitLab `misc/plebus` (Remote `origin`) ist die Quelle, aus der deployt wird. GitHub
+  `MilanKosticKIT/Plebus` (Remote `github`) ist eine Kopie: GitLab spiegelt `main` und `develop`
+  automatisch dorthin (Push-Mirror). Auf GitHub nur eigene Branches pushen, nie in `main`/`develop`;
+  Arbeit von dort kommt per Merge in einen GitLab-Branch und MR nach `develop` (README).
 - Regeln für Deploy, Labels, Ports, Secrets: **infra/handbook** (`~/Projects/infra/handbook`).
 - Die Pipeline baut und testet nur (alle Jobs im k3s-Cluster) und meldet das Image Flux. Was im
   Cluster läuft (Deployment, Ingress, Speicher), steht in **infra/gitops** `apps/plebus/`.
@@ -24,5 +26,7 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Handbuch/Enzyklopädie: `manual/build.ts` erzeugt die Seiten beim `npm run build` aus `shared/src/config.ts`;
   im Spiel unter `/manual/` (Taste E, Pausenmenü, `?` im Gebäude-Panel).
 - Balancing-Simulator: Bot `shared/src/bot.ts`, Lauf `sim/simulate.ts`, Bericht `node sim/cli.ts`
-  (CI-Job `balance-report`, manuell). Kurzer Check mit Zielbereichen `sim/targets.ts` läuft in `npm test`;
-  nach gewollten Balance-Änderungen die Bereiche bewusst nachziehen.
+  (`--workers 4`), Vergleich `node sim/compare.ts`. Kurzer Check mit Zielbereichen `sim/targets.ts`:
+  `npm run test:balance`, in CI nur in MRs nach main (`balance-check`); voller Bericht nachts um 01:00
+  (`balance-nightly`, nur bei neuem develop-Commit). Nach gewollten Balance-Änderungen die Bereiche bewusst
+  nachziehen. Eigene Simulationsläufe im k3s (Namespace `claude-sandbox`), nicht auf dem NUC.

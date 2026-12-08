@@ -7,6 +7,7 @@ import {
   TERRAIN_CODES,
   berthDir,
   buildLock,
+  buildingCap,
   buildingAt,
   checkPlacement,
   FOREST_REGROWTH_MS,
@@ -18,6 +19,17 @@ import {
   reforestLock,
   woodAt,
   workArea,
+  buildCost,
+  needsMainBase,
+  startArea,
+  startCheck,
+  suggestStart,
+  territoryGainCells,
+  territoryLock,
+  territories,
+  placementHints,
+  woodcutterForecast,
+  SLOW_GATHER_MS,
   costFor,
   economy,
   population,
@@ -41,9 +53,11 @@ import { BUILDING_NAMES } from './art.ts';
 import { initResearch, renderResearch, type BookIcons } from './library.ts';
 import { initMarket, renderMarket } from './market.ts';
 import { Connection, sessions } from './net.ts';
+import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
 import {
+  buildKey,
   closeBuildMenu,
   createBuildBar,
   isBuildBarOpen,
@@ -123,17 +137,29 @@ function canPlace(type: BuildingType, x: number, y: number): Result {
   if (lock) return { ok: false, error: lock };
   const placement = checkPlacement(world, type, x, y);
   if (!placement.ok) return placement;
-  const affordable = player && Object.entries(costFor(type, 1)).every(([r, n]) => player.stock[r as Resource] >= (n ?? 0));
+  const outside = myId ? territoryLock(world, myId, x, y) : undefined;
+  if (outside) return { ok: false, error: outside };
+  if (player && needsMainBase(player)) {
+    const start = startCheck(world, x, y);
+    if (start.error) return { ok: false, error: start.error };
+  }
+  const affordable = player && Object.entries(buildCost(player, type)).every(([r, n]) => player.stock[r as Resource] >= (n ?? 0));
   return affordable ? { ok: true } : { ok: false, error: 'Not enough resources' };
 }
 
 const conn = new Connection(onMessage, (online) => {
   $('offline').hidden = online;
 });
+let lastMessageSize = 0;
+conn.onRaw = (bytes) => (lastMessageSize = bytes);
+conn.onLost = nerdReconnect;
+/** The cell under the pointer, for nerd mode. */
+let hoverCell: { x: number; y: number } | undefined;
 
 const scene = await Scene.create($('stage'), {
   canPlace,
   berthFor: (type, x, y) => berthDir(world, type, x, y),
+  hintsFor: (type, x, y) => placementHints(world, type, x, y),
   onClick(x, y, touch) {
     if (screen !== 'game') return;
     // A tap on the map closes the build menu, like stepping away from it.
@@ -153,10 +179,15 @@ const scene = await Scene.create($('stage'), {
     else select(null);
   },
   onHover(x, y, clientX, clientY) {
+    hoverCell = x === undefined || y === undefined ? undefined : { x, y };
+    if (placing === 'woodcutter' || placing === 'warehouse') showArea();
     if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
     if (placing) {
       const check = canPlace(placing, x, y);
-      return showTip(check.ok ? undefined : check.error, clientX, clientY);
+      const player = me();
+      const main = placing === 'warehouse' && player && needsMainBase(player);
+      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
+      return showTip(check.ok ? forecast : check.error, clientX, clientY);
     }
     if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
     const b = buildingAt(world, x, y);
@@ -191,6 +222,10 @@ $('placing-stop').addEventListener('click', () => setPlacing(null));
 new ResizeObserver(() => {
   document.documentElement.style.setProperty('--buildbar-h', `${$('buildbar').offsetHeight}px`);
 }).observe($('buildbar'));
+// Nerd mode sits below the top bar, which takes two rows when many goods are shown.
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--top-h', `${$('top').offsetHeight}px`);
+}).observe($('top'));
 
 // --- Forest ------------------------------------------------------------------
 
@@ -233,8 +268,16 @@ function setPlantFor(id: number | null): void {
 
 /** The selected woodcutter's reach on the map; in plant mode the cells it can plant. */
 function showArea(): void {
-  const b = selected();
+  // While placing a woodcutter: the reach it would have at the spot under the pointer or tapped.
+  const spot = placing === 'woodcutter' && myId ? (pending ?? hoverCell) : undefined;
+  if (spot && myId) return scene.setArea(woodcutterForecast(world, myId, spot.x, spot.y).cells);
+  // A warehouse: the land it adds; the main base: its whole starting territory.
+  const at = placing === 'warehouse' && myId ? (pending ?? hoverCell) : undefined;
   const player = me();
+  if (at && myId && player) {
+    return scene.setArea(needsMainBase(player) ? startArea(world, at.x, at.y) : territoryGainCells(world, myId, at.x, at.y));
+  }
+  const b = selected();
   if (!b || b.type !== 'woodcutter' || b.owner !== myId || !player) return scene.setArea(null);
   const cells = workArea(world, b).map((a) => a.cell);
   if (plantFor === null) return scene.setArea(cells);
@@ -242,6 +285,54 @@ function showArea(): void {
     cells.filter((c) => !isPlanting(world, c) && !reforestLock(world, player, b, c % world.width, Math.floor(c / world.width))),
     true,
   );
+}
+
+let territoryKey = '';
+/** Redraws the territory borders when buildings came or went (territories() caches the rest). */
+function showTerritories(): void {
+  const areas = territories(world);
+  const key = [...areas].map(([id, cells]) => `${id}:${cells.size}`).join('|') + `@${world.nextId}`;
+  if (key === territoryKey) return;
+  territoryKey = key;
+  scene.setTerritories(
+    [...areas].map(([id, cells]) => ({ cells, color: world.players.find((p) => p.id === id)?.color ?? '#ffffff' })),
+  );
+}
+
+/** What a warehouse at (x, y) brings, in words: the main base's start area, or new territory. */
+function warehouseText(x: number, y: number): string {
+  const player = me();
+  if (!player || !myId) return '';
+  if (!needsMainBase(player)) return `+${territoryGainCells(world, myId, x, y).length} cells of territory`;
+  const { wood, mountains, water } = startCheck(world, x, y);
+  return `Free · ${wood} wood · ${mountains} mountain · ${water} water cells in its area`;
+}
+
+let suggestedFor = '';
+/**
+ * A player without a main base gets a suggested spot: placing starts with the warehouse there,
+ * the view centres on it, and Build (or a click elsewhere) places it.
+ */
+function suggestMainBase(): void {
+  const player = me();
+  if (screen !== 'game' || !player || !myId || !needsMainBase(player)) return;
+  // Once per game, and again when someone else took the suggested spot meanwhile.
+  const stale = placing === 'warehouse' && pending !== null && !canPlace('warehouse', pending.x, pending.y).ok;
+  if (suggestedFor === `${gameId}/${myId}` && !stale) return;
+  suggestedFor = `${gameId}/${myId}`;
+  const spot = suggestStart(world, myId, (x, y) => checkPlacement(world, 'warehouse', x, y).ok);
+  setPlacing('warehouse');
+  if (!spot) return void toast('Place your main base where its area has forest and mountains', 'info');
+  setPending(spot);
+  scene.centerOn(spot.x + 1, spot.y + 1);
+  toast('Your main base: the marked spot has forest and mountains. Build it there or pick another place.', 'info');
+}
+
+/** The forecast of a woodcutter at (x, y) in words: wood it could fell, and what it shares. */
+function forecastText(x: number, y: number): string {
+  const { wood, shared } = woodcutterForecast(world, myId ?? '', x, y);
+  if (!wood) return `No forest in reach: 1 wood per ${SLOW_GATHER_MS / 1000} s`;
+  return `${wood} wood in reach${shared ? `, ${shared} of it shared with your other woodcutters` : ''}`;
 }
 
 // --- Screens ---------------------------------------------------------------
@@ -253,6 +344,7 @@ function showScreen(next: Screen): void {
   closeStats();
   closeBook();
   for (const id of ['top', 'buildbar', 'zoom']) $(id).hidden = next !== 'game';
+  $('nerd').hidden = next !== 'game' || !isNerd();
   if (next !== 'game') {
     closeBuildMenu();
     $('panel').hidden = true;
@@ -275,7 +367,7 @@ function enterGame(): void {
 function describeGoals(settings: GameSettings): string {
   const goals = [
     settings.peopleGoal ? `${settings.peopleGoal} people` : '',
-    settings.goldGoal ? `${settings.goldGoal} gold` : '',
+    settings.goldGoal ? `${settings.goldGoal.toLocaleString('en-US')} gold` : '',
   ].filter(Boolean);
   return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
 }
@@ -291,7 +383,7 @@ function showVictory(): void {
   const { winner } = world;
   if (!winner) return;
   victoryShownFor = gameId;
-  const goal = winner.goal === 'people' ? `${world.settings.peopleGoal} people` : `${world.settings.goldGoal} gold`;
+  const goal = winner.goal === 'people' ? `${world.settings.peopleGoal} people` : `${world.settings.goldGoal.toLocaleString('en-US')} gold`;
   $('victory-title').textContent = winner.playerId === myId ? 'You win!' : `${winner.name} wins!`;
   $('victory-text').textContent = `Reached ${goal} after ${formatPlayTime(winner.time)} of play. The game goes on.`;
   $('victory').hidden = false;
@@ -319,6 +411,7 @@ function setPending(cell: { x: number; y: number } | null): void {
   pending = cell;
   scene.setPinned(cell ?? undefined);
   renderConfirm();
+  showArea();
 }
 
 /** The bar that confirms a spot chosen by touch, with the reason when it does not fit. */
@@ -328,7 +421,11 @@ function renderConfirm(): void {
   if (bar.hidden || !placing || !pending) return;
   const check = canPlace(placing, pending.x, pending.y);
   const text = $('confirm-text');
-  text.textContent = check.ok ? `${BUILDING_NAMES[placing]} here?` : check.error;
+  const player = me();
+  const mainBase = placing === 'warehouse' && !!player && needsMainBase(player);
+  text.textContent = check.ok
+    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
+    : check.error;
   text.classList.toggle('status-bad', !check.ok);
   $<HTMLButtonElement>('confirm-build').disabled = !check.ok;
 }
@@ -360,7 +457,15 @@ function render(): void {
   // How far trade reaches, in harbor levels: a caravan post trades like a harbor one level up.
   const tradeReach = Math.max(harbor?.level ?? 0, caravan ? caravanTradesLike(caravan.level) : 0);
   renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, tradeReach);
-  updateBuildBar(player.stock, placing, (type) => buildLock(world, player, type));
+  updateBuildBar(
+    player.stock,
+    placing,
+    (type) => buildLock(world, player, type),
+    (type) => {
+      const cap = buildingCap(type, player.libraryLevel);
+      return cap === undefined ? '' : `${world.buildings.filter((b) => b.owner === player.id && b.type === type).length}/${cap}`;
+    },
+  );
   renderConfirm();
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
@@ -387,6 +492,7 @@ function onMessage(msg: ServerMessage): void {
       break;
     case 'map': {
       const changed = msg.gameId !== gameId;
+      territoryKey = '';
       if (changed) {
         if (gameId !== undefined && screen === 'game' && !switchedByMe) toast('Another game was started or loaded', 'info');
         gameId = msg.gameId;
@@ -412,11 +518,15 @@ function onMessage(msg: ServerMessage): void {
       world.buildings = msg.buildings;
       world.winner = msg.winner;
       world.forest = msg.forest ?? {};
+      world.upkeepMs = msg.upkeepMs;
+      nerdMessage(lastMessageSize);
       scene.setForest(world.forest);
       receivedAt = performance.now();
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);
       scene.setState(world.players, world.buildings, world.speed);
+      showTerritories();
+      suggestMainBase();
       scene.refreshGhost();
       if (screen === 'login') renderLogin();
       if (screen === 'main') renderMain();
@@ -454,6 +564,8 @@ function onMessage(msg: ServerMessage): void {
 }
 
 // --- Main menu, configurator and load list -----------------------------------
+
+for (const el of document.querySelectorAll('[data-version]')) el.textContent = `Version ${__PLEBUS_VERSION__}`;
 
 $('main-continue').addEventListener('click', enterGame);
 $('main-new').addEventListener('click', () => {
@@ -735,6 +847,12 @@ $('confirm-cancel').addEventListener('click', () => setPending(null));
 
 /** The middle of this player's buildings, or of the map if there are none. */
 function centerOnMine(): void {
+  const player = me();
+  if (player && needsMainBase(player)) {
+    // No main base yet: back to the suggested spot.
+    suggestedFor = '';
+    return suggestMainBase();
+  }
   const mine = world.buildings.filter((b) => b.owner === myId);
   if (mine.length === 0) return scene.centerOn(world.width / 2, world.height / 2);
   const avg = (f: (b: Building) => number) => mine.reduce((sum, b) => sum + f(b), 0) / mine.length + 1;
@@ -835,14 +953,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 's' || e.key === 'S') return openStats();
   if (e.key === 'e' || e.key === 'E') return openHelp();
   if (e.key === 'b' || e.key === 'B') return setBuildBarOpen(!isBuildBarOpen());
-  const type = /^[1-9]$/.test(e.key) ? BUILDING_TYPES[Number(e.key) - 1] : undefined;
-  if (type) {
-    closeBuildMenu();
-    const player = me();
-    const lock = player && buildLock(world, player, type);
-    if (lock && placing !== type) return toast(lock, 'info');
-    setPlacing(placing === type ? null : type);
-  } else if (e.key === 'Escape') {
+  if (/^[1-9]$/.test(e.key)) buildKey(Number(e.key));
+  else if (e.key === 'Escape') {
     if (plantFor !== null) setPlantFor(null);
     else if (isBuildMenuOpen()) closeBuildMenu();
     else if (placing) setPlacing(null);
@@ -854,10 +966,15 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '+' || e.key === '=') scene.zoomBy(ZOOM_STEP);
   else if (e.key === '-') scene.zoomBy(1 / ZOOM_STEP);
   else if (e.key === 'h' || e.key === 'H') centerOnMine();
+  else if (e.key === 'n' || e.key === 'N') setNerd(!isNerd());
 });
+$('menu-nerd').addEventListener('click', () => setNerd(!isNerd()));
+setNerd(isNerd());
 
 function frame(): void {
   tickPanel(selected(), me()?.trader, (performance.now() - receivedAt) * world.speed);
+  nerdFrame();
+  if (screen === 'game') renderNerd({ world, player: me(), hover: hoverCell, selected: selected() });
   requestAnimationFrame(frame);
 }
 

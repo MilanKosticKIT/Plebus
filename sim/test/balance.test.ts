@@ -1,5 +1,6 @@
 // Balance check: the simulator bot plays a short game per seed and its milestones must stay
-// within the target ranges (sim/targets.ts). A few seconds; runs in the node job of every pipeline.
+// within the target ranges (sim/targets.ts). npm run test:balance; CI runs it in MRs into main
+// (job balance-check) and every night with a new develop commit (balance-nightly).
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.ts';
 import { CHECK, LIMITS, TARGETS } from '../targets.ts';
