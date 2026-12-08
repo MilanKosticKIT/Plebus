@@ -5,7 +5,7 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
-## 1.3.0 – unreleased
+## 1.3.0 – 2026-12-08
 
 Citizens and patricians (#30): from level 3 houses have needs.
 
@@ -18,7 +18,13 @@ Citizens and patricians (#30): from level 3 houses have needs.
   tax of the highest level met; nobody moves out. The house panel says what is missing.
 - Placing a market shows its reach and the houses in it; a selected market shows its reach.
 - The bot researches and builds orchards, markets, joineries and bookbinderies and upgrades a
-  house only once the buildings behind its next needs stand.
+  house only once the buildings behind its next needs stand. It buys wood, boards and paper from
+  the trader with money above 3000, and builds new houses while others wait for a need.
+- Simulator: milestones for the first orchard, market, joinery, bookbindery, citizens and
+  patricians.
+
+Balancing of the needs is still open (#36): the sim shows wood as the bottleneck and money piling
+up; residents grow slower than in 1.2.
 
 ## 1.2.0 – 2026-12-08
 
