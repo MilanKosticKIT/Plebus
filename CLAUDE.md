@@ -3,8 +3,10 @@
 Aufbauspiel im Browser (Web-Remake des Schulprojekts): Node-WebSocket-Server, PixiJS-Client,
 Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.ch.
 
-- Ursprung: github.com/MilanKosticKIT/Plebus (Remote `github`). GitLab `misc/plebus`
-  (Remote `origin`) ist das Repo, aus dem deployt wird.
+- GitLab `misc/plebus` (Remote `origin`) ist die Quelle, aus der deployt wird. GitHub
+  `MilanKosticKIT/Plebus` (Remote `github`) ist eine Kopie: GitLab spiegelt `main` und `develop`
+  automatisch dorthin (Push-Mirror). Auf GitHub nur eigene Branches pushen, nie in `main`/`develop`;
+  Arbeit von dort kommt per Merge in einen GitLab-Branch und MR nach `develop` (README).
 - Regeln für Deploy, Labels, Ports, Secrets: **infra/handbook** (`~/Projects/infra/handbook`).
 - Die Pipeline baut und testet nur (alle Jobs im k3s-Cluster) und meldet das Image Flux. Was im
   Cluster läuft (Deployment, Ingress, Speicher), steht in **infra/gitops** `apps/plebus/`.
