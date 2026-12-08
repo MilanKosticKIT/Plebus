@@ -285,7 +285,10 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   ] as const) {
     if (buildLock(world, player, type)) continue;
     const wanted = houses.some((h) => h.level >= level - 1);
-    if (wanted && capacityOf(world, player, type) < needDemand(houses, resource)) list.push({ kind: has(type) ? 'grow' : 'build', type, why: resource } as Wish);
+    if (!wanted) continue;
+    // The first one before any house needs it (houses wait for it to move up), more as they use it.
+    if (!has(type)) list.push({ kind: 'build', type, why: resource });
+    else if (capacityOf(world, player, type) < needDemand(houses, resource)) list.push({ kind: 'grow', type, why: resource });
   }
   if (!buildLock(world, player, 'market') && houses.some((h) => h.missing?.includes('market') || (h.level >= 2 && !marketInReach(world, player.id, h.x, h.y)))) {
     list.push({ kind: 'build', type: 'market', why: 'needs' });
