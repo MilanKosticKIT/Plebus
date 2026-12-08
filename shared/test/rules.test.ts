@@ -6,6 +6,7 @@ import {
   build,
   costFor,
   createWorld,
+  placementHints,
   population,
   demolish,
   productionMs,
@@ -135,6 +136,16 @@ describe('placement', () => {
     expect(build(world, 'p1', 'house', 7, 0).ok).toBe(false);
     expect(build(world, 'p1', 'fishery', 6, 0)).toEqual({ ok: true });
     expect(build(world, 'p1', 'fishery', 3, 3)).toEqual({ ok: false, error: 'A fishery must touch water' });
+  });
+
+  it('shows which neighbours a fishery or quarry finds while placing', () => {
+    const { world } = setup();
+    const cells = (hints: { x: number; y: number; ok: boolean }[]) => hints.map(({ x, y, ok }) => `${x},${y}${ok ? '' : '!'}`).sort();
+    expect(cells(placementHints(world, 'fishery', 6, 0))).toEqual(['8,0', '8,1']);
+    expect(cells(placementHints(world, 'quarry', 2, 0))).toEqual(['1,0', '1,1']);
+    // No water anywhere next to it: the ring inside the map, marked missing.
+    expect(cells(placementHints(world, 'fishery', 3, 3))).toEqual(['2,3!', '2,4!', '3,2!', '4,2!', '5,3!', '5,4!']);
+    expect(placementHints(world, 'house', 3, 3)).toEqual([]);
   });
 
   it('rejects building without enough resources', () => {

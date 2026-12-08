@@ -11,6 +11,9 @@ download. Patch releases (`x.y.z`) are for fixes.
 - Number keys work like in Anno: 1–6 open the categories of the build bar (also when it is
   folded), then 1, 2, … pick the buildings of the open one (1, 1 = woodcutter; 4, 1 = warehouse).
   Tabs and cards show their number.
+- Placing a fishery or quarry marks the water or mountain cells next to it in green; when there
+  are none, the ring where it looks turns red. Harbor market and caravan post do the same when their
+  berth does not fit.
 - Placing a woodcutter shows its reach before it is built, and how much wood it could fell there
   (and how much of it your other woodcutters already reach).
 - Nerd mode (key N, or in the pause menu): frame rate, state updates from the server (rate, size,

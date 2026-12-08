@@ -313,6 +313,26 @@ export function berthDir(world: World, type: BuildingType, x: number, y: number)
   return undefined;
 }
 
+/**
+ * Cells around a spot that decide whether a building fits there, for the placing preview:
+ * a fishery's water or a quarry's mountains next to it (ok), or, when nothing there fits, the
+ * whole ring where it is looked for (not ok). Harbor and caravan post show their berth
+ * themselves when it fits; when not, their ring. Other buildings: none.
+ */
+export function placementHints(world: World, type: BuildingType, x: number, y: number): { x: number; y: number; ok: boolean }[] {
+  const ring = edgeNeighbors(x, y).filter(([nx, ny]) => terrainAt(world, nx, ny) !== undefined);
+  const needed = REQUIRED_NEIGHBOR[type];
+  if (needed) {
+    const found = ring.filter(([nx, ny]) => {
+      const terrain = terrainAt(world, nx, ny);
+      return needed === 'water' ? isWaterTerrain(terrain) : terrain === needed;
+    });
+    return found.length ? found.map(([cx, cy]) => ({ x: cx, y: cy, ok: true })) : ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
+  }
+  if (hasBerth(type) && !berthDir(world, type, x, y)) return ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
+  return [];
+}
+
 /** Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership. */
 export function checkPlacement(world: World, type: BuildingType, x: number, y: number): Result {
   for (let dy = 0; dy < FOOTPRINT; dy++) {

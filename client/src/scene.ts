@@ -54,6 +54,8 @@ export interface SceneHandlers {
   canPlace(type: BuildingType, x: number, y: number): Result;
   /** Harbor market and caravan post: the side their berth would take at (x, y), if it fits. */
   berthFor(type: BuildingType, x: number, y: number): Dir | undefined;
+  /** Neighbour cells the building needs at (x, y): green where they are, red where it looked. */
+  hintsFor(type: BuildingType, x: number, y: number): { x: number; y: number; ok: boolean }[];
 }
 
 export class Scene {
@@ -385,6 +387,15 @@ export class Scene {
         .roundRect(dx * SIZE + 3, dy * SIZE + 3, SIZE - 6, SIZE - 6, 10)
         .fill({ color: 0x22c55e, alpha: 0.12 })
         .stroke({ width: 2, color: 0x4ade80, alpha: 0.8 });
+    }
+    // Water or mountains a fishery or quarry needs next to it; red ring when there are none.
+    for (const hint of this.handlers.hintsFor(placing, cell.x, cell.y)) {
+      const hx = (hint.x - cell.x) * TILE;
+      const hy = (hint.y - cell.y) * TILE;
+      this.ghostBerth
+        .roundRect(hx + 2, hy + 2, TILE - 4, TILE - 4, 5)
+        .fill({ color: hint.ok ? 0x22c55e : 0xef4444, alpha: hint.ok ? 0.28 : 0.1 })
+        .stroke({ width: 2, color: hint.ok ? 0x4ade80 : 0xf87171, alpha: hint.ok ? 0.95 : 0.6 });
     }
   }
 
