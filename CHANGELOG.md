@@ -5,7 +5,7 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
-## 1.1.0 – 2026-12-05
+## 1.1.0 – 2026-12-08
 
 Balancing: five building levels, every level is worth as much as a new building, and every
 library level brings something.
@@ -35,6 +35,8 @@ library level brings something.
 - Saved games: buildings above level 5 become level 5.
 - Balancing simulator: a computer player plays the real rules at high speed; every pipeline checks
   that its milestones stay within target ranges, and a report over all maps can be started by hand.
+- Fix: a click on a button in the building panel got lost when the panel changed at that
+  moment (e.g. the status switched to "Storage full"). The panel now waits while a button is pressed.
 
 ## 1.0.0 – 2026-11-27
 
