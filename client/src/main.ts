@@ -369,7 +369,7 @@ function render(): void {
   renderBook();
   const b = selected();
   const owner = b && world.players.find((p) => p.id === b.owner);
-  renderPanel(world, b, owner, player, capacity, performance.now() < demolishArmedUntil);
+  if (!panelHeld()) renderPanel(world, b, owner, player, capacity, performance.now() < demolishArmedUntil);
   showArea();
 }
 
@@ -626,6 +626,16 @@ function act(action: PanelAction): void {
   }
   demolishArmedUntil = 0;
   conn.send({ t: action, id: b.id });
+}
+
+// A redraw between pressing and releasing a panel button replaces the button, and the browser
+// then drops the click (seen when a woodcutter's status changed mid-click). So the panel is
+// not redrawn while a pointer is down on it, for at most a second in case the release is lost.
+let panelPressedAt = -Infinity;
+const panelHeld = () => performance.now() - panelPressedAt < 1_000;
+$('panel').addEventListener('pointerdown', () => (panelPressedAt = performance.now()));
+for (const type of ['pointerup', 'pointercancel', 'blur'] as const) {
+  window.addEventListener(type, () => setTimeout(() => (panelPressedAt = -Infinity)));
 }
 
 $('panel').addEventListener('click', (e) => {
