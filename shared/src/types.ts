@@ -16,6 +16,9 @@ export type Resource =
   | 'tiles'
   | 'glass'
   | 'windows'
+  | 'cider'
+  | 'furniture'
+  | 'books'
   | 'money';
 export const RESOURCES: readonly Resource[] = [
   'wood',
@@ -29,6 +32,9 @@ export const RESOURCES: readonly Resource[] = [
   'tiles',
   'glass',
   'windows',
+  'cider',
+  'furniture',
+  'books',
   'money',
 ];
 /** The goods the first game version had; the others appear once a player can make or buy them. */
@@ -45,8 +51,11 @@ export type ProducerType =
   | 'papermill'
   | 'brickworks'
   | 'glassworks'
-  | 'windowworks';
-export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor' | 'caravan';
+  | 'windowworks'
+  | 'orchard'
+  | 'joinery'
+  | 'bookbindery';
+export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor' | 'caravan' | 'market';
 /** A side of a building: where the berth of a harbor market or caravan post lies. */
 export type Dir = 'n' | 'e' | 's' | 'w';
 
@@ -70,6 +79,10 @@ export const BUILDING_TYPES: readonly BuildingType[] = [
   'glassworks',
   'windowworks',
   'caravan',
+  'orchard',
+  'joinery',
+  'bookbindery',
+  'market',
 ];
 
 export type Stock = Record<Resource, number>;
@@ -94,7 +107,11 @@ export type TechId =
   | 'caravanserai'
   | 'tradeLeague'
   | 'caravanGuild'
-  | 'replanting';
+  | 'replanting'
+  | 'orchard'
+  | 'market'
+  | 'joinery'
+  | 'bookbindery';
 
 /** Improvements researched in the library (level 5) that change how buildings work. */
 export type Improvement = 'replanting';
@@ -182,7 +199,12 @@ export interface Caravan extends BuildingBase {
   dir?: Dir;
 }
 
-export type Building = Producer | House | Warehouse | Library | Harbor | Caravan;
+/** Market: a service for the houses around it (citizens need one in reach, #30). */
+export interface Market extends BuildingBase {
+  type: 'market';
+}
+
+export type Building = Producer | House | Warehouse | Library | Harbor | Caravan | Market;
 
 /**
  * A forest cell that is not a fully grown forest of the map (or a planting on meadow).

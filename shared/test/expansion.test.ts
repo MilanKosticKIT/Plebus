@@ -147,6 +147,23 @@ describe('research', () => {
   });
 });
 
+describe('needs buildings (1.3)', () => {
+  it('researches and builds orchard, market, joinery and bookbindery', () => {
+    const { world, player } = withLibrary(4);
+    player.research.push('smithy', 'papermill');
+    Object.assign(player.stock, { wood: 500, stone: 500, money: 5000, boards: 50, nails: 50, tiles: 50, paper: 50 });
+    for (const tech of ['orchard', 'market', 'joinery', 'bookbindery'] as const) expect(research(world, 'p1', tech)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'orchard', 6, 3)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'market', 4, 3)).toEqual({ ok: true });
+    const market = world.buildings.find((b) => b.type === 'market')!;
+    expect(market).not.toHaveProperty('progressMs'); // a service, not a producer
+    expect(player.libraryLevel).toBe(4);
+    const cider = player.stock.cider;
+    advance(world, 10_000);
+    expect(player.stock.cider).toBe(cider + 1);
+  });
+});
+
 describe('workshops', () => {
   it('turns ingredients into goods and waits without them', () => {
     const { world, player } = withLibrary(2);

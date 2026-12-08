@@ -144,13 +144,13 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   {
     id: 'food',
     name: 'Food',
-    types: ['fishery', 'farm'],
+    types: ['fishery', 'farm', 'orchard'],
     about: `Every minute each resident eats 1 fish or bread, half at each meal. Houses that get both kinds pay ${BOTH_FOODS_MULTIPLIER}× the money.`,
   },
   {
     id: 'living',
     name: 'Living',
-    types: ['house'],
+    types: ['house', 'market'],
     about: `Residents pay money at every meal (every ${HOUSE_INTERVAL_MS / 1000} s), and a fed house gains one, up to ${HOUSE_RESIDENTS_PER_LEVEL} per level.`,
   },
   {
@@ -162,7 +162,7 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   {
     id: 'workshops',
     name: 'Workshops',
-    types: ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'],
+    types: ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks', 'joinery', 'bookbindery'],
     about: 'Workshops turn goods into building materials. Research each one in the library first; a workshop waits while an ingredient is missing.',
   },
   {
@@ -200,6 +200,7 @@ function chainHtml(type: BuildingType): string {
   if (type === 'harbor' || type === 'caravan') {
     return `${RESOURCE_ICONS.wood}${RESOURCE_ICONS.fish}${iconImg(type)}<i class="arrow">⇄</i>${RESOURCE_ICONS.money}`;
   }
+  if (type === 'market') return `${iconImg('market')}${arrow}${iconImg('house')} citizens`;
   const recipe = RECIPES[type];
   const r = recipe.output;
   const inputs = Object.keys(recipe.inputs).length ? `${goods(recipe.inputs)}${arrow}` : '';
@@ -213,6 +214,7 @@ function yieldHtml(type: BuildingType): string {
   if (type === 'warehouse') return `+${WAREHOUSE_CAPACITY_PER_LEVEL} storage`;
   if (type === 'library') return 'Research';
   if (type === 'harbor' || type === 'caravan') return 'Trade';
+  if (type === 'market') return 'Service';
   return `${RESOURCE_ICONS[RECIPES[type].output]}${formatAmount(perMinute(type, 1))}/min`;
 }
 
@@ -223,7 +225,7 @@ function infoHtml(category: (typeof CATEGORIES)[number]): string {
   const upgrade =
     type === 'house'
       ? `Each level: ${HOUSE_RESIDENTS_PER_LEVEL} more residents.`
-      : type === 'warehouse' || type === 'library'
+      : type === 'warehouse' || type === 'library' || type === 'market'
         ? ''
         : type === 'harbor' || type === 'caravan'
           ? 'Each level: a bigger budget, more goods per visit.'
@@ -461,6 +463,7 @@ const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
 const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>';
 
 function describe(world: World, b: Building, capacity: number, owner: Player): [string, string][] {
+  if (b.type === 'market') return [['Serves', 'Citizens need a market near their houses (coming with their needs)']];
   if (b.type === 'library') {
     return [
       ['Building levels', `up to ${levelLimit(owner.libraryLevel)}`],

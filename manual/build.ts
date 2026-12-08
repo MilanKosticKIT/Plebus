@@ -165,6 +165,9 @@ const GOOD_COLORS: Record<Resource, string> = {
   tiles: '#f87171',
   glass: '#2dd4bf',
   windows: '#4ade80',
+  cider: '#f59e0b',
+  furniture: '#a16207',
+  books: '#b91c1c',
   money: '#facc15',
 };
 

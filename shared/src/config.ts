@@ -66,6 +66,9 @@ export const EMPTY_STOCK: Stock = {
   tiles: 0,
   glass: 0,
   windows: 0,
+  cider: 0,
+  furniture: 0,
+  books: 0,
   money: 0,
 };
 
@@ -124,6 +127,10 @@ export const UPKEEP_PER_LEVEL: Record<BuildingType, number> = {
   brickworks: 3,
   glassworks: 3,
   windowworks: 3,
+  orchard: 1,
+  joinery: 2,
+  bookbindery: 2,
+  market: 4,
   library: 5,
   harbor: 3,
   caravan: 2,
@@ -172,6 +179,10 @@ export const RECIPES: Record<ProducerType, Recipe> = {
   brickworks: { inputs: { wood: 2 }, output: 'tiles', amount: 2, seconds: 12 },
   glassworks: { inputs: { wood: 2, stone: 1 }, output: 'glass', amount: 1, seconds: 15 },
   windowworks: { inputs: { glass: 1, iron: 1 }, output: 'windows', amount: 1, seconds: 16 },
+  // 1.3: goods for citizens and patricians (#30); nobody uses them yet.
+  orchard: { inputs: {}, output: 'cider', amount: 1, seconds: 10 },
+  joinery: { inputs: { boards: 2, nails: 1 }, output: 'furniture', amount: 1, seconds: 15 },
+  bookbindery: { inputs: { paper: 2 }, output: 'books', amount: 1, seconds: 15 },
 };
 
 /** Milliseconds per batch at this level. */
@@ -234,6 +245,13 @@ export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' |
     build: { wood: 26, stone: 24, money: 26, boards: 5, nails: 3, tiles: 3 },
     upgrade: { wood: 8, stone: 8, money: 6 },
   },
+  orchard: { build: { wood: 10, stone: 6, money: 12 }, upgrade: { wood: 5, stone: 4, money: 4 } },
+  joinery: { build: { wood: 18, stone: 16, money: 20, boards: 4, nails: 2 }, upgrade: { wood: 6, stone: 6, money: 5 } },
+  bookbindery: {
+    build: { wood: 20, stone: 22, money: 24, boards: 5, nails: 3, tiles: 2 },
+    upgrade: { wood: 6, stone: 7, money: 6 },
+  },
+  market: { build: { wood: 24, stone: 24, money: 40, boards: 6 }, upgrade: { wood: 6, stone: 6, money: 10 } },
 };
 
 /** Building materials an ordinary upgrade needs on top, by target level. */
@@ -265,6 +283,10 @@ export const BUILDING_CAP: Partial<Record<BuildingType, { base: number; perLibra
   brickworks: { base: 3, perLibrary: 2 },
   glassworks: { base: 3, perLibrary: 2 },
   windowworks: { base: 3, perLibrary: 2 },
+  orchard: { base: 3, perLibrary: 2 },
+  joinery: { base: 3, perLibrary: 2 },
+  bookbindery: { base: 3, perLibrary: 2 },
+  market: { base: 2, perLibrary: 1 },
 };
 
 /** The most buildings of this type a player with this library level may have, or undefined for no cap. */
@@ -356,6 +378,15 @@ export const TECHS: Record<TechId, Tech> = {
     requires: 'glassworks',
     cost: { wood: 48, stone: 38, money: 1800, paper: 4 },
     unlocks: { building: 'windowworks' },
+  },
+  orchard: { library: 2, cost: { wood: 30, stone: 22, money: 400 }, unlocks: { building: 'orchard' } },
+  market: { library: 2, cost: { wood: 36, stone: 30, money: 400 }, unlocks: { building: 'market' } },
+  joinery: { library: 3, requires: 'smithy', cost: { wood: 42, stone: 34, money: 900, paper: 2 }, unlocks: { building: 'joinery' } },
+  bookbindery: {
+    library: 4,
+    requires: 'papermill',
+    cost: { wood: 48, stone: 40, money: 1800, paper: 4 },
+    unlocks: { building: 'bookbindery' },
   },
   merchantGuild: {
     library: 5,

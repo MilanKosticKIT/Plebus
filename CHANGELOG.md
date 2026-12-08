@@ -5,6 +5,15 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.3.0 – unreleased
+
+Citizens and patricians (#30), groundwork: the new buildings and goods exist, the houses do not
+need them yet.
+
+- Orchard (cider, library 2), market (service for citizens, library 2), joinery (2 boards +
+  1 nail → furniture, library 3), bookbindery (2 paper → books, library 4), with their pictures in
+  the build menu, on the map and in the encyclopedia.
+
 ## 1.2.0 – 2026-12-08
 
 Balancing: grow up instead of out. Copying the same buildings across the map was always the

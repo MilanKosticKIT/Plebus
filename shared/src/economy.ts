@@ -48,7 +48,7 @@ export function economy(world: World, playerId: string): Economy {
     // Upkeep is money spent every minute; paused producers cost nothing.
     if (!('paused' in b && b.paused)) flows.money.consumed += upkeepPerMinute(b.type, b.level);
     if (b.unpaid) unpaid++;
-    if (b.type === 'warehouse' || b.type === 'library' || b.type === 'harbor' || b.type === 'caravan') continue;
+    if (b.type === 'warehouse' || b.type === 'library' || b.type === 'harbor' || b.type === 'caravan' || b.type === 'market') continue;
     if (b.type === 'house') {
       const n = b.residents;
       if (b.lastMeal === 'hungry') {

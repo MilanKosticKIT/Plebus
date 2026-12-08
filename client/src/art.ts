@@ -5,6 +5,8 @@ import goodsAtlasUrl from './assets/goods-and-ship.webp?url';
 import paperUrl from './assets/goods-paper.webp?url';
 import tilesGlassUrl from './assets/goods-tiles-glass.webp?url';
 import windowsUrl from './assets/goods-windows.webp?url';
+import needsUrl from './assets/medieval-needs.webp?url';
+import goodsNeedsUrl from './assets/goods-needs.webp?url';
 import buildingAtlasUrl from './assets/medieval-buildings.webp?url';
 import caravanAtlasUrl from './assets/medieval-caravan.webp?url';
 import kilnsAtlasUrl from './assets/medieval-kilns.webp?url';
@@ -45,6 +47,8 @@ const ATLAS_URLS: Record<AtlasFile, string> = {
   'goods-paper.webp': paperUrl,
   'goods-tiles-glass.webp': tilesGlassUrl,
   'goods-windows.webp': windowsUrl,
+  'medieval-needs.webp': needsUrl,
+  'goods-needs.webp': goodsNeedsUrl,
 };
 
 async function loadAtlases(files: AtlasFile[]): Promise<(cell: AtlasCell) => Texture> {

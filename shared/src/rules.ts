@@ -502,9 +502,9 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
     world.buildings.push({ ...base, type, residents: 1, timerMs: 0, lastMeal: 'none' });
   } else if (type === 'warehouse') {
     world.buildings.push(main ? { ...base, type, main } : { ...base, type });
-  } else if (type === 'library') {
+  } else if (type === 'library' || type === 'market') {
     world.buildings.push({ ...base, type });
-    player.libraryLevel = Math.max(player.libraryLevel, 1);
+    if (type === 'library') player.libraryLevel = Math.max(player.libraryLevel, 1);
   } else if (type === 'harbor' || type === 'caravan') {
     // The first trade post brings the trader; the first one built is the route.
     if (!tradePostOf(world, playerId, type === 'harbor' ? 'caravan' : 'harbor')) player.route = type;
