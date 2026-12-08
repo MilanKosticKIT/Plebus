@@ -153,6 +153,7 @@ async function run(device) {
   try {
     await page.goto(BASE);
     await page.waitForSelector('#main:not([hidden])');
+    check(name, 'main menu shows the version', /^Version \d+\.\d+\.\d+$/.test((await page.locator('#main .version').textContent()) ?? ''));
     await shot('1-main');
 
     if (device.newGame) {
@@ -292,6 +293,7 @@ async function run(device) {
     await page.waitForSelector('#menu:not([hidden])');
     check(name, touch ? 'menu shows touch controls' : 'menu shows keyboard controls', await page.locator(touch ? 'dl.for-touch' : 'dl.for-keys').isVisible());
     check(name, 'menu hides the other controls', await page.locator(touch ? 'dl.for-keys' : 'dl.for-touch').isHidden());
+    check(name, 'menu shows the version', /^Version \d+\.\d+\.\d+$/.test((await page.locator('#menu .version').textContent()) ?? ''));
     // The menu opens the encyclopedia, at the page that was open last.
     await page.locator('#menu-help').scrollIntoViewIfNeeded();
     await page.click('#menu-help');

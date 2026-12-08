@@ -649,6 +649,14 @@ html:not(.touch) .for-touch {
   color: transparent;
 }
 
+.card .version {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .card .sub {
   margin: 0 0 8px;
   color: var(--muted);
