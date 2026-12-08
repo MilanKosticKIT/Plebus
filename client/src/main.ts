@@ -7,6 +7,7 @@ import {
   TERRAIN_CODES,
   berthDir,
   buildLock,
+  buildingCap,
   buildingAt,
   checkPlacement,
   FOREST_REGROWTH_MS,
@@ -392,7 +393,15 @@ function render(): void {
   // How far trade reaches, in harbor levels: a caravan post trades like a harbor one level up.
   const tradeReach = Math.max(harbor?.level ?? 0, caravan ? caravanTradesLike(caravan.level) : 0);
   renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, tradeReach);
-  updateBuildBar(player.stock, placing, (type) => buildLock(world, player, type));
+  updateBuildBar(
+    player.stock,
+    placing,
+    (type) => buildLock(world, player, type),
+    (type) => {
+      const cap = buildingCap(type, player.libraryLevel);
+      return cap === undefined ? '' : `${world.buildings.filter((b) => b.owner === player.id && b.type === type).length}/${cap}`;
+    },
+  );
   renderConfirm();
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);

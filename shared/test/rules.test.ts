@@ -4,6 +4,8 @@ import {
   addPlayer,
   advance,
   build,
+  buildLock,
+  buildingCap,
   costFor,
   createWorld,
   placementHints,
@@ -136,6 +138,22 @@ describe('placement', () => {
     expect(build(world, 'p1', 'house', 7, 0).ok).toBe(false);
     expect(build(world, 'p1', 'fishery', 6, 0)).toEqual({ ok: true });
     expect(build(world, 'p1', 'fishery', 3, 3)).toEqual({ ok: false, error: 'A fishery must touch water' });
+  });
+
+  it('caps buildings per type, more with every library level', () => {
+    const { world, player } = setup();
+    expect(buildingCap('woodcutter', 0)).toBe(3);
+    expect(buildingCap('woodcutter', 5)).toBe(13);
+    expect(buildingCap('house', 5)).toBe(38);
+    expect(buildingCap('fishery', 2)).toBe(16);
+    expect(buildingCap('library', 5)).toBeUndefined();
+    for (let i = 0; i < 3; i++) {
+      world.buildings.push({ id: 100 + i, owner: 'p1', x: 0, y: 0, level: 1, type: 'woodcutter', paused: false, progressMs: 0, blocked: false });
+    }
+    expect(buildLock(world, player, 'woodcutter')).toBe('Woodcutter limit: 3; more with library level 1. Upgrade the ones you have');
+    expect(buildLock(world, player, 'quarry')).toBeUndefined();
+    player.libraryLevel = 1;
+    expect(buildLock(world, player, 'woodcutter')).toBeUndefined();
   });
 
   it('shows which neighbours a fishery or quarry finds while placing', () => {

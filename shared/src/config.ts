@@ -227,6 +227,33 @@ export const MATERIAL_SURCHARGE: Record<number, Cost> = {
 
 // --- Library and research -------------------------------------------------------------
 
+/**
+ * How many buildings of a type a player may have: a base without library plus more per
+ * library level, so a town grows up (upgrades) instead of across the whole map. Food
+ * producers follow the houses, since every resident eats; library, harbor and caravan post
+ * are one each anyway, warehouses are limited by the territory.
+ */
+export const BUILDING_CAP: Partial<Record<BuildingType, { base: number; perLibrary: number }>> = {
+  house: { base: 8, perLibrary: 6 },
+  fishery: { base: 6, perLibrary: 5 },
+  farm: { base: 6, perLibrary: 5 },
+  woodcutter: { base: 3, perLibrary: 2 },
+  quarry: { base: 3, perLibrary: 2 },
+  sawmill: { base: 3, perLibrary: 2 },
+  mine: { base: 3, perLibrary: 2 },
+  smithy: { base: 3, perLibrary: 2 },
+  papermill: { base: 3, perLibrary: 2 },
+  brickworks: { base: 3, perLibrary: 2 },
+  glassworks: { base: 3, perLibrary: 2 },
+  windowworks: { base: 3, perLibrary: 2 },
+};
+
+/** The most buildings of this type a player with this library level may have, or undefined for no cap. */
+export function buildingCap(type: BuildingType, libraryLevel: number): number | undefined {
+  const cap = BUILDING_CAP[type];
+  return cap && cap.base + cap.perLibrary * libraryLevel;
+}
+
 /** Residents a player needs once before the library can be built. */
 export const LIBRARY_RESIDENTS = 50;
 /**

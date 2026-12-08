@@ -258,6 +258,7 @@ function renderBuildMenu(): void {
         return `
         <button class="card-btn" data-type="${type}" title="${BUILDING_NAMES[type]}${key <= 9 ? ` (key ${key})` : ''}">
           ${keyHint}
+          <span class="count" title="Built / allowed"></span>
           ${iconImg(type)}
           <div class="name">${BUILDING_NAMES[type]}</div>
           <div class="cost"></div>
@@ -401,7 +402,12 @@ export function createBuildBar(
   });
 }
 
-export function updateBuildBar(stock: Stock, placing: BuildingType | null, lockOf: (type: BuildingType) => string | undefined): void {
+export function updateBuildBar(
+  stock: Stock,
+  placing: BuildingType | null,
+  lockOf: (type: BuildingType) => string | undefined,
+  countOf: (type: BuildingType) => string = () => '',
+): void {
   const previous = JSON.stringify(locks);
   locks = Object.fromEntries(BUILDING_TYPES.map((t) => [t, lockOf(t)]).filter(([, lock]) => lock));
   if (JSON.stringify(locks) !== previous && openCategory) renderBuildMenu();
@@ -413,6 +419,7 @@ export function updateBuildBar(stock: Stock, placing: BuildingType | null, lockO
     btn.classList.toggle('locked', lock !== undefined);
     btn.classList.toggle('poor', !lock && !canAfford(cost, stock));
     setHtml(btn.querySelector('.cost')!, costHtml(cost, stock));
+    setHtml(btn.querySelector('.count')!, countOf(type));
     const needs = btn.querySelector<HTMLElement>('.needs')!;
     setHtml(needs, lock ? `🔒 ${lock}` : (needs.dataset.needs ?? ''));
     needs.classList.toggle('lock', lock !== undefined);
