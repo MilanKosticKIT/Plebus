@@ -160,6 +160,12 @@ export interface House extends BuildingBase {
   foodOwed?: number;
   /** Whether an odd unit of food is taken as fish next (else bread); alternates. */
   fishNext?: boolean;
+  /** Goods left over from earlier meals (fractions below 1), used with the next one. */
+  goodsOwed?: Partial<Record<Resource, number>>;
+  /** The highest level whose needs were met at the last meal (1.3). */
+  needsMet?: number;
+  /** What was missing for the next level at the last meal, e.g. ['cider', 'market']. */
+  missing?: string[];
 }
 
 export interface Warehouse extends BuildingBase {

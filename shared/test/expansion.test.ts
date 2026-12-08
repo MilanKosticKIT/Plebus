@@ -164,6 +164,52 @@ describe('needs buildings (1.3)', () => {
   });
 });
 
+describe('needs (1.3)', () => {
+  /** A house of this level with 20 residents at (4, 3), fed both kinds of food. */
+  function houseAt(level: number) {
+    const { world, player } = setup();
+    Object.assign(player.stock, { fish: 500, bread: 500, money: 0 });
+    const house: House = { id: world.nextId++, owner: 'p1', type: 'house', x: 4, y: 3, level, residents: 20, timerMs: 0, lastMeal: 'none' };
+    world.buildings.push(house);
+    return { world, player, house };
+  }
+
+  it('a level 3 house without market and cider stops growing and pays the tax of level 2', () => {
+    const { world, player, house } = houseAt(3);
+    advance(world, 30_000);
+    expect(house.residents).toBe(20);
+    expect(house.needsMet).toBe(2);
+    expect(house.missing).toEqual(['market', 'cider']);
+    expect(player.stock.money).toBe(20 * 0.5 * 1.5);
+  });
+
+  it('with a market in reach and cider it grows, pays more and drinks the cider', () => {
+    const { world, player, house } = houseAt(3);
+    player.stock.cider = 10;
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'market', x: 8, y: 4, level: 1 } as never);
+    advance(world, 30_000);
+    expect(house.needsMet).toBe(3);
+    expect(house.missing).toBeUndefined();
+    expect(house.residents).toBe(21);
+    expect(player.stock.money).toBe(20 * 1 - 2); // minus the market's upkeep
+    expect(player.stock.cider).toBe(9); // 20 × 0.05
+    expect(economy(world, 'p1').flows.cider.consumed).toBeCloseTo(21 * 0.05 * 2);
+  });
+
+  it('a level 5 house also wants books and furniture', () => {
+    const { world, player, house } = houseAt(5);
+    Object.assign(player.stock, { cider: 10 });
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'market', x: 0, y: 3, level: 1 } as never);
+    advance(world, 30_000);
+    expect(house.needsMet).toBe(4);
+    expect(house.missing).toEqual(['books', 'furniture']);
+    Object.assign(player.stock, { books: 5, furniture: 5, money: 0 });
+    advance(world, 30_000);
+    expect(house.needsMet).toBe(5);
+    expect(player.stock.money).toBe(20 * 1.75 - 2); // minus the market's upkeep
+  });
+});
+
 describe('workshops', () => {
   it('turns ingredients into goods and waits without them', () => {
     const { world, player } = withLibrary(2);

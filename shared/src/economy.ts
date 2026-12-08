@@ -1,8 +1,8 @@
 // A player's economy at this moment, for the statistics view: what the buildings make and
 // use per minute of game time, and what holds them back. Read-only; the simulation itself
 // is in rules.ts.
-import { BOTH_FOODS_MULTIPLIER, FOOD_PER_RESIDENT, HOUSE_INTERVAL_MS, MONEY_PER_RESIDENT, RECIPES, SLOW_GATHER_MS, productionMs, upkeepPerMinute } from './config.ts';
-import { population, storageCapacity } from './rules.ts';
+import { FOOD_PER_RESIDENT, HOUSE_INTERVAL_MS, HOUSE_NEEDS, RECIPES, SLOW_GATHER_MS, productionMs, upkeepPerMinute } from './config.ts';
+import { houseTax, population, storageCapacity } from './rules.ts';
 import { BUILDING_TYPES, RESOURCES, type BuildingType, type Resource, type World } from './types.ts';
 
 const MINUTE_MS = 60_000;
@@ -59,8 +59,13 @@ export function economy(world: World, playerId: string): Economy {
       const food = n * FOOD_PER_RESIDENT * meals;
       flows.fish.consumed += food / 2;
       flows.bread.consumed += food / 2;
-      const multiplier = b.lastMeal === 'both-kinds' ? BOTH_FOODS_MULTIPLIER : 1;
-      flows.money.produced += n * MONEY_PER_RESIDENT * multiplier * meals;
+      const met = b.needsMet ?? Math.min(b.level, 2);
+      flows.money.produced += n * houseTax(met, b.lastMeal === 'both-kinds') * meals;
+      for (let level = 3; level <= met; level++) {
+        for (const [resource, rate] of Object.entries(HOUSE_NEEDS[level]?.goods ?? {}) as [Resource, number][]) {
+          flows[resource].consumed += n * rate * meals;
+        }
+      }
       continue;
     }
     if (b.paused) paused++;

@@ -8,7 +8,8 @@ import {
   HOUSE_RESIDENTS_PER_LEVEL,
   CARAVAN_LEVELS,
   LIBRARY_RESIDENTS,
-  MONEY_PER_RESIDENT,
+  HOUSE_NEEDS,
+  houseTax,
   SLOW_GATHER_MS,
   SUSTAINABLE_WOOD_LEFT,
   RECIPES,
@@ -216,6 +217,19 @@ function yieldHtml(type: BuildingType): string {
   if (type === 'harbor' || type === 'caravan') return 'Trade';
   if (type === 'market') return 'Service';
   return `${RESOURCE_ICONS[RECIPES[type].output]}${formatAmount(perMinute(type, 1))}/min`;
+}
+
+/** What a house of this level wants on top of food (HOUSE_NEEDS), or '' below level 3. */
+export function needsText(level: number): string {
+  const parts: string[] = [];
+  for (let l = 3; l <= level; l++) {
+    const need = HOUSE_NEEDS[l];
+    if (!need) continue;
+    if (need.bothFoods) parts.push('fish and bread');
+    if (need.market) parts.push('a market in reach');
+    for (const r of Object.keys(need.goods) as Resource[]) parts.push(`${RESOURCE_ICONS[r]} ${RESOURCE_NAMES[r].toLowerCase()}`);
+  }
+  return parts.join(', ');
 }
 
 function infoHtml(category: (typeof CATEGORIES)[number]): string {
@@ -523,14 +537,18 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     const meal = {
       none: 'Not yet',
       hungry: '<span class="status-bad">Hungry: no money</span>',
-      'one-kind': `<span class="status-good">${MONEY_PER_RESIDENT} money each</span>`,
-      'both-kinds': `<span class="status-good">${MONEY_PER_RESIDENT * BOTH_FOODS_MULTIPLIER} money each</span>`,
+      'one-kind': `<span class="status-good">${houseTax(b.needsMet ?? 1, false)} money each</span>`,
+      'both-kinds': `<span class="status-good">${houseTax(b.needsMet ?? 2, true)} money each</span>`,
     }[b.lastMeal];
+    const needs = needsText(b.level);
+    const lacking = b.missing?.map((m) => (m in RESOURCE_NAMES ? RESOURCE_NAMES[m as Resource].toLowerCase() : m === 'market' ? 'a market in reach' : m));
     return [
       ['Residents', `${b.residents} / ${houseCapacity(b.level)}`],
       ['Eats', `${FOOD_PER_RESIDENT} fish or bread each`],
+      ...(needs ? [['Needs', needs] as [string, string]] : []),
       ['Next meal', `in <span data-k="countdown"></span> s`],
       ['Last meal', meal],
+      ...(lacking?.length ? [['Not growing', `<span class="status-bad">Lacks ${lacking.join(', ')}</span>`] as [string, string]] : []),
     ];
   }
   const recipe = RECIPES[b.type];

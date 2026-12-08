@@ -22,6 +22,9 @@ import {
 import {
   BASE_LEVEL_LIMIT,
   BOTH_FOODS_MULTIPLIER,
+  HOUSE_NEEDS,
+  MARKET_RADIUS,
+  TAX_PER_RESIDENT,
   BUILDING_NAMES,
   BUILDING_TEXT,
   BUILDING_TYPES,
@@ -380,6 +383,26 @@ ${table(['Level', 'Batch', 'Output / min', 'Input / min'], rows)}
 ${chart('bar', `${BUILDING_NAMES[type]}: ${RESOURCE_NAMES[recipe.output].toLowerCase()} per minute`, levels(MAX_LEVEL).map(String), [{ name: RESOURCE_NAMES[recipe.output], values: levels(MAX_LEVEL).map((l) => perMinute(type, l)) }], '/min', 'level')}`;
 }
 
+/** A house level's needs on top of food, in words (HOUSE_NEEDS, cumulative). */
+function needsOf(level: number): string {
+  const parts: string[] = [];
+  for (let l = 3; l <= level; l++) {
+    const need = HOUSE_NEEDS[l];
+    if (!need) continue;
+    if (need.bothFoods) parts.push('fish and bread');
+    if (need.market) parts.push(`a ${buildingLink('market')} in reach`);
+    for (const r of Object.keys(need.goods) as Resource[]) parts.push(goodLink(r));
+  }
+  return parts.join(', ');
+}
+
+function needsGoods(): string {
+  const meals = 60_000 / HOUSE_INTERVAL_MS;
+  return Object.values(HOUSE_NEEDS)
+    .flatMap((need) => (Object.entries(need.goods) as [Resource, number][]).map(([r, rate]) => `${fmt(rate * meals * 10)} ${goodLink(r)}`))
+    .join(', ');
+}
+
 function houseSection(): string {
   const meals = 60_000 / HOUSE_INTERVAL_MS;
   const rows = levels(MAX_LEVEL).map((l) => {
@@ -731,6 +754,13 @@ const peoplePage: Page = {
 <li>If the store cannot pay a whole meal, nothing is eaten, nothing is paid and nobody moves in: the house is hungry (red mark on the map).</li>
 <li>The ${buildingLink('library')} opens once you had ${LIBRARY_RESIDENTS} residents.</li>
 </ul>
+<h2>Needs</h2>
+<p>From level 3 residents want more than food. A house whose needs are all met grows and pays the tax of its level. If one is missing, the house stops growing and pays the tax of the highest level whose needs are met. Nobody moves out.</p>
+${table(
+  ['Level', 'Needs on top of food', 'Money / resident / min'],
+  levels(MAX_LEVEL).map((l) => [String(l), needsOf(l) || 'Fish or bread', l <= 2 ? `${fmt(TAX_PER_RESIDENT[l]! * meals)} (${fmt(TAX_PER_RESIDENT[l]! * meals * BOTH_FOODS_MULTIPLIER)} with both)` : fmt(TAX_PER_RESIDENT[l]! * meals)]),
+)}
+<p>A ${buildingLink('market')} serves the houses within ${MARKET_RADIUS} cells. Goods are per 10 residents and minute: ${needsGoods()}.</p>
 ${chart('line', 'Money per minute by residents', residents.map(String), [
   { name: 'Both fish and bread', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals * BOTH_FOODS_MULTIPLIER), color: '#facc15' },
   { name: 'One kind only', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals), color: '#94a3b8' },
