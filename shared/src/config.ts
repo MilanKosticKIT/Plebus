@@ -38,7 +38,12 @@ export const SPEEDS: readonly Speed[] = [1, 2, 5];
 
 /** Victory goals; 0 means the goal is off. */
 export const PEOPLE_GOALS: readonly number[] = [0, 500, 1000, 1500];
-export const GOLD_GOALS: readonly number[] = [0, 1000, 2000, 3000];
+/**
+ * Each gold goal takes about as long as the people goal beside it (simulator, 2026-12-08, median
+ * over all maps and start amounts: 500 people and 5,000 gold ≈ 98 min, 1000 and 35,000 ≈ 150 min,
+ * 1500 and 125,000 ≈ 208 min).
+ */
+export const GOLD_GOALS: readonly number[] = [0, 5_000, 35_000, 125_000];
 
 export const DEFAULT_SETTINGS: Omit<GameSettings, 'seed'> = {
   mapType: 'island',

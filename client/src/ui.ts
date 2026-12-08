@@ -111,8 +111,8 @@ export function renderTopBar(
   const resources = visibleGoods(me, harborLevel).map((r) => {
     const n = me.stock[r];
     if (r === 'money') {
-      const goal = settings.goldGoal ? `<span class="cap">/ ${settings.goldGoal}</span>` : '';
-      const title = settings.goldGoal ? `Money (victory at ${settings.goldGoal})` : 'Money';
+      const goal = settings.goldGoal ? `<span class="cap">/ ${settings.goldGoal / 1000}k</span>` : '';
+      const title = settings.goldGoal ? `Money (victory at ${settings.goldGoal.toLocaleString('en-US')})` : 'Money';
       return `<div class="res" title="${title}">${RESOURCE_ICONS[r]}<b>${formatAmount(Math.floor(n * 10) / 10)}</b>${goal}</div>`;
     }
     const full = n >= capacity ? ' full' : '';

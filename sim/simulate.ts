@@ -4,6 +4,7 @@
 import { createBot, botTurn } from '../shared/src/bot.ts';
 import {
   DEFAULT_SETTINGS,
+  GOLD_GOALS,
   RESOURCES,
   addPlayer,
   advance,
@@ -65,8 +66,9 @@ export interface SimResult {
   timeline: TimelineRow[];
 }
 
-export const RESIDENT_MILESTONES = [50, 100, 250, 500, 1000] as const;
-export const GOLD_MILESTONES = [1000, 2000, 3000] as const;
+export const RESIDENT_MILESTONES = [50, 100, 250, 500, 1000, 1500] as const;
+/** The gold goals of the game, so the report says how long each one takes. */
+export const GOLD_MILESTONES = GOLD_GOALS.filter((g) => g > 0);
 
 const ORDINARY = new Set(['woodcutter', 'quarry', 'fishery', 'farm', 'house', 'warehouse', 'sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks']);
 

@@ -367,7 +367,7 @@ function enterGame(): void {
 function describeGoals(settings: GameSettings): string {
   const goals = [
     settings.peopleGoal ? `${settings.peopleGoal} people` : '',
-    settings.goldGoal ? `${settings.goldGoal} gold` : '',
+    settings.goldGoal ? `${settings.goldGoal.toLocaleString('en-US')} gold` : '',
   ].filter(Boolean);
   return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
 }
@@ -383,7 +383,7 @@ function showVictory(): void {
   const { winner } = world;
   if (!winner) return;
   victoryShownFor = gameId;
-  const goal = winner.goal === 'people' ? `${world.settings.peopleGoal} people` : `${world.settings.goldGoal} gold`;
+  const goal = winner.goal === 'people' ? `${world.settings.peopleGoal} people` : `${world.settings.goldGoal.toLocaleString('en-US')} gold`;
   $('victory-title').textContent = winner.playerId === myId ? 'You win!' : `${winner.name} wins!`;
   $('victory-text').textContent = `Reached ${goal} after ${formatPlayTime(winner.time)} of play. The game goes on.`;
   $('victory').hidden = false;
