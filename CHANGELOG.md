@@ -7,6 +7,17 @@ download. Patch releases (`x.y.z`) are for fixes.
 
 ## 1.2.0 – unreleased
 
+Balancing: grow up instead of out. Copying the same buildings across the map was always the
+cheapest way to grow, and the building materials piled up unused.
+
+- Every upgrade costs the same raw goods and money at every level (5 of each for basic
+  buildings); the building materials double and grow with the level (level 5: 10 boards, 8 nails,
+  6 roof tiles, 4 windows). Upgrading is now cheaper in wood and stone than building a copy.
+- Upkeep is cheaper per unit at higher levels: levels 1–5 cost 1 / 1.8 / 2.5 / 3.1 / 3.6 times
+  level 1, so a level-5 building makes 5 times as much for 3.6 times the upkeep.
+- The computer player upgrades whenever that costs fewer raw goods than a new building.
+- Simulator reports the number of buildings and their average level.
+
 - The main menu and the pause menu show the game's version.
 - Number keys work like in Anno: 1–6 open the categories of the build bar (also when it is
   folded), then 1, 2, … pick the buildings of the open one (1, 1 = woodcutter; 4, 1 = warehouse).

@@ -50,6 +50,7 @@ import {
   LIBRARY_RESIDENTS,
   MAP_SIZES,
   MATERIAL_SURCHARGE,
+  ORDINARY_COSTS,
   MAX_LEVEL,
   MAX_PLAYERS,
   MONEY_PER_RESIDENT,
@@ -445,7 +446,7 @@ ${facts([
 ])}</div></div>
 ${special}
 <h2>Costs by level</h2>
-${type === 'library' || type === 'harbor' || type === 'caravan' ? '' : `<p>The first upgrade costs ${costHtml(costFor(type, 2))}; every further level adds that again. From level ${BASE_LEVEL_LIMIT + 1} upgrades need building materials on top and a library (see <a href="research.html">Library &amp; research</a>).</p>`}
+${type === 'library' || type === 'harbor' || type === 'caravan' ? '' : `<p>Every upgrade costs ${costHtml(ORDINARY_COSTS[type].upgrade)} in raw goods and money, the same at every level, plus building materials that grow with the level; each needs a library (see <a href="research.html">Library &amp; research</a>). Higher levels are also cheaper in upkeep per unit, so upgrading beats building another one.</p>`}
 ${table(['Level', 'Cost', 'Needs', 'Upkeep / min', 'Total so far'], costRows(type))}
 ${costChart(type)}
 <h2>Pictures</h2>

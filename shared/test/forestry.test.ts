@@ -113,7 +113,7 @@ describe('woodcutter and forest', () => {
     const { world, player } = setup(['....', '....', '....']);
     build(world, 'p1', 'woodcutter', 0, 0);
     player.libraryLevel = 1;
-    player.stock.boards = 2;
+    player.stock.boards = 4;
     expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
     advance(world, SLOW_GATHER_MS - 1);
     expect(player.stock.wood).toBe(0);
