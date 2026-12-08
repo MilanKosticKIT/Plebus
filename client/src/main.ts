@@ -18,6 +18,7 @@ import {
   reforestLock,
   woodAt,
   workArea,
+  placementHints,
   woodcutterForecast,
   SLOW_GATHER_MS,
   costFor,
@@ -143,6 +144,7 @@ let hoverCell: { x: number; y: number } | undefined;
 const scene = await Scene.create($('stage'), {
   canPlace,
   berthFor: (type, x, y) => berthDir(world, type, x, y),
+  hintsFor: (type, x, y) => placementHints(world, type, x, y),
   onClick(x, y, touch) {
     if (screen !== 'game') return;
     // A tap on the map closes the build menu, like stepping away from it.
