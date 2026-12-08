@@ -1,4 +1,4 @@
-// Target ranges for the balance check that runs with every merge request (sim/test).
+// Target ranges for the balance check (sim/test) of MRs into main and the nightly run.
 // Each milestone must fall within [earliest, latest] game minutes for every seed. The ranges
 // are guard rails around the values the bot reached when they were set (2026-11-27, version
 // 1.1.0: 5 levels, library from 50 residents, library levels and research cost materials and
