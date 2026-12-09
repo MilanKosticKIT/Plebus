@@ -222,7 +222,15 @@ export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water
  * A mine must touch a vein and digs it out, one iron per batch; an empty vein stays visible.
  * Islands have little ore, so iron comes from the trader there. Stone stays endless.
  */
-export const ORE_VEINS: Record<MapType, [number, number]> = { island: [2, 3], coast: [3, 5], lakes: [3, 5], land: [4, 6] };
+/**
+ * Veins per 1000 map cells, so a bigger map has more (±20 % per map). A full game for one
+ * player (every building at its cap upgraded to level 5, the library, furniture for the
+ * patricians) takes about 4000 iron: a medium land map (21 veins) holds that for 4 players.
+ * Islands have fewer; their iron comes from the trader.
+ */
+export const ORE_VEINS_PER_1000_CELLS: Record<MapType, number> = { island: 0.35, coast: 0.7, lakes: 0.7, land: 0.9 };
+/** Fewest veins on any map. */
+export const ORE_VEINS_MIN = 2;
 /** Iron per vein, from–to (in steps of 10). */
 export const ORE_PER_VEIN: [number, number] = [600, 1000];
 /** Fewest cells between two veins. */

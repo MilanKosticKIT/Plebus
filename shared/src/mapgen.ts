@@ -1,4 +1,4 @@
-import { ORE_PER_VEIN, ORE_SPACING, ORE_VEINS } from './config.ts';
+import { ORE_PER_VEIN, ORE_SPACING, ORE_VEINS_MIN, ORE_VEINS_PER_1000_CELLS } from './config.ts';
 import type { MapType, Terrain } from './types.ts';
 
 /** Small deterministic PRNG (mulberry32). */
@@ -123,8 +123,7 @@ export function placeOre(tiles: readonly Terrain[], width: number, height: numbe
     const j = Math.floor(random() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!];
   }
-  const [min, max] = ORE_VEINS[type];
-  const count = min + Math.floor(random() * (max - min + 1));
+  const count = Math.max(ORE_VEINS_MIN, Math.round(((ORE_VEINS_PER_1000_CELLS[type] * width * height) / 1000) * (0.8 + 0.4 * random())));
   const ore: Record<number, number> = {};
   const taken: number[] = [];
   for (const cell of candidates) {
