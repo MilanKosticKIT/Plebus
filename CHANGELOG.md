@@ -31,16 +31,16 @@ Balancing of the wood chain (#36).
 - Fixes: on a phone an open goods group no longer slides under its neighbours in the top bar;
   long cost rows in the build menu wrap instead of running past the card. The iron mine moved
   to the raw materials.
-
 - Bot fix: a market without a spot near its houses made the bot build another warehouse every
   time (70+ per game since 1.3), which used up its wood. Now about 10.
 - Bot keeps room: while workshops or needs buildings are still missing, it keeps free spots for
   them, builds no more copies (upgrades instead) once room runs low, and extends its territory
   while a warehouse still fits. On a small island it no longer fills up before the glassworks.
 - Simulator: `DEBUG_NEEDS=1` also prints the buildings per type at the end of each game.
-- Wool, cloth and the chapel (#33): sheep farm (wool, library 3), weaving mill (2 wool → cloth,
-  library 3), chapel (service with a reach of 6 like the market, library 3). Level 4 houses now
-  want cloth (0.5 per 10 residents a minute) and a chapel in reach on top of the level 3 needs.
+- Wool, cloth and the chapel (#33): sheep farm (a wool every 8 s, library 3), weaving mill
+  (2 wool → cloth, library 3), chapel (service with a reach of 6 like the market, library 3).
+  Level 4 houses now want cloth (0.25 per 10 residents a minute) and a chapel in reach on top of
+  the level 3 needs.
   The bot builds them and upgrades houses to level 4 only once they stand.
 
 ## 1.3.0 – 2026-12-08
