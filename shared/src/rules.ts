@@ -2,6 +2,7 @@ import {
   BOTH_FOODS_MULTIPLIER,
   HOUSE_NEEDS,
   MARKET_RADIUS,
+  ORE_PER_VEIN,
   TAX_PER_RESIDENT,
   CARAVAN_LEVELS,
   EMPTY_STOCK,
@@ -41,7 +42,7 @@ import {
 } from './config.ts';
 import { DIRS, DIR_STEP, berthOrigin, footprintCells, hasBerth } from './footprint.ts';
 import { clearForest, fell, growForest, nextTree, plant, plantLock, workArea } from './forest.ts';
-import { generateMap } from './mapgen.ts';
+import { generateMap, placeOre } from './mapgen.ts';
 import { centreOf, startCheck, territoryLock } from './territory.ts';
 import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
 import { isWaterTerrain } from './types.ts';
@@ -78,12 +79,13 @@ export function generateTiles(settings: GameSettings): Terrain[] {
 
 export function createWorld(settings: GameSettings): World {
   const { width, height } = MAP_SIZES[settings.mapSize];
-  return {
+  const world: World = {
     settings,
     speed: 1,
     width,
     height,
     tiles: generateTiles(settings),
+    ore: {},
     time: 0,
     nextId: 1,
     players: [],
@@ -92,6 +94,8 @@ export function createWorld(settings: GameSettings): World {
     forest: {},
     upkeepMs: 0,
   };
+  world.ore = placeOre(world.tiles, width, height, settings.seed, settings.mapType);
+  return world;
 }
 
 export function addPlayer(world: World, id: string, name: string, color: string): Player {
@@ -150,6 +154,15 @@ function harborSea(world: World, b: Building): Dir {
 export function upgradeSavedWorld(world: World): World {
   world.forest ??= {};
   world.upkeepMs ??= 0;
+  // Saves from before ore veins (#31): the map gets its veins, and every mine a vein beside it.
+  if (!world.ore) {
+    world.ore = placeOre(world.tiles, world.width, world.height, world.settings.seed, world.settings.mapType);
+    for (const b of world.buildings) {
+      if (b.type !== 'mine' || oreCells(world, b.x, b.y).length) continue;
+      const cell = edgeNeighbors(b.x, b.y).map(([nx, ny]) => ny * world.width + nx).find((c) => world.tiles[c] === 'mountain');
+      if (cell !== undefined) world.ore[cell] = ORE_PER_VEIN[1];
+    }
+  }
   world.players = world.players.map(upgradeSavedPlayer);
   // Saves from before territories: the area starts at the player's first building.
   for (const player of world.players) {
@@ -230,7 +243,7 @@ function edgeNeighbors(x: number, y: number): [number, number][] {
 
 const NEIGHBOR_ERRORS: Partial<Record<BuildingType, string>> = {
   quarry: 'A quarry must touch mountains',
-  mine: 'An iron mine must touch mountains',
+  mine: 'An iron mine must touch an ore vein with iron left',
   fishery: 'A fishery must touch water',
 };
 
@@ -333,14 +346,31 @@ export function placementHints(world: World, type: BuildingType, x: number, y: n
   const ring = edgeNeighbors(x, y).filter(([nx, ny]) => terrainAt(world, nx, ny) !== undefined);
   const needed = REQUIRED_NEIGHBOR[type];
   if (needed) {
-    const found = ring.filter(([nx, ny]) => {
-      const terrain = terrainAt(world, nx, ny);
-      return needed === 'water' ? isWaterTerrain(terrain) : terrain === needed;
-    });
+    const found = ring.filter(([nx, ny]) => neighborFits(world, needed, nx, ny));
     return found.length ? found.map(([cx, cy]) => ({ x: cx, y: cy, ok: true })) : ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
   }
   if (hasBerth(type) && !berthDir(world, type, x, y)) return ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
   return [];
+}
+
+/** Whether the cell is what a building needs next to it: water, mountains, or an ore vein with iron. */
+function neighborFits(world: World, needed: 'mountain' | 'water' | 'ore', x: number, y: number): boolean {
+  const terrain = terrainAt(world, x, y);
+  if (needed === 'water') return isWaterTerrain(terrain);
+  if (needed === 'ore') return terrain === 'mountain' && (world.ore?.[y * world.width + x] ?? 0) > 0;
+  return terrain === needed;
+}
+
+/** The ore veins with iron left next to a building at (x, y): the cells a mine there digs. */
+export function oreCells(world: World, x: number, y: number): number[] {
+  return edgeNeighbors(x, y)
+    .map(([nx, ny]) => ny * world.width + nx)
+    .filter((cell) => cell >= 0 && cell < world.tiles.length && (world.ore?.[cell] ?? 0) > 0);
+}
+
+/** Iron left in the veins next to a building at (x, y). */
+export function ironInReach(world: World, x: number, y: number): number {
+  return oreCells(world, x, y).reduce((sum, cell) => sum + world.ore![cell]!, 0);
 }
 
 /** Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership. */
@@ -358,10 +388,7 @@ export function checkPlacement(world: World, type: BuildingType, x: number, y: n
     return error ? fail(error) : OK;
   }
   const needed = REQUIRED_NEIGHBOR[type];
-  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => {
-    const terrain = terrainAt(world, nx, ny);
-    return needed === 'water' ? isWaterTerrain(terrain) : terrain === needed;
-  })) {
+  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => neighborFits(world, needed, nx, ny))) {
     return fail(NEIGHBOR_ERRORS[type]!);
   }
   return OK;
@@ -767,6 +794,18 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
       producer.starved = true;
       producer.progressMs = duration;
       return;
+    }
+    // A mine digs its veins out (#31); with all of them empty it stands still.
+    if (producer.type === 'mine') {
+      const vein = oreCells(world, producer.x, producer.y)[0];
+      if (vein === undefined) {
+        producer.noOre = true;
+        producer.blocked = false;
+        producer.progressMs = duration;
+        return;
+      }
+      world.ore![vein] = Math.max(0, world.ore![vein]! - recipe.amount);
+      delete producer.noOre;
     }
     pay(player, recipe.inputs);
     player.stock[recipe.output] += recipe.amount;

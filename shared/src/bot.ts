@@ -243,7 +243,8 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Nothing goes before the main base.
   if (needsMainBase(player)) return [{ kind: 'build', type: 'warehouse', why: 'main' }];
   const list: Wish[] = [];
-  const has = (type: BuildingType) => own(world, player, type).length > 0;
+  // A mine at empty veins does not count: the bot builds one at another vein.
+  const has = (type: BuildingType) => own(world, player, type).some((b) => !('noOre' in b && b.noOre));
   // A town needs these before anything else.
   for (const type of ['woodcutter', 'quarry', 'fishery', 'farm', 'house'] as const) {
     if (!has(type)) list.push({ kind: 'build', type, why: 'first' });
@@ -498,7 +499,7 @@ const NEEDS: [BuildingType, (world: World, cell: number) => boolean][] = [
   ['fishery', (world, cell) => isWaterTerrain(world.tiles[cell])],
   ['quarry', (world, cell) => world.tiles[cell] === 'mountain'],
   ['woodcutter', (world, cell) => woodAt(world, cell) > 2],
-  ['mine', (world, cell) => world.tiles[cell] === 'mountain'],
+  ['mine', (world, cell) => (world.ore?.[cell] ?? 0) > 0],
   ['harbor', (world, cell) => world.tiles[cell] === 'shallow'],
 ];
 

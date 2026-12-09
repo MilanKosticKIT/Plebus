@@ -18,6 +18,14 @@ Balancing of the wood chain (#36).
 - Top bar (#32): a good appears once you have it or one of your buildings makes it, in groups
   (food, building materials, luxury goods). On a phone each group is one chip that opens on a tap
   and turns red when one of its goods is full.
+- Ore veins (#31): iron is finite. Every map has a few ore veins on mountain cells next to land
+  (by map size: on a medium map about 21 on land, 16 on coast and lakes, 8 on islands), 600–1000
+  iron each, about four full games of iron on a medium land map. A mine must touch a vein with
+  iron left and digs it out; once its veins are empty it stands still. Veins are drawn on the
+  map, the tip shows the iron left, placing a mine says how much it reaches. Old saves get their
+  veins, and every mine one beside it. Stone stays endless.
+- Simulator: `--bots 2` plays two bots on each map and reports who holds the ore veins. The nightly
+  run adds it (3 seeds, `sim-report/duel/`).
 - Simulator: 500 residents after 98–113 min (1.3.0: 98–136), patricians after 143–163 (151–190),
   trade post back within its range. Money still runs ahead of the residents (#36).
 

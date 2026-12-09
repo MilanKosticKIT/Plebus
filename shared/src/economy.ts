@@ -71,6 +71,7 @@ export function economy(world: World, playerId: string): Economy {
     if (b.paused) paused++;
     else if (b.unpaid) continue;
     else if (b.blocked) blocked++;
+    else if (b.noOre) starved++;
     else if (b.starved) starved++;
     else {
       const recipe = RECIPES[b.type];

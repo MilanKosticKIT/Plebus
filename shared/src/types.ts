@@ -135,6 +135,8 @@ export interface Producer extends BuildingBase {
   blocked: boolean;
   /** True while a finished batch waits for its ingredients (sawmill, smithy, ...). */
   starved?: boolean;
+  /** A mine whose ore veins are empty (#31): it stands still. */
+  noOre?: boolean;
   /** Workshops: goes first when several need the same ingredient. */
   priority?: boolean;
   /** Woodcutter: may clear forest cells completely instead of leaving some wood standing. */
@@ -310,6 +312,8 @@ export interface World {
   winner: Winner | null;
   /** Forest cells that changed: felled, cleared, regrowing or planted. Key: cell index. */
   forest: Record<number, ForestCell>;
+  /** Ore veins (#31): cell → iron left; an empty vein stays with 0. */
+  ore?: Record<number, number>;
   /** Time since buildings last cost upkeep. */
   upkeepMs?: number;
 }

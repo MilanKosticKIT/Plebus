@@ -11,6 +11,7 @@ import {
   createWorld,
   economy,
   population,
+  territories,
   type GameSettings,
   type MapType,
   type Resource,
@@ -27,6 +28,8 @@ export interface SimOptions {
   stepMs?: number;
   /** How often the bot decides. */
   turnMs?: number;
+  /** Bots on the map: 1, or 2 for a duel (the report follows the first; `duel` compares both). */
+  bots?: number;
 }
 
 /** Game minute at which something happened first, or null if it did not within the run. */
@@ -48,7 +51,9 @@ export interface TimelineRow {
 }
 
 export interface SimResult {
-  settings: { seed: number; mapType: MapType; start: StartLevel; minutes: number };
+  settings: { seed: number; mapType: MapType; start: StartLevel; minutes: number; bots: number };
+  /** Two bots only: the second bot and the ore veins at the end (#31). */
+  duel?: Record<string, number>;
   milestones: Milestones;
   /** Minutes spent with the problem, summed over buildings (a hungry house for 2 min = 2). */
   bottlenecks: {
@@ -76,11 +81,16 @@ const round = (n: number, digits = 1) => Math.round(n * 10 ** digits) / 10 ** di
 const average = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
 
 export function simulate(options: SimOptions): SimResult {
-  const { seed, mapType, start, minutes, stepMs = 1_000, turnMs = 5_000 } = options;
+  const { seed, mapType, start, minutes, stepMs = 1_000, turnMs = 5_000, bots = 1 } = options;
   const settings: GameSettings = { ...DEFAULT_SETTINGS, seed, mapType, start, peopleGoal: 0, goldGoal: 0 };
   const world = createWorld(settings);
   const player = addPlayer(world, 'bot', 'Bot', '#f5a524');
   const bot = createBot('bot');
+  // A duel: a second bot on the same map, its main base suggested away from the first.
+  const rival = bots > 1 ? addPlayer(world, 'rival', 'Rival', '#3e8ef7') : undefined;
+  const rivalBot = rival ? createBot('rival') : undefined;
+  let rivalMine: number | null = null;
+  let firstMine: number | null = null;
 
   const milestones: Milestones = {};
   /** House-minutes a need was missing, by need (debug, printed by DEBUG_NEEDS). */
@@ -125,6 +135,7 @@ export function simulate(options: SimOptions): SimResult {
       nextTurn += turnMs;
       const did = botTurn(world, bot);
       if (did) actions.push([round(minute), did]);
+      if (rivalBot) botTurn(world, rivalBot);
       if (bot.waitingFor) bottlenecks.waitingFor[bot.waitingFor] = (bottlenecks.waitingFor[bot.waitingFor] ?? 0) + turnMs / 60_000;
     }
     if (world.time >= nextRow) {
@@ -139,6 +150,10 @@ export function simulate(options: SimOptions): SimResult {
     for (const g of GOLD_MILESTONES) if (player.stock.money >= g) reach(`gold${g}`, minute);
     let top = 0;
     for (const b of world.buildings) {
+      if (b.type === 'mine') {
+        if (b.owner === player.id) firstMine ??= round(minute);
+        else rivalMine ??= round(minute);
+      }
       if (b.owner !== player.id) continue;
       if (b.type === 'harbor' || b.type === 'caravan') reach('tradePost', minute);
       if (ORDINARY.has(b.type)) top = Math.max(top, b.level);
@@ -168,8 +183,32 @@ export function simulate(options: SimOptions): SimResult {
   bottlenecks.unpaidBuildings = round(bottlenecks.unpaidBuildings);
   for (const r of Object.keys(bottlenecks.waitingFor) as Resource[]) bottlenecks.waitingFor[r] = round(bottlenecks.waitingFor[r]!);
 
+  let duel: Record<string, number> | undefined;
+  if (rival) {
+    // Who holds the ore: veins inside each territory, and what is left on the map.
+    const land = territories(world);
+    const veins = Object.entries(world.ore ?? {}).map(([cell, iron]) => [Number(cell), iron] as const);
+    const held = (id: string) => veins.filter(([cell]) => land.get(id)?.has(cell)).length;
+    const own = (id: string) => world.buildings.filter((b) => b.owner === id);
+    duel = {
+      'rival residents at the end': population(world, rival.id),
+      'rival buildings at the end': own(rival.id).length,
+      'minute of the first mine': firstMine ?? -1,
+      'minute of the rival\'s first mine': rivalMine ?? -1,
+      'veins on the map': veins.length,
+      'veins in the bot\'s land': held(player.id),
+      'veins in the rival\'s land': held(rival.id),
+      'veins in nobody\'s land': veins.length - held(player.id) - held(rival.id),
+      'veins empty': veins.filter(([, iron]) => iron <= 0).length,
+      'iron left on the map': veins.reduce((sum, [, iron]) => sum + iron, 0),
+      'iron of the bot': round(player.stock.iron),
+      'iron of the rival': round(rival.stock.iron),
+    };
+  }
+
   return {
-    settings: { seed, mapType, start, minutes },
+    duel,
+    settings: { seed, mapType, start, minutes, bots },
     milestones,
     bottlenecks,
     final: row(),
