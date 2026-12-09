@@ -15,7 +15,7 @@ import {
   productionMs,
 } from './config.ts';
 import { economy, type Economy } from './economy.ts';
-import { woodAt, workArea } from './forest.ts';
+import { plantLock, reachableWood, woodAt, workArea } from './forest.ts';
 import { startCheck, suggestStart, territories, territoryGainCells, territoryLock } from './territory.ts';
 import {
   build,
@@ -34,9 +34,10 @@ import {
   needsMainBase,
   marketInReach,
   marketReach,
+  reforest,
   trade,
 } from './rules.ts';
-import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type ProducerType, type Resource, type TechId, type World } from './types.ts';
+import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type Producer, type ProducerType, type Resource, type TechId, type World } from './types.ts';
 
 /** The order the bot researches in: building materials first, trade alongside. */
 const RESEARCH_PLAN: readonly TechId[] = [
@@ -142,6 +143,7 @@ export function botTurn(world: World, bot: Bot): string | undefined {
   bot.home ??= player.home
     ? { x: Math.floor(player.home.x) - 1, y: Math.floor(player.home.y) - 1 }
     : (suggestStart(world, player.id, (x, y) => checkPlacement(world, 'warehouse', x, y).ok) ?? chooseHome(world));
+  plantTrees(world, player);
   const econ = economy(world, player.id);
   const waited = bot.waitingFor;
   bot.waitingFor = undefined;
@@ -474,6 +476,22 @@ function spotsAround(world: World, bot: Bot): [number, number][] {
 
 /** A woodcutter needs at least this much wood in reach, else the bot grows its territory to a forest. */
 const MIN_WOOD_IN_REACH = 16;
+/** Open cells a woodcutter on bare land needs to plant its own forest. */
+const MIN_LAND_TO_PLANT = 12;
+
+/**
+ * Woodcutters with little forest left plant a tree each (1 wood, one at a time per
+ * woodcutter), so a woodcutter on bare land grows its own forest.
+ */
+function plantTrees(world: World, player: Player): void {
+  if (player.stock.wood < 5) return;
+  for (const b of world.buildings) {
+    if (b.owner !== player.id || b.type !== 'woodcutter' || (b as Producer).plantingMs) continue;
+    if (reachableWood(world, b as Producer) >= 2 * MIN_WOOD_IN_REACH) continue;
+    const cell = workArea(world, b).find((a) => !plantLock(world, a.cell))?.cell;
+    if (cell !== undefined) reforest(world, player.id, b.id, cell % world.width, Math.floor(cell / world.width));
+  }
+}
 
 /** What the buildings the bot found no place for need nearby, in the order it goes for them. */
 const NEEDS: [BuildingType, (world: World, cell: number) => boolean][] = [
@@ -568,8 +586,20 @@ function findSpot(world: World, bot: Bot, type: BuildingType, why = ''): [number
       }
       if (++seen >= 400) break;
     }
-    // Without forest in reach it would only gather slowly: better grow the territory to a forest.
-    return bestWood >= MIN_WOOD_IN_REACH ? best : undefined;
+    if (bestWood >= MIN_WOOD_IN_REACH) return best;
+    // No forest in reach: a spot with open land to plant a forest on (plantTrees), if there is one.
+    seen = 0;
+    let bestLand = 0;
+    for (const [x, y] of spots) {
+      if (!fits(x, y)) continue;
+      const land = workArea(world, { type, x, y } as Building).filter((a) => !plantLock(world, a.cell)).length;
+      if (land > bestLand) {
+        bestLand = land;
+        best = [x, y];
+      }
+      if (++seen >= 400) break;
+    }
+    return bestLand >= MIN_LAND_TO_PLANT ? best : undefined;
   }
   if (type === 'market') {
     let best: [number, number] | undefined;

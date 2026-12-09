@@ -65,17 +65,17 @@ function setup(rows = MAP) {
 describe('balance from the spreadsheet', () => {
   it('has the documented costs', () => {
     expect(costFor('woodcutter', 1)).toEqual({ stone: 12, money: 10 });
-    // Every upgrade costs 5 of each raw good, at every level; the materials grow with the level.
-    expect(costFor('woodcutter', 2)).toEqual({ stone: 5, money: 5, boards: 4 });
-    expect(costFor('woodcutter', 3)).toEqual({ stone: 5, money: 5, boards: 6, nails: 4 });
-    expect(costFor('woodcutter', 5)).toEqual({ stone: 5, money: 5, boards: 10, nails: 8, tiles: 6, windows: 4 });
+    // Every upgrade costs 5 money, 3 stone and 3 wood (half, as it takes boards); the materials grow with the level.
+    expect(costFor('woodcutter', 2)).toEqual({ stone: 3, money: 5, boards: 4 });
+    expect(costFor('woodcutter', 3)).toEqual({ stone: 3, money: 5, boards: 6, nails: 4 });
+    expect(costFor('woodcutter', 5)).toEqual({ stone: 3, money: 5, boards: 10, nails: 8, tiles: 6, windows: 4 });
     expect(costFor('quarry', 1)).toEqual({ wood: 12, money: 10 });
-    expect(costFor('fishery', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 4 });
+    expect(costFor('fishery', 2)).toEqual({ wood: 3, stone: 3, money: 5, boards: 4 });
     expect(costFor('house', 1)).toEqual({ wood: 10, stone: 10 });
     expect(costFor('warehouse', 1)).toEqual({ wood: 10, stone: 10, money: 10 });
-    expect(costFor('warehouse', 2)).toEqual({ wood: 5, stone: 5, money: 5, boards: 4 });
-    expect(costFor('house', 4)).toEqual({ wood: 5, stone: 5, boards: 8, nails: 6, tiles: 4 });
-    expect(costFor('sawmill', 3)).toEqual({ wood: 5, stone: 4, money: 3, boards: 6, nails: 4 });
+    expect(costFor('warehouse', 2)).toEqual({ wood: 3, stone: 3, money: 5, boards: 4 });
+    expect(costFor('house', 4)).toEqual({ wood: 3, stone: 3, boards: 8, nails: 6, tiles: 4 });
+    expect(costFor('sawmill', 3)).toEqual({ wood: 3, stone: 3, money: 3, boards: 6, nails: 4 });
   });
 
   it('makes level times as much as level 1: 10 s at level 1, 2 s at level 5', () => {
@@ -147,17 +147,18 @@ describe('placement', () => {
   it('caps buildings per type, more with every library level', () => {
     const { world, player } = setup();
     expect(buildingCap('woodcutter', 0)).toBe(3);
-    expect(buildingCap('woodcutter', 5)).toBe(13);
+    expect(buildingCap('woodcutter', 5)).toBe(28);
+    expect(buildingCap('quarry', 5)).toBe(8);
     expect(buildingCap('house', 5)).toBe(38);
     expect(buildingCap('fishery', 2)).toBe(16);
     expect(buildingCap('library', 5)).toBeUndefined();
     for (let i = 0; i < 3; i++) {
-      world.buildings.push({ id: 100 + i, owner: 'p1', x: 0, y: 0, level: 1, type: 'woodcutter', paused: false, progressMs: 0, blocked: false });
+      world.buildings.push({ id: 100 + i, owner: 'p1', x: 0, y: 0, level: 1, type: 'quarry', paused: false, progressMs: 0, blocked: false });
     }
-    expect(buildLock(world, player, 'woodcutter')).toBe('Woodcutter limit: 3; more with library level 1. Upgrade the ones you have');
-    expect(buildLock(world, player, 'quarry')).toBeUndefined();
-    player.libraryLevel = 1;
+    expect(buildLock(world, player, 'quarry')).toBe('Quarry limit: 3; more with library level 1. Upgrade the ones you have');
     expect(buildLock(world, player, 'woodcutter')).toBeUndefined();
+    player.libraryLevel = 1;
+    expect(buildLock(world, player, 'quarry')).toBeUndefined();
   });
 
   it('shows which neighbours a fishery or quarry finds while placing', () => {

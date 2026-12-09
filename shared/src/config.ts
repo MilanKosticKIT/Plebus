@@ -240,35 +240,35 @@ export const PLANTING_MS = 60_000;
  * The library, the harbor and the caravan post have their own tables below.
  */
 export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' | 'caravan'>, { build: Cost; upgrade: Cost }> = {
-  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 5, money: 5 } },
+  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 3, money: 5 } },
   quarry: { build: { wood: 12, money: 10 }, upgrade: { wood: 5, money: 5 } },
-  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
-  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
-  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 5, stone: 5 } },
-  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
-  sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 4, money: 3 } },
-  mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 6, stone: 5, money: 4 } },
-  smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 5, stone: 6, money: 4 } },
-  papermill: { build: { wood: 18, stone: 14, money: 16, boards: 3 }, upgrade: { wood: 6, stone: 5, money: 4 } },
+  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
+  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
+  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 5, stone: 3 } },
+  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
+  sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 3 } },
+  mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 6, stone: 3, money: 4 } },
+  smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 5, stone: 4, money: 4 } },
+  papermill: { build: { wood: 18, stone: 14, money: 16, boards: 3 }, upgrade: { wood: 6, stone: 3, money: 4 } },
   brickworks: {
     build: { wood: 20, stone: 22, money: 18, boards: 4, nails: 2 },
-    upgrade: { wood: 6, stone: 8, money: 5 },
+    upgrade: { wood: 6, stone: 5, money: 5 },
   },
   glassworks: {
     build: { wood: 24, stone: 28, money: 24, boards: 5, nails: 3, tiles: 2 },
-    upgrade: { wood: 8, stone: 9, money: 6 },
+    upgrade: { wood: 8, stone: 6, money: 6 },
   },
   windowworks: {
     build: { wood: 26, stone: 24, money: 26, boards: 5, nails: 3, tiles: 3 },
-    upgrade: { wood: 8, stone: 8, money: 6 },
+    upgrade: { wood: 8, stone: 5, money: 6 },
   },
-  orchard: { build: { wood: 10, stone: 6, money: 12 }, upgrade: { wood: 5, stone: 4, money: 4 } },
-  joinery: { build: { wood: 18, stone: 16, money: 20, boards: 4, nails: 2 }, upgrade: { wood: 6, stone: 6, money: 5 } },
+  orchard: { build: { wood: 10, stone: 6, money: 12 }, upgrade: { wood: 5, stone: 3, money: 4 } },
+  joinery: { build: { wood: 18, stone: 16, money: 20, boards: 4, nails: 2 }, upgrade: { wood: 6, stone: 4, money: 5 } },
   bookbindery: {
     build: { wood: 20, stone: 22, money: 24, boards: 5, nails: 3, tiles: 2 },
-    upgrade: { wood: 6, stone: 7, money: 6 },
+    upgrade: { wood: 6, stone: 5, money: 6 },
   },
-  market: { build: { wood: 24, stone: 24, money: 40, boards: 6 }, upgrade: { wood: 6, stone: 6, money: 10 } },
+  market: { build: { wood: 24, stone: 24, money: 40, boards: 6 }, upgrade: { wood: 6, stone: 4, money: 10 } },
 };
 
 /** Building materials an ordinary upgrade needs on top, by target level. */
@@ -291,8 +291,8 @@ export const BUILDING_CAP: Partial<Record<BuildingType, { base: number; perLibra
   house: { base: 8, perLibrary: 6 },
   fishery: { base: 6, perLibrary: 5 },
   farm: { base: 6, perLibrary: 5 },
-  woodcutter: { base: 3, perLibrary: 2 },
-  quarry: { base: 3, perLibrary: 2 },
+  woodcutter: { base: 3, perLibrary: 5 },
+  quarry: { base: 3, perLibrary: 1 },
   sawmill: { base: 3, perLibrary: 2 },
   mine: { base: 3, perLibrary: 2 },
   smithy: { base: 3, perLibrary: 2 },
@@ -547,6 +547,9 @@ export function maxLevel(type: BuildingType): number {
   return type === 'library' ? LIBRARY_MAX_LEVEL : type === 'harbor' ? HARBOR_MAX_LEVEL : MAX_LEVEL;
 }
 
+/** An upgrade that takes boards takes this many times less wood. */
+export const BOARDS_WOOD_FACTOR = 2;
+
 /** Cost to build (level 1) or to upgrade to `level`. */
 export function costFor(type: BuildingType, level: number): Cost {
   if (type === 'library') return LIBRARY_LEVELS[level]?.cost ?? {};
@@ -554,5 +557,8 @@ export function costFor(type: BuildingType, level: number): Cost {
   if (type === 'caravan') return CARAVAN_LEVELS[level]?.cost ?? {};
   const { build, upgrade } = ORDINARY_COSTS[type];
   if (level === 1) return build;
-  return { ...upgrade, ...MATERIAL_SURCHARGE[level] };
+  const cost: Cost = { ...upgrade, ...MATERIAL_SURCHARGE[level] };
+  // Boards are made of wood: an upgrade that takes boards takes half the wood (rounded up).
+  if (cost.boards && cost.wood) cost.wood = Math.ceil(cost.wood / BOARDS_WOOD_FACTOR);
+  return cost;
 }
