@@ -18,6 +18,10 @@ export const BUILDING_NAMES: Record<BuildingType, string> = {
   glassworks: 'Glassworks',
   windowworks: 'Window workshop',
   caravan: 'Caravan post',
+  orchard: 'Orchard',
+  joinery: 'Joinery',
+  bookbindery: 'Bookbindery',
+  market: 'Market',
 };
 
 export const RESOURCE_NAMES: Record<Resource, string> = {
@@ -32,6 +36,9 @@ export const RESOURCE_NAMES: Record<Resource, string> = {
   tiles: 'Roof tiles',
   glass: 'Glass',
   windows: 'Windows',
+  cider: 'Cider',
+  furniture: 'Furniture',
+  books: 'Books',
   money: 'Money',
 };
 
@@ -54,6 +61,10 @@ export const TECH_NAMES: Record<TechId, string> = {
   tradeLeague: 'Trade league',
   caravanGuild: 'Caravan guild',
   replanting: 'Replanting',
+  orchard: 'Orchards',
+  market: 'Market',
+  joinery: 'Joinery',
+  bookbindery: 'Bookbinding',
 };
 
 /** What an improvement does, for the research book and the encyclopedia. */
@@ -80,4 +91,8 @@ export const BUILDING_TEXT: Record<BuildingType, string> = {
   brickworks: 'Roof tiles for upgrades from level 4.',
   glassworks: 'Glass for the window workshop.',
   windowworks: 'Windows for upgrades to level 5, the top trade posts and the library\'s improvements.',
+  orchard: 'Apple trees and a press: cider for the citizens.',
+  joinery: 'Furniture from boards and nails, for the patricians.',
+  bookbindery: 'Books from paper, for the patricians.',
+  market: 'A market square: citizens want one within reach of their houses.',
 };

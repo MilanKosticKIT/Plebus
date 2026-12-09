@@ -20,6 +20,8 @@ export const ATLASES = {
   'goods-paper.webp': { cols: 1, rows: 1 },
   'goods-tiles-glass.webp': { cols: 2, rows: 1 },
   'goods-windows.webp': { cols: 1, rows: 1 },
+  'medieval-needs.webp': { cols: 5, rows: 4 },
+  'goods-needs.webp': { cols: 5, rows: 1 },
 } as const;
 export type AtlasFile = keyof typeof ATLASES;
 
@@ -47,6 +49,10 @@ export const BUILDING_ATLAS: Record<BuildingType, { file: AtlasFile; row: number
   windowworks: { file: 'medieval-windowworks.webp', row: 0 },
   papermill: { file: 'medieval-papermill.webp', row: 0 },
   library: { file: 'medieval-library.webp', row: 0 },
+  orchard: { file: 'medieval-needs.webp', row: 0 },
+  joinery: { file: 'medieval-needs.webp', row: 1 },
+  bookbindery: { file: 'medieval-needs.webp', row: 2 },
+  market: { file: 'medieval-needs.webp', row: 3 },
 };
 
 /** How many different pictures a building type has. */
@@ -91,5 +97,8 @@ export function resourceIcons(url: (file: AtlasFile) => string): Record<Resource
     tiles: painted('goods-tiles-glass.webp', 0),
     glass: painted('goods-tiles-glass.webp', 1),
     windows: painted('goods-windows.webp', 0),
+    cider: painted('goods-needs.webp', 0),
+    furniture: painted('goods-needs.webp', 1),
+    books: painted('goods-needs.webp', 2),
   };
 }
