@@ -38,7 +38,10 @@ Balancing of the wood chain (#36).
   them, builds no more copies (upgrades instead) once room runs low, and extends its territory
   while a warehouse still fits. On a small island it no longer fills up before the glassworks.
 - Simulator: `DEBUG_NEEDS=1` also prints the buildings per type at the end of each game.
-
+- Wool, cloth and the chapel (#33): sheep farm (wool, library 3), weaving mill (2 wool → cloth,
+  library 3), chapel (service with a reach of 6 like the market, library 3). Level 4 houses now
+  want cloth (0.5 per 10 residents a minute) and a chapel in reach on top of the level 3 needs.
+  The bot builds them and upgrades houses to level 4 only once they stand.
 
 ## 1.3.0 – 2026-12-08
 

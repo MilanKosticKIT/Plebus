@@ -173,6 +173,8 @@ const GOOD_COLORS: Record<Resource, string> = {
   cider: '#f59e0b',
   furniture: '#a16207',
   books: '#b91c1c',
+  wool: '#e5e7eb',
+  cloth: '#7c3aed',
   money: '#facc15',
 };
 
@@ -394,6 +396,7 @@ function needsOf(level: number): string {
     if (!need) continue;
     if (need.bothFoods) parts.push('fish and bread');
     if (need.market) parts.push(`a ${buildingLink('market')} in reach`);
+    if (need.chapel) parts.push(`a ${buildingLink('chapel')} in reach`);
     for (const r of Object.keys(need.goods) as Resource[]) parts.push(goodLink(r));
   }
   return parts.join(', ');

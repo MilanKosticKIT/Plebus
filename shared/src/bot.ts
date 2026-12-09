@@ -58,6 +58,9 @@ const RESEARCH_PLAN: readonly TechId[] = [
   'windowworks',
   'joinery',
   'bookbindery',
+  'sheepfarm',
+  'weavery',
+  'chapel',
   'tradingPost',
   'tradeLeague',
   'replanting',
@@ -78,11 +81,14 @@ const MUST_RESEARCH = new Set<TechId>([
   'windowworks',
   'joinery',
   'bookbindery',
+  'sheepfarm',
+  'weavery',
+  'chapel',
   'replanting',
 ]);
 
 /** What a house needs before the bot upgrades it to a level (HOUSE_NEEDS): the buildings behind it. */
-const NEEDS_BUILDINGS: Record<number, BuildingType[]> = { 3: ['market', 'orchard'], 5: ['joinery', 'bookbindery'] };
+const NEEDS_BUILDINGS: Record<number, BuildingType[]> = { 3: ['market', 'orchard'], 4: ['chapel', 'weavery', 'sheepfarm'], 5: ['joinery', 'bookbindery'] };
 
 /** Workshops the bot keeps one of each, once researched. */
 const WORKSHOPS: readonly ProducerType[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
@@ -301,6 +307,7 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Needs (1.3): makers for what the houses drink and read, a market for houses that lack one.
   for (const [type, resource, level] of [
     ['orchard', 'cider', 3],
+    ['weavery', 'cloth', 4],
     ['joinery', 'furniture', 5],
     ['bookbindery', 'books', 5],
   ] as const) {
@@ -313,6 +320,14 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   }
   if (!buildLock(world, player, 'market') && houses.some((h) => h.missing?.includes('market') || (h.level >= 2 && !marketInReach(world, player.id, h.x, h.y)))) {
     list.push({ kind: 'build', type: 'market', why: 'needs' });
+  }
+  if (!buildLock(world, player, 'chapel') && houses.some((h) => h.missing?.includes('chapel') || (h.level >= 3 && !marketInReach(world, player.id, h.x, h.y, 'chapel')))) {
+    list.push({ kind: 'build', type: 'chapel', why: 'needs' });
+  }
+  // Wool for the weaving mill: the first sheep farm with it, more when it waits for wool.
+  if (has('weavery') && !buildLock(world, player, 'sheepfarm')) {
+    if (!has('sheepfarm')) list.push({ kind: 'build', type: 'sheepfarm', why: 'wool' });
+    else if (short('sheepfarm')) list.push({ kind: 'grow', type: 'sheepfarm', why: 'wool' });
   }
   for (const type of ['sawmill', 'smithy', 'papermill'] as const) {
     if (has(type) && (has('joinery') || has('bookbindery')) && short(type)) list.push({ kind: 'grow', type, why: RECIPES[type].output });
@@ -640,13 +655,13 @@ function findSpot(world: World, bot: Bot, type: BuildingType, why = ''): [number
     }
     return bestLand >= MIN_LAND_TO_PLANT ? best : undefined;
   }
-  if (type === 'market') {
+  if (type === 'market' || type === 'chapel') {
     let best: [number, number] | undefined;
     let most = 0;
     let seen = 0;
     for (const [x, y] of spots) {
       if (!fits(x, y)) continue;
-      const served = marketReach(world, bot.playerId, x, y).houses.filter((h) => !marketInReach(world, bot.playerId, h.x, h.y)).length;
+      const served = marketReach(world, bot.playerId, x, y, type).houses.filter((h) => !marketInReach(world, bot.playerId, h.x, h.y, type)).length;
       if (served > most) {
         most = served;
         best = [x, y];
