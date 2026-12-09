@@ -83,12 +83,15 @@ export function simulate(options: SimOptions): SimResult {
   const bot = createBot('bot');
 
   const milestones: Milestones = {};
+  /** House-minutes a need was missing, by need (debug, printed by DEBUG_NEEDS). */
+  const missingNeeds: Record<string, number> = {};
   for (const n of RESIDENT_MILESTONES) milestones[`residents${n}`] = null;
   for (let l = 1; l <= 5; l++) milestones[`library${l}`] = null;
   for (const l of [2, 3, 4, 5]) milestones[`level${l}`] = null;
   milestones.tradePost = null;
   milestones.firstWorkshop = null;
   for (const g of GOLD_MILESTONES) milestones[`gold${g}`] = null;
+  for (const k of ['orchard', 'market', 'citizens', 'joinery', 'bookbindery', 'patricians']) milestones[k] = null;
 
   const bottlenecks: SimResult['bottlenecks'] = { hungryHouses: 0, blockedProducers: 0, starvedWorkshops: 0, unpaidBuildings: 0, waitingFor: {} };
   const actions: [number, string][] = [];
@@ -143,6 +146,10 @@ export function simulate(options: SimOptions): SimResult {
       if ('blocked' in b && b.blocked) bottlenecks.blockedProducers += stepMs / 60_000;
       if ('starved' in b && b.starved) bottlenecks.starvedWorkshops += stepMs / 60_000;
       if (b.unpaid) bottlenecks.unpaidBuildings += stepMs / 60_000;
+      if (b.type === 'market' || b.type === 'orchard' || b.type === 'joinery' || b.type === 'bookbindery') reach(b.type, minute);
+      if (b.type === 'house' && (b.needsMet ?? 0) >= 3) reach('citizens', minute);
+      if (b.type === 'house') for (const m of b.missing ?? []) missingNeeds[m] = (missingNeeds[m] ?? 0) + stepMs / 60_000;
+      if (b.type === 'house' && (b.needsMet ?? 0) >= 5) reach('patricians', minute);
       if (['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'].includes(b.type)) reach('firstWorkshop', minute);
     }
     for (const l of [2, 3, 4, 5]) if (top >= l) reach(`level${l}`, minute);
@@ -150,6 +157,11 @@ export function simulate(options: SimOptions): SimResult {
     advance(world, stepMs);
   }
 
+  if (process.env.DEBUG_NEEDS) {
+    const levels = world.buildings.filter((b) => b.type === 'house').map((b) => b.level);
+    const count = (t: string) => world.buildings.filter((b) => b.type === t).length;
+    console.error(JSON.stringify({ missingNeeds, houseLevels: levels.join(''), orchard: count('orchard'), market: count('market'), joinery: count('joinery'), bookbindery: count('bookbindery'), stock: world.players[0]?.stock }));
+  }
   bottlenecks.hungryHouses = round(bottlenecks.hungryHouses);
   bottlenecks.blockedProducers = round(bottlenecks.blockedProducers);
   bottlenecks.starvedWorkshops = round(bottlenecks.starvedWorkshops);

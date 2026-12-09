@@ -6,6 +6,8 @@ import {
   FOOD_PER_RESIDENT,
   FOOTPRINT,
   HOUSE_INTERVAL_MS,
+  HOUSE_NEEDS,
+  TRADE_GOODS,
   RECIPES,
   TECHS,
   costFor,
@@ -30,6 +32,9 @@ import {
   upgrade,
   upgradeLock,
   needsMainBase,
+  marketInReach,
+  marketReach,
+  trade,
 } from './rules.ts';
 import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type ProducerType, type Resource, type TechId, type World } from './types.ts';
 
@@ -41,6 +46,8 @@ const RESEARCH_PLAN: readonly TechId[] = [
   'mine',
   'smithy',
   'papermill',
+  'orchard',
+  'market',
   'quay',
   'caravanRoutes',
   'brickworks',
@@ -48,6 +55,8 @@ const RESEARCH_PLAN: readonly TechId[] = [
   'caravanserai',
   'glassworks',
   'windowworks',
+  'joinery',
+  'bookbindery',
   'tradingPost',
   'tradeLeague',
   'replanting',
@@ -56,7 +65,23 @@ const RESEARCH_PLAN: readonly TechId[] = [
 ];
 
 /** Research the bot finishes before it upgrades the library further. */
-const MUST_RESEARCH = new Set<TechId>(['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks', 'replanting']);
+const MUST_RESEARCH = new Set<TechId>([
+  'sawmill',
+  'mine',
+  'smithy',
+  'papermill',
+  'orchard',
+  'market',
+  'brickworks',
+  'glassworks',
+  'windowworks',
+  'joinery',
+  'bookbindery',
+  'replanting',
+]);
+
+/** What a house needs before the bot upgrades it to a level (HOUSE_NEEDS): the buildings behind it. */
+const NEEDS_BUILDINGS: Record<number, BuildingType[]> = { 3: ['market', 'orchard'], 5: ['joinery', 'bookbindery'] };
 
 /** Workshops the bot keeps one of each, once researched. */
 const WORKSHOPS: readonly ProducerType[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
@@ -146,6 +171,7 @@ function libraryReserve(world: World, player: Player): Cost {
 }
 
 function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: Resource | undefined): string | undefined {
+  buyWithSpareMoney(world, player);
   const warehouses = own(world, player, 'warehouse').length;
   if (bot.noSpotWarehouses !== warehouses) {
     bot.noSpot.clear();
@@ -192,6 +218,24 @@ function capacityOf(world: World, player: Player, type: ProducerType): number {
 const own = (world: World, player: Player, type: BuildingType) =>
   world.buildings.filter((b) => b.owner === player.id && b.type === type);
 
+/** Whether the buildings behind a house level's needs stand (NEEDS_BUILDINGS). */
+function needsReady(world: World, player: Player, level: number): boolean {
+  return Object.entries(NEEDS_BUILDINGS).every(([l, types]) => Number(l) > level || types.every((t) => own(world, player, t).length > 0));
+}
+
+/** Units per minute the houses of a level that needs this good would use when full. */
+function needDemand(houses: House[], resource: Resource): number {
+  const meals = 60_000 / HOUSE_INTERVAL_MS;
+  let sum = 0;
+  for (const h of houses) {
+    for (const [level, need] of Object.entries(HOUSE_NEEDS)) {
+      const rate = need.goods[resource];
+      if (rate && h.level >= Number(level)) sum += houseCapacity(h.level) * rate * meals;
+    }
+  }
+  return sum;
+}
+
 /** The bot's list for this moment, most urgent first. */
 function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Nothing goes before the main base.
@@ -206,6 +250,8 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Food for every bed, before the beds fill up.
   const houses = own(world, player, 'house') as House[];
   const beds = houses.reduce((n, h) => n + houseCapacity(h.level), 0);
+  // Beds that fill: a house that lacks a need does not grow, its free beds do not count.
+  const growingBeds = houses.reduce((n, h) => n + (h.missing?.length ? h.residents : houseCapacity(h.level)), 0);
   const perResident = FOOD_PER_RESIDENT * (60_000 / HOUSE_INTERVAL_MS);
   const fish = capacityOf(world, player, 'fishery');
   const bread = capacityOf(world, player, 'farm');
@@ -236,6 +282,26 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
     if (has(type) && short(type)) list.push({ kind: 'grow', type, why: RECIPES[type].output });
   }
 
+  // Needs (1.3): makers for what the houses drink and read, a market for houses that lack one.
+  for (const [type, resource, level] of [
+    ['orchard', 'cider', 3],
+    ['joinery', 'furniture', 5],
+    ['bookbindery', 'books', 5],
+  ] as const) {
+    if (buildLock(world, player, type)) continue;
+    const wanted = houses.some((h) => h.level >= level - 1);
+    if (!wanted) continue;
+    // The first one before any house needs it (houses wait for it to move up), more as they use it.
+    if (!has(type)) list.push({ kind: 'build', type, why: resource });
+    else if (capacityOf(world, player, type) < needDemand(houses, resource)) list.push({ kind: 'grow', type, why: resource });
+  }
+  if (!buildLock(world, player, 'market') && houses.some((h) => h.missing?.includes('market') || (h.level >= 2 && !marketInReach(world, player.id, h.x, h.y)))) {
+    list.push({ kind: 'build', type: 'market', why: 'needs' });
+  }
+  for (const type of ['sawmill', 'smithy', 'papermill'] as const) {
+    if (has(type) && (has('joinery') || has('bookbindery')) && short(type)) list.push({ kind: 'grow', type, why: RECIPES[type].output });
+  }
+
   // A trade post: the harbor if the coast allows, else the caravan post.
   if (!harborOf(world, player.id) && !caravanOf(world, player.id)) {
     if (!buildLock(world, player, 'harbor')) list.push({ kind: 'build', type: 'harbor', why: 'trade' });
@@ -245,7 +311,7 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Grow: more beds once few are free and the food for all of them is there, so several
   // houses fill at the same time (each gains one resident per meal).
   const residents = houses.reduce((n, h) => n + h.residents, 0);
-  if (beds - residents < Math.max(10, residents / 5) && food >= fed) list.push({ kind: 'grow', type: 'house', why: 'residents' });
+  if (growingBeds - residents < Math.max(10, residents / 5) && food >= fed) list.push({ kind: 'grow', type: 'house', why: 'residents' });
   return list;
 }
 
@@ -292,7 +358,7 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
   const target =
     wish.kind === 'grow'
       ? own(world, player, wish.type)
-          .filter((b) => upgradeLock(player, b) === undefined)
+          .filter((b) => upgradeLock(player, b) === undefined && (b.type !== 'house' || needsReady(world, player, b.level + 1)))
           .sort((a, b) => a.level - b.level || a.id - b.id)[0]
       : undefined;
   const options: { cost: Cost; run: () => Outcome }[] = [];
@@ -332,6 +398,25 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
 }
 
 /** Once there is a trade post, surplus near the storage limit is sold to the trader. */
+/** Money the bot keeps; above it, it buys what its building materials are made of. */
+const MONEY_KEPT = 3000;
+
+/**
+ * While the trader is docked, spare money buys wood, boards and paper (what the needs
+ * workshops and upgrades compete for), up to the free storage.
+ */
+function buyWithSpareMoney(world: World, player: Player): void {
+  const trader = player.trader;
+  if (!trader) return;
+  for (const resource of ['wood', 'boards', 'paper'] as const) {
+    const price = TRADE_GOODS[resource]?.buy;
+    if (!price) continue;
+    const room = storageCapacity(world, player.id) - player.stock[resource];
+    const amount = Math.min(trader.stock[resource] ?? 0, room, Math.floor((player.stock.money - MONEY_KEPT) / price));
+    if (amount > 0) trade(world, player.id, resource, amount);
+  }
+}
+
 function keepTrading(world: World, player: Player): void {
   if (!harborOf(world, player.id) && !caravanOf(world, player.id)) return;
   const keep = Math.floor(storageCapacity(world, player.id) * 0.8);
@@ -485,6 +570,21 @@ function findSpot(world: World, bot: Bot, type: BuildingType, why = ''): [number
     }
     // Without forest in reach it would only gather slowly: better grow the territory to a forest.
     return bestWood >= MIN_WOOD_IN_REACH ? best : undefined;
+  }
+  if (type === 'market') {
+    let best: [number, number] | undefined;
+    let most = 0;
+    let seen = 0;
+    for (const [x, y] of spots) {
+      if (!fits(x, y)) continue;
+      const served = marketReach(world, bot.playerId, x, y).houses.filter((h) => !marketInReach(world, bot.playerId, h.x, h.y)).length;
+      if (served > most) {
+        most = served;
+        best = [x, y];
+      }
+      if (++seen >= 400) break;
+    }
+    return best;
   }
   let fallback: [number, number] | undefined;
   for (const [x, y] of spots) {

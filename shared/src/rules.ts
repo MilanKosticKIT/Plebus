@@ -1,5 +1,8 @@
 import {
   BOTH_FOODS_MULTIPLIER,
+  HOUSE_NEEDS,
+  MARKET_RADIUS,
+  TAX_PER_RESIDENT,
   CARAVAN_LEVELS,
   EMPTY_STOCK,
   FOOTPRINT,
@@ -7,7 +10,6 @@ import {
   FOOD_PER_RESIDENT,
   HOUSE_INTERVAL_MS,
   LIBRARY_RESIDENTS,
-  MONEY_PER_RESIDENT,
   MAP_SIZES,
   PLANTING_COST,
   UPKEEP_INTERVAL_MS,
@@ -502,9 +504,9 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
     world.buildings.push({ ...base, type, residents: 1, timerMs: 0, lastMeal: 'none' });
   } else if (type === 'warehouse') {
     world.buildings.push(main ? { ...base, type, main } : { ...base, type });
-  } else if (type === 'library') {
+  } else if (type === 'library' || type === 'market') {
     world.buildings.push({ ...base, type });
-    player.libraryLevel = Math.max(player.libraryLevel, 1);
+    if (type === 'library') player.libraryLevel = Math.max(player.libraryLevel, 1);
   } else if (type === 'harbor' || type === 'caravan') {
     // The first trade post brings the trader; the first one built is the route.
     if (!tradePostOf(world, playerId, type === 'harbor' ? 'caravan' : 'harbor')) player.route = type;
@@ -813,14 +815,70 @@ function runTrader(world: World, player: Player, dt: number): void {
   }
 }
 
+/** Whether one of the owner's markets serves a house at (x, y). */
+export function marketInReach(world: World, owner: string, x: number, y: number): boolean {
+  return world.buildings.some((b) => b.type === 'market' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= MARKET_RADIUS);
+}
+
+/** What a market at (x, y) would serve: the cells of its reach and the owner's houses in it. */
+export function marketReach(world: World, owner: string, x: number, y: number): { cells: number[]; houses: House[] } {
+  const cells: number[] = [];
+  const r = Math.floor(MARKET_RADIUS);
+  for (let cy = y - r; cy <= y + r + 1; cy++) {
+    for (let cx = x - r; cx <= x + r + 1; cx++) {
+      if (cx >= 0 && cy >= 0 && cx < world.width && cy < world.height && Math.hypot(cx - x - 0.5, cy - y - 0.5) <= MARKET_RADIUS) cells.push(cy * world.width + cx);
+    }
+  }
+  const houses = world.buildings.filter((b): b is House => b.type === 'house' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= MARKET_RADIUS);
+  return { cells, houses };
+}
+
+/**
+ * Checks the needs of a fed house level by level (HOUSE_NEEDS) and uses up the goods of every
+ * level that is met in full. Returns the highest level met; notes what the next one lacks.
+ */
+function meetNeeds(world: World, player: Player, house: House, bothKinds: boolean): number {
+  let met = Math.min(house.level, 2);
+  delete house.missing;
+  for (let level = 3; level <= house.level; level++) {
+    const need = HOUSE_NEEDS[level];
+    if (need) {
+      const missing: string[] = [];
+      if (need.bothFoods && !bothKinds) missing.push('fish and bread');
+      if (need.market && !marketInReach(world, house.owner, house.x, house.y)) missing.push('market');
+      const take: [Resource, number, number][] = [];
+      for (const [resource, rate] of Object.entries(need.goods) as [Resource, number][]) {
+        const due = house.residents * rate + (house.goodsOwed?.[resource] ?? 0);
+        const whole = Math.floor(due);
+        // Some in store, even when this meal's share is still below one unit.
+        if (player.stock[resource] < Math.max(whole, 1)) missing.push(resource);
+        else take.push([resource, whole, due - whole]);
+      }
+      if (missing.length) {
+        house.missing = missing;
+        break;
+      }
+      for (const [resource, whole, rest] of take) {
+        player.stock[resource] -= whole;
+        (house.goodsOwed ??= {})[resource] = rest;
+      }
+    }
+    met = level;
+  }
+  house.needsMet = met;
+  return met;
+}
+
 /**
  * Every interval each resident eats FOOD_PER_RESIDENT (fish and bread split
  * evenly, an odd unit alternating between them; fractions are carried to the
- * next meal) and pays money; with both kinds the house pays 1.5x. A fed house
- * gains a resident up to its capacity. If there is not enough food for the
- * meal, nothing is eaten, no money is paid and nobody moves in.
+ * next meal). Then the needs of the house's level are checked (meetNeeds): the
+ * house pays the tax of the highest level met (1.5x with both foods up to level
+ * 2) and gains a resident up to its capacity only when all its needs are met.
+ * If there is not enough food for the meal, nothing is eaten, no money is paid
+ * and nobody moves in.
  */
-function feedHouse(player: Player, house: House): void {
+function feedHouse(world: World, player: Player, house: House): void {
   const n = house.residents;
   const { fish, bread } = player.stock;
   const due = n * FOOD_PER_RESIDENT + (house.foodOwed ?? 0);
@@ -844,15 +902,21 @@ function feedHouse(player: Player, house: House): void {
   // Both kinds: the house got its even share of each (with one unit or none, both had to be in store).
   const bothKinds = fish > 0 && bread > 0 && fishEaten === fishWanted;
   house.lastMeal = bothKinds ? 'both-kinds' : 'one-kind';
-  player.stock.money += n * MONEY_PER_RESIDENT * (bothKinds ? BOTH_FOODS_MULTIPLIER : 1);
-  if (n < houseCapacity(house.level)) house.residents++;
+  const met = meetNeeds(world, player, house, bothKinds);
+  player.stock.money += n * houseTax(met, bothKinds);
+  if (met >= house.level && n < houseCapacity(house.level)) house.residents++;
 }
 
-function runHouse(player: Player, house: House, dt: number): void {
+/** Money per resident per meal for a house whose needs are met up to this level. */
+export function houseTax(met: number, bothKinds: boolean): number {
+  return (TAX_PER_RESIDENT[met] ?? 0) * (met <= 2 && bothKinds ? BOTH_FOODS_MULTIPLIER : 1);
+}
+
+function runHouse(world: World, player: Player, house: House, dt: number): void {
   house.timerMs += dt;
   while (house.timerMs >= HOUSE_INTERVAL_MS) {
     house.timerMs -= HOUSE_INTERVAL_MS;
-    feedHouse(player, house);
+    feedHouse(world, player, house);
   }
 }
 
@@ -884,7 +948,7 @@ export function advance(world: World, dt: number): void {
   // Feeding the residents comes first.
   for (const b of world.buildings) {
     const player = players.get(b.owner);
-    if (player && b.type === 'house') runHouse(player, b, dt);
+    if (player && b.type === 'house') runHouse(world, player, b, dt);
   }
   world.upkeepMs = (world.upkeepMs ?? 0) + dt;
   while (world.upkeepMs >= UPKEEP_INTERVAL_MS) {

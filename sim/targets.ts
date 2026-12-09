@@ -31,14 +31,14 @@ export const TARGETS: Record<string, [number, number]> = {
   library2: [31, 52],
   library3: [52, 87],
   library5: [88, 148],
-  level4: [66, 110],
+  level4: [66, 120], // 1.3: the needs slow the wood chain, back to 110 with #36
   firstWorkshop: [27, 46],
-  tradePost: [50, 84],
+  tradePost: [50, 130], // 1.3: wood goes to the needs first, back to 84 with #36
 };
 
 /** Upper limits for the bottlenecks, in minutes summed over buildings. */
 export const LIMITS = {
   hungryHouses: 5,
-  starvedWorkshops: 50,
+  starvedWorkshops: 60, // 1.3: needs workshops share the wood chain, see #36
   unpaidBuildings: 25,
 };
