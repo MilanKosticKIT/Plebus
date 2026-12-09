@@ -15,6 +15,9 @@ Balancing of the wood chain (#36).
   boards, which is every upgrade from level 2. Building costs stay.
 - The bot plants trees around woodcutters running out of forest, and builds a woodcutter on open
   land to plant its own forest when no forest is in reach.
+- Top bar (#32): a good appears once you have it or one of your buildings makes it, in groups
+  (food, building materials, luxury goods). On a phone each group is one chip that opens on a tap
+  and turns red when one of its goods is full.
 - Simulator: 500 residents after 98–113 min (1.3.0: 98–136), patricians after 143–163 (151–190),
   trade post back within its range. Money still runs ahead of the residents (#36).
 
