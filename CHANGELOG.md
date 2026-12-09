@@ -5,6 +5,19 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.3.1 – unreleased
+
+Balancing of the wood chain (#36).
+
+- Woodcutters: up to 3 + 5 per library level (28 at library 5, was 13). Quarries: 3 + 1 per
+  library level (8 at library 5, was 13).
+- Upgrades cost a third less stone (3 instead of 5 per upgrade) and half the wood when they take
+  boards, which is every upgrade from level 2. Building costs stay.
+- The bot plants trees around woodcutters running out of forest, and builds a woodcutter on open
+  land to plant its own forest when no forest is in reach.
+- Simulator: 500 residents after 98–113 min (1.3.0: 98–136), patricians after 143–163 (151–190),
+  trade post back within its range. Money still runs ahead of the residents (#36).
+
 ## 1.3.0 – 2026-12-08
 
 Citizens and patricians (#30): from level 3 houses have needs.
