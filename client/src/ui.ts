@@ -80,17 +80,34 @@ export function costHtml(cost: Cost, stock?: Stock): string {
 export const canAfford = (cost: Cost, stock: Stock) => (Object.entries(cost) as [Resource, number][]).every(([r, n]) => stock[r] >= n);
 
 /** The goods a player sees: the basic ones, and the others once owned or within reach (research, trade). */
-export function visibleGoods(player: Player, harborLevel = 0): Resource[] {
-  // harborLevel: the trade posts' reach in harbor levels (a caravan post trades like a harbor one level up).
-  const reachable = new Set<Resource>();
-  for (const tech of player.research) {
-    const unlocks = TECHS[tech].unlocks;
-    if ('building' in unlocks && isProducerType(unlocks.building)) reachable.add(RECIPES[unlocks.building].output);
-  }
-  for (const [r, good] of Object.entries(TRADE_GOODS) as [Resource, { harbor: number }][]) {
-    if (good.harbor <= harborLevel) reachable.add(r);
-  }
-  return RESOURCES.filter((r) => BASIC_RESOURCES.includes(r) || player.stock[r] > 0 || reachable.has(r));
+/**
+ * Goods worth showing: the basic ones, what the player has in store and what their buildings
+ * make (`made`). A good appears once you have it or make it (#32).
+ */
+export function visibleGoods(player: Player, made: ReadonlySet<Resource> = new Set()): Resource[] {
+  return RESOURCES.filter((r) => BASIC_RESOURCES.includes(r) || player.stock[r] > 0 || made.has(r));
+}
+
+/** The top bar's groups; on a phone each folds into one chip that opens on a tap. */
+export const GOOD_GROUPS: { id: string; name: string; goods: readonly Resource[] }[] = [
+  { id: 'food', name: 'Food', goods: ['fish', 'bread'] },
+  { id: 'materials', name: 'Building materials', goods: ['wood', 'stone', 'boards', 'iron', 'nails', 'paper', 'tiles', 'glass', 'windows'] },
+  { id: 'luxury', name: 'Luxury goods', goods: ['cider', 'furniture', 'books'] },
+];
+
+/** Groups opened on a phone; kept across the top bar's redraws. */
+const openGroups = new Set<string>();
+
+/** Opens and closes the top bar's groups on a phone (one listener, the chips are redrawn). */
+export function bindGoodGroups(): void {
+  $('resources').addEventListener('click', (e) => {
+    const head = (e.target as Element).closest<HTMLElement>('[data-group-toggle]');
+    if (!head) return;
+    const id = head.dataset.groupToggle!;
+    if (!openGroups.delete(id)) openGroups.add(id);
+    head.parentElement?.classList.toggle('open', openGroups.has(id));
+    head.setAttribute('aria-expanded', String(openGroups.has(id)));
+  });
 }
 
 const isProducerType = (type: BuildingType): type is ProducerType => Object.hasOwn(RECIPES, type);
@@ -102,14 +119,15 @@ export function renderTopBar(
   capacity: number,
   peopleOf: (playerId: string) => number,
   settings: GameSettings,
-  harborLevel: number,
+  made: ReadonlySet<Resource>,
 ): void {
   const people = peopleOf(me.id);
   setHtml(
     $('me'),
     `<button type="button" class="player" data-player="${me.id}" title="Your statistics"><span class="dot" style="background:${me.color}"></span>${escapeHtml(me.name)}</button>`,
   );
-  const resources = visibleGoods(me, harborLevel).map((r) => {
+  const shown = new Set(visibleGoods(me, made));
+  const chip = (r: Resource) => {
     const n = me.stock[r];
     if (r === 'money') {
       const goal = settings.goldGoal ? `<span class="cap">/ ${settings.goldGoal / 1000}k</span>` : '';
@@ -118,7 +136,15 @@ export function renderTopBar(
     }
     const full = n >= capacity ? ' full' : '';
     return `<div class="res${full}" title="${RESOURCE_NAMES[r]}">${RESOURCE_ICONS[r]}<b>${n}</b><span class="cap">/ ${capacity}</span></div>`;
+  };
+  const groups = GOOD_GROUPS.map((g) => {
+    const goods = g.goods.filter((r) => shown.has(r));
+    if (!goods.length) return '';
+    const full = goods.some((r) => me.stock[r] >= capacity) ? ' full' : '';
+    const head = `<button type="button" class="res res-head${full}" data-group-toggle="${g.id}" title="${g.name}" aria-expanded="${openGroups.has(g.id)}">${RESOURCE_ICONS[goods[0]!]}<b>${goods.length}</b><span class="cap">${g.name.split(' ')[0]}</span></button>`;
+    return `<div class="res-group${openGroups.has(g.id) ? ' open' : ''}" data-group="${g.id}">${head}${goods.map(chip).join('')}</div>`;
   }).join('');
+  const resources = chip('money') + groups;
   const peopleGoal = settings.peopleGoal ? `<span class="cap">/ ${settings.peopleGoal}</span>` : '';
   const peopleTitle = settings.peopleGoal ? `Residents (victory at ${settings.peopleGoal})` : 'Residents';
   setHtml($('resources'), `${resources}<div class="res" title="${peopleTitle}">${PEOPLE_ICON}<b>${people}</b>${peopleGoal}</div>`);

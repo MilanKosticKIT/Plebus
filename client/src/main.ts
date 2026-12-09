@@ -14,6 +14,9 @@ import {
   caravanOf,
   caravanTradesLike,
   harborOf,
+  isProducer,
+  RECIPES,
+  type Producer,
   isPlanting,
   libraryOf,
   reforestLock,
@@ -69,6 +72,7 @@ import {
   renderPanel,
   renderStats,
   renderTopBar,
+  bindGoodGroups,
   setHtml,
   showTip,
   tickPanel,
@@ -467,11 +471,8 @@ function render(): void {
   const player = me();
   if (!player || screen !== 'game') return;
   const capacity = storageCapacity(world, player.id);
-  const harbor = harborOf(world, player.id);
-  const caravan = caravanOf(world, player.id);
-  // How far trade reaches, in harbor levels: a caravan post trades like a harbor one level up.
-  const tradeReach = Math.max(harbor?.level ?? 0, caravan ? caravanTradesLike(caravan.level) : 0);
-  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, tradeReach);
+  const made = new Set(world.buildings.filter((b) => b.owner === player.id && isProducer(b)).map((b) => RECIPES[(b as Producer).type].output));
+  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, made);
   updateBuildBar(
     player.stock,
     placing,
@@ -928,6 +929,8 @@ helpFrame.addEventListener('load', () => {
     if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.value)) closeHelp();
   });
 });
+bindGoodGroups();
+
 window.addEventListener('keydown', (e) => {
   if (helpOpen() && e.key === 'Escape') {
     e.stopImmediatePropagation();
