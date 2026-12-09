@@ -28,6 +28,10 @@ Balancing of the wood chain (#36).
   run adds it (3 seeds, `sim-report/duel/`).
 - Simulator: 500 residents after 98–113 min (1.3.0: 98–136), patricians after 143–163 (151–190),
   trade post back within its range. Money still runs ahead of the residents (#36).
+- Fixes: on a phone an open goods group no longer slides under its neighbours in the top bar;
+  long cost rows in the build menu wrap instead of running past the card. The iron mine moved
+  to the raw materials.
+
 
 ## 1.3.0 – 2026-12-08
 

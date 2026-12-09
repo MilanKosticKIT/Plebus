@@ -166,8 +166,8 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   {
     id: 'raw',
     name: 'Raw materials',
-    types: ['woodcutter', 'quarry'],
-    about: 'Wood and stone build and upgrade everything. A producer waits while your storage is full.',
+    types: ['woodcutter', 'quarry', 'mine'],
+    about: 'Wood and stone build and upgrade everything; iron from ore veins goes into nails and windows. A producer waits while your storage is full.',
   },
   {
     id: 'food',
@@ -190,7 +190,7 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   {
     id: 'workshops',
     name: 'Workshops',
-    types: ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks', 'joinery', 'bookbindery'],
+    types: ['sawmill', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks', 'joinery', 'bookbindery'],
     about: 'Workshops turn goods into building materials. Research each one in the library first; a workshop waits while an ingredient is missing.',
   },
   {

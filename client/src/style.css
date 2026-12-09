@@ -1359,6 +1359,8 @@ button.chip.active {
   .res-group {
     padding-left: 0;
     border-left: 0;
+    /* Never shrink in the scrolling row: an open group would spill under its neighbours. */
+    flex: none;
   }
 
   .res-head {
@@ -1462,10 +1464,11 @@ button.chip.active {
     display: none;
   }
 
-  /* Costs on one line, so all cards are the same height. */
+  /* Long costs (five or six goods) wrap onto a second line instead of running past the card;
+     the cards of a row stretch to the same height. */
   .card-btn .cost {
-    flex-wrap: nowrap;
-    gap: 3px;
+    flex-wrap: wrap;
+    gap: 1px 4px;
     font-size: 10px;
   }
 
