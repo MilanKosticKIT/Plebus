@@ -7,16 +7,16 @@
 set -eu
 
 out=sim-report
-mkdir -p "$out" previous
+mkdir -p "$out/duel" previous/duel
 api="$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/$out"
 fetch() {
   wget -q --header "JOB-TOKEN: $CI_JOB_TOKEN" -O "previous/$1" "$api/$1?job=$CI_JOB_NAME" || rm -f "previous/$1"
 }
-for f in commit.txt medians.json summary.md compare.md; do fetch "$f"; done
+for f in commit.txt medians.json summary.md compare.md duel/medians.json duel/summary.md duel/compare.md; do fetch "$f"; done
 
 if [ -f previous/commit.txt ] && [ "$(cat previous/commit.txt)" = "$CI_COMMIT_SHA" ]; then
   echo "develop is still at $CI_COMMIT_SHORT_SHA, measured last night: no run."
-  cp previous/* "$out/"
+  cp -R previous/* "$out/"
   exit 0
 fi
 
@@ -28,4 +28,14 @@ if [ -f previous/medians.json ]; then
     "$(cut -c1-8 previous/commit.txt)" "$CI_COMMIT_SHORT_SHA" | tee "$out/compare.md"
 else
   echo "First night: nothing to compare with." | tee "$out/compare.md"
+fi
+
+# Two bots on one map (#31): who gets the ore veins, does one block the other.
+# Three seeds keep the job short; the games take twice as long with two bots.
+node --disable-warning=ExperimentalWarning sim/cli.ts --bots 2 --seeds 1-3 --minutes 180 --workers 4 --out "$out/duel"
+if [ -f previous/duel/medians.json ]; then
+  node --disable-warning=ExperimentalWarning sim/compare.ts previous/duel/medians.json "$out/duel/medians.json" \
+    "$(cut -c1-8 previous/commit.txt)" "$CI_COMMIT_SHORT_SHA" | tee "$out/duel/compare.md"
+else
+  echo "First night with two bots: nothing to compare with." | tee "$out/duel/compare.md"
 fi
