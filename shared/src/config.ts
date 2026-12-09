@@ -103,8 +103,8 @@ export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
  */
 export const HOUSE_NEEDS: Record<number, { goods: Partial<Record<Resource, number>>; bothFoods?: boolean; market?: boolean; chapel?: boolean }> = {
   3: { goods: { cider: 0.05 }, bothFoods: true, market: true },
-  // 1.4 (#33): cloth 0.5 per 10 residents a minute and a chapel in reach.
-  4: { goods: { cloth: 0.025 }, chapel: true },
+  // 1.4 (#33): cloth 0.25 per 10 residents a minute and a chapel in reach.
+  4: { goods: { cloth: 0.0125 }, chapel: true },
   5: { goods: { books: 0.0125, furniture: 0.0125 } },
 };
 /** Money per resident per meal by the level whose needs are met (1, 1.5 with both foods, 2, 2.5, 3.5 a minute). */
@@ -208,7 +208,7 @@ export const RECIPES: Record<ProducerType, Recipe> = {
   orchard: { inputs: {}, output: 'cider', amount: 1, seconds: 10 },
   joinery: { inputs: { boards: 2, nails: 1 }, output: 'furniture', amount: 1, seconds: 15 },
   bookbindery: { inputs: { paper: 2 }, output: 'books', amount: 1, seconds: 15 },
-  sheepfarm: { inputs: {}, output: 'wool', amount: 1, seconds: 12 },
+  sheepfarm: { inputs: {}, output: 'wool', amount: 1, seconds: 8 },
   weavery: { inputs: { wool: 2 }, output: 'cloth', amount: 1, seconds: 15 },
 };
 

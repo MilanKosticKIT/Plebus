@@ -173,10 +173,10 @@ describe('wool, cloth and chapel (#33)', () => {
     expect(build(world, 'p1', 'weavery', 8, 4)).toEqual({ ok: true });
     expect(build(world, 'p1', 'chapel', 4, 3)).toEqual({ ok: true });
     expect(world.buildings.find((b) => b.type === 'chapel')).not.toHaveProperty('progressMs');
-    // Two wool after 24 s; the weaving mill, ready since 15 s, takes them at once.
+    // A wool every 8 s: the weaving mill takes two at 16 s, the third waits.
     advance(world, 24_000);
     expect(player.stock.cloth).toBe(1);
-    expect(player.stock.wool).toBe(0);
+    expect(player.stock.wool).toBe(1);
   });
 });
 
@@ -225,7 +225,7 @@ describe('needs (1.3)', () => {
     advance(world, 30_000);
     expect(house.needsMet).toBe(4);
     expect(house.residents).toBe(21);
-    expect(player.stock.cloth).toBe(5); // 20 × 0.025 = 0.5: carried to the next meal
+    expect(player.stock.cloth).toBe(5); // 20 × 0.0125 = 0.25: carried to the next meal
   });
 
   it('a level 5 house also wants books and furniture', () => {
