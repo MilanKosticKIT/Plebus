@@ -33,6 +33,7 @@ import {
   placementHints,
   woodcutterForecast,
   marketReach,
+  ironInReach,
   footprintCells,
   SLOW_GATHER_MS,
   costFor,
@@ -195,7 +196,7 @@ const scene = await Scene.create($('stage'), {
       const check = canPlace(placing, x, y);
       const player = me();
       const main = placing === 'warehouse' && player && needsMainBase(player);
-      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' ? marketText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
+      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' ? marketText(x, y) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
       return showTip(check.ok ? forecast : check.error, clientX, clientY);
     }
     if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
@@ -244,6 +245,8 @@ function cellTip(x: number, y: number): string | undefined {
   if (terrain === 'shallow') return 'Shallow water';
   if (terrain === 'ocean') return 'Deep water';
   const cell = y * world.width + x;
+  const ore = world.ore?.[cell];
+  if (ore !== undefined) return ore > 0 ? `Ore vein · ${ore} iron left` : 'Ore vein · empty';
   const entry = world.forest[cell];
   if (entry?.plantMs !== undefined) return `Seedlings · young forest in ${Math.ceil(entry.plantMs / 1000)} s`;
   const wood = woodAt(world, cell);
@@ -443,7 +446,7 @@ function renderConfirm(): void {
   const player = me();
   const mainBase = placing === 'warehouse' && !!player && needsMainBase(player);
   text.textContent = check.ok
-    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'market' ? ` ${marketText(pending.x, pending.y)}` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
+    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'market' ? ` ${marketText(pending.x, pending.y)}` : placing === 'mine' ? ` ${ironInReach(world, pending.x, pending.y)} iron in reach.` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
     : check.error;
   text.classList.toggle('status-bad', !check.ok);
   $<HTMLButtonElement>('confirm-build').disabled = !check.ok;
@@ -534,9 +537,11 @@ function onMessage(msg: ServerMessage): void {
       world.buildings = msg.buildings;
       world.winner = msg.winner;
       world.forest = msg.forest ?? {};
+      world.ore = msg.ore ?? {};
       world.upkeepMs = msg.upkeepMs;
       nerdMessage(lastMessageSize);
       scene.setForest(world.forest);
+      scene.setOre(world.ore);
       receivedAt = performance.now();
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);

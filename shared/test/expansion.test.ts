@@ -231,11 +231,29 @@ describe('workshops', () => {
     expect(economy(world, 'p1').flows.wood.consumed).toBe(15);
   });
 
-  it('needs mountains next to an iron mine', () => {
-    const { world } = withLibrary(3);
+  it('needs an ore vein next to an iron mine and digs it out', () => {
+    const { world, player } = withLibrary(3);
     research(world, 'p1', 'mine');
-    expect(build(world, 'p1', 'mine', 6, 3)).toEqual({ ok: false, error: 'An iron mine must touch mountains' });
+    world.ore = { [world.width]: 2 }; // a vein at (0, 1) with 2 iron
+    expect(build(world, 'p1', 'mine', 6, 3)).toEqual({ ok: false, error: 'An iron mine must touch an ore vein with iron left' });
+    expect(build(world, 'p1', 'mine', 2, 0)).toEqual({ ok: false, error: 'An iron mine must touch an ore vein with iron left' }); // mountains (1, 0) and (1, 1), no vein
     expect(build(world, 'p1', 'mine', 0, 2)).toEqual({ ok: true });
+    const mine = world.buildings.find((b) => b.type === 'mine') as Producer;
+    const iron = player.stock.iron;
+    advance(world, 12_000 * 3);
+    expect(player.stock.iron).toBe(iron + 2);
+    expect(world.ore[world.width]).toBe(0); // empty, still a vein
+    expect(mine.noOre).toBe(true);
+    expect(economy(world, 'p1').flows.iron.produced).toBe(0);
+  });
+
+  it('gives old saves their ore veins and a vein next to every mine', () => {
+    const { world } = withLibrary(3);
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'mine', x: 0, y: 2, level: 1, paused: false, progressMs: 0, blocked: false } as Producer);
+    delete world.ore;
+    upgradeSavedWorld(world);
+    expect(world.ore).toBeDefined();
+    expect([world.width, world.width + 1].some((c) => (world.ore![c] ?? 0) > 0)).toBe(true);
   });
 });
 

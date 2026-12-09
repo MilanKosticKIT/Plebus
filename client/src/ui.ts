@@ -9,6 +9,7 @@ import {
   CARAVAN_LEVELS,
   LIBRARY_RESIDENTS,
   HOUSE_NEEDS,
+  ironInReach,
   houseTax,
   SLOW_GATHER_MS,
   SUSTAINABLE_WOOD_LEFT,
@@ -200,7 +201,7 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   },
 ];
 
-const NEEDS: Partial<Record<string, string>> = { mountain: 'Next to mountains', water: 'Next to water' };
+const NEEDS: Partial<Record<string, string>> = { mountain: 'Next to mountains', water: 'Next to water', ore: 'Next to an ore vein' };
 const needsOf = (type: BuildingType) => (type === 'harbor' ? 'On the shore' : NEEDS[REQUIRED_NEIGHBOR[type] ?? '']);
 
 /** Building pictures as data URLs, made once by the scene (createBuildBar). */
@@ -587,6 +588,8 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       ? UNPAID
       : b.blocked
       ? '<span class="status-bad">Storage full</span>'
+      : b.noOre
+      ? '<span class="status-bad">Ore veins empty: build a mine at another vein</span>'
       : b.starved
         ? `<span class="status-bad">Waiting for ${missing.join(' and ') || 'ingredients'}</span>`
         : '<span class="status-good">Working</span>';
@@ -595,6 +598,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     ['Produces', `<span class="goods">${inputs}${recipe.amount > 1 ? `<b>${recipe.amount}</b>` : ''}${RESOURCE_ICONS[recipe.output]}</span> / ${productionMs(b.type, b.level) / 1000} s`],
     ['Status', status],
   ];
+  if (b.type === 'mine') rows.splice(1, 0, ['Ore in reach', `${ironInReach(world, b.x, b.y)} ${RESOURCE_ICONS.iron} left in its veins`]);
   if (inputs) rows.push(['Priority', b.priority ? '<span class="status-good">First for its ingredients</span>' : 'Takes turns with the others']);
   return rows;
 }

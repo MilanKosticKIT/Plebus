@@ -8,6 +8,7 @@ import type {
   GameSettings,
   Improvement,
   MapSize,
+  MapType,
   ProducerType,
   Resource,
   Speed,
@@ -208,11 +209,24 @@ export function productionMs(type: ProducerType, level: number): number {
 }
 
 /** A building of this type must share an edge with at least one matching cell. */
-export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water'>> = {
+export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water' | 'ore'>> = {
   quarry: 'mountain',
-  mine: 'mountain',
+  mine: 'ore',
   fishery: 'water',
 };
+
+// --- Ore (1.3, #31) ---------------------------------------------------------------------
+
+/**
+ * Iron is finite: the map has a few ore veins (mountain cells next to land) with a supply each.
+ * A mine must touch a vein and digs it out, one iron per batch; an empty vein stays visible.
+ * Islands have little ore, so iron comes from the trader there. Stone stays endless.
+ */
+export const ORE_VEINS: Record<MapType, [number, number]> = { island: [2, 3], coast: [3, 5], lakes: [3, 5], land: [4, 6] };
+/** Iron per vein, from–to (in steps of 10). */
+export const ORE_PER_VEIN: [number, number] = [200, 400];
+/** Fewest cells between two veins. */
+export const ORE_SPACING = 6;
 
 // --- Forestry -------------------------------------------------------------------------
 

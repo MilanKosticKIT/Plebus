@@ -63,6 +63,8 @@ import {
   type ProducerType,
   RECIPES,
   REQUIRED_NEIGHBOR,
+  ORE_PER_VEIN,
+  ORE_VEINS,
   RESOURCES,
   RESOURCE_NAMES,
   type Resource,
@@ -297,6 +299,7 @@ function placementOf(type: BuildingType): string {
   const base = `${FOOTPRINT}×${FOOTPRINT} cells on grass or forest`;
   if (next === 'mountain') return `${base}, sharing an edge with a mountain.`;
   if (next === 'water') return `${base}, sharing an edge with water.`;
+  if (next === 'ore') return `${base}, sharing an edge with an ore vein that has iron left: a mountain cell with ore. Every map has a few, ${ORE_PER_VEIN[0]}–${ORE_PER_VEIN[1]} iron each (islands only ${ORE_VEINS.island[0]}–${ORE_VEINS.island[1]} veins). The mine digs them out and stands still once they are empty.`;
   return `${base}.`;
 }
 
