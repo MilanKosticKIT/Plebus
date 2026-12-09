@@ -110,6 +110,8 @@ export interface Bot {
   noSpot: Set<BuildingType>;
   /** Warehouses when noSpot was last cleared: a new one brings new territory to look in. */
   noSpotWarehouses?: number;
+  /** Game time when noSpot was last cleared. */
+  noSpotAt?: number;
   /** The good the bot saved up for in its last turn, if it waited. */
   waitingFor?: Resource;
   /** Turns in a row the bot has been saving up for each good. */
@@ -175,9 +177,12 @@ function libraryReserve(world: World, player: Player): Cost {
 function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: Resource | undefined): string | undefined {
   buyWithSpareMoney(world, player);
   const warehouses = own(world, player, 'warehouse').length;
-  if (bot.noSpotWarehouses !== warehouses) {
+  // Look again with a new warehouse (new land), and every NO_SPOT_RETRY_MS anyway: felled
+  // forest and demolished buildings free cells too.
+  if (bot.noSpotWarehouses !== warehouses || world.time - (bot.noSpotAt ?? 0) >= NO_SPOT_RETRY_MS) {
     bot.noSpot.clear();
     bot.noSpotWarehouses = warehouses;
+    bot.noSpotAt = world.time;
   }
   const list = wishes(world, player, econ);
   // No room left in the territory for something it wants: a warehouse at the edge, first.
@@ -476,6 +481,9 @@ function spotsAround(world: World, bot: Bot): [number, number][] {
   spots.sort((a, b) => d(a) - d(b) || a[1] - b[1] || a[0] - b[0]);
   return (bot.spots = spots);
 }
+
+/** How often the bot looks again for room for buildings it found none for. */
+const NO_SPOT_RETRY_MS = 120_000;
 
 /** A woodcutter needs at least this much wood in reach, else the bot grows its territory to a forest. */
 const MIN_WOOD_IN_REACH = 16;
