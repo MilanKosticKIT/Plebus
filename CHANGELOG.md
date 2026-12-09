@@ -19,7 +19,7 @@ Balancing of the wood chain (#36).
   (food, building materials, luxury goods). On a phone each group is one chip that opens on a tap
   and turns red when one of its goods is full.
 - Ore veins (#31): iron is finite. Every map has a few ore veins on mountain cells next to land
-  (islands 2–3, coast and lakes 3–5, land 4–6), 200–400 iron each. A mine must touch a vein with
+  (islands 2–3, coast and lakes 3–5, land 4–6), 600–1000 iron each. A mine must touch a vein with
   iron left and digs it out; once its veins are empty it stands still. Veins are drawn on the
   map, the tip shows the iron left, placing a mine says how much it reaches. Old saves get their
   veins, and every mine one beside it. Stone stays endless.

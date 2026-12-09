@@ -224,7 +224,7 @@ export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water
  */
 export const ORE_VEINS: Record<MapType, [number, number]> = { island: [2, 3], coast: [3, 5], lakes: [3, 5], land: [4, 6] };
 /** Iron per vein, from–to (in steps of 10). */
-export const ORE_PER_VEIN: [number, number] = [200, 400];
+export const ORE_PER_VEIN: [number, number] = [600, 1000];
 /** Fewest cells between two veins. */
 export const ORE_SPACING = 6;
 
