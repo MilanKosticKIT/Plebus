@@ -174,8 +174,9 @@ export function simulate(options: SimOptions): SimResult {
 
   if (process.env.DEBUG_NEEDS) {
     const levels = world.buildings.filter((b) => b.type === 'house').map((b) => b.level);
-    const count = (t: string) => world.buildings.filter((b) => b.type === t).length;
-    console.error(JSON.stringify({ missingNeeds, houseLevels: levels.join(''), orchard: count('orchard'), market: count('market'), joinery: count('joinery'), bookbindery: count('bookbindery'), stock: world.players[0]?.stock }));
+    const types: Record<string, number> = {};
+    for (const b of world.buildings) types[b.type] = (types[b.type] ?? 0) + 1;
+    console.error(JSON.stringify({ missingNeeds, houseLevels: levels.join(''), types, stock: world.players[0]?.stock }));
   }
   bottlenecks.hungryHouses = round(bottlenecks.hungryHouses);
   bottlenecks.blockedProducers = round(bottlenecks.blockedProducers);

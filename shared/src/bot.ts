@@ -181,7 +181,9 @@ function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: R
   }
   const list = wishes(world, player, econ);
   // No room left in the territory for something it wants: a warehouse at the edge, first.
-  const cramped = [...bot.noSpot].some((t) => t !== 'harbor' && t !== 'caravan' && t !== 'warehouse');
+  // A market or chapel without a spot lacks one near the houses, not land: more territory
+  // does not help (before, every failed try built another warehouse, 70+ per game).
+  const cramped = [...bot.noSpot].some((t) => !['harbor', 'caravan', 'warehouse', 'market', 'chapel'].includes(t));
   if (cramped && !bot.noSpot.has('warehouse')) list.splice(Math.min(list.length, firstWishes(list)), 0, { kind: 'build', type: 'warehouse', why: 'territory' });
   bot.reserve = libraryReserve(world, player);
   // Saving up for too long: make more of that good, right after the town's basics.
