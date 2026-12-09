@@ -299,9 +299,9 @@ export class Scene {
     for (const [cellKey, iron] of Object.entries(ore)) {
       const cell = Number(cellKey);
       const sprite = new Sprite(this.oreArt[iron > 0 ? 0 : 1]![cell % 4]!);
-      // A little larger than the cell, standing on its bottom edge like the other terrain art.
-      sprite.anchor.set(0.5, 163 / 192);
-      sprite.width = sprite.height = TILE * 1.25;
+      // Larger than the cell so it reads on the mountain, standing on its bottom edge.
+      sprite.anchor.set(0.5, 150 / 192); // the rock's foot in the 192 px cell
+      sprite.width = sprite.height = TILE * 2.2;
       sprite.position.set((cell % this.width) * TILE + TILE / 2, Math.floor(cell / this.width) * TILE + TILE * 0.95);
       this.oreLayer.addChild(sprite);
     }
