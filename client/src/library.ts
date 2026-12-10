@@ -23,6 +23,7 @@ import {
   IMPROVEMENT_TEXT,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, RESOURCE_ICONS, RESOURCE_NAMES, TECH_NAMES } from './art.ts';
+import { TECH_GROUPS } from './tech-groups.ts';
 import { canAfford, costHtml, setHtml } from './ui.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -35,11 +36,6 @@ export interface BookIcons {
   caravan: string[];
 }
 
-const WORKSHOP_TECHS: TechId[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
-const HARBOR_TECHS: TechId[] = ['coastalTrade', 'quay', 'storageQuay', 'tradingPost', 'merchantGuild'];
-const CARAVAN_TECHS: TechId[] = ['caravanPost', 'caravanRoutes', 'caravanserai', 'tradeLeague', 'caravanGuild'];
-/** Library level 5: improvements of how buildings work. */
-const IMPROVEMENT_TECHS = (Object.keys(TECHS) as TechId[]).filter((t) => 'improvement' in TECHS[t].unlocks);
 
 let selected: TechId | null = null;
 
@@ -179,16 +175,13 @@ export function renderResearch(world: World, player: Player, library: Building |
     }).join(''),
   );
 
-  const all = [...WORKSHOP_TECHS, ...HARBOR_TECHS, ...CARAVAN_TECHS, ...IMPROVEMENT_TECHS];
+  const all = TECH_GROUPS.flatMap((g) => g.techs);
   if (!selected || !all.includes(selected)) {
     selected = all.find((t) => !player.research.includes(t) && !researchLock(world, player, t)) ?? all.find((t) => !player.research.includes(t)) ?? all[0]!;
   }
   setHtml(
     $('book-list'),
-    `<h3>Workshops</h3><div class="tech-grid">${WORKSHOP_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>
-     <h3>Harbor</h3><div class="tech-grid">${HARBOR_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>
-     <h3>Caravan</h3><div class="tech-grid">${CARAVAN_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>
-     <h3>Improvements</h3><div class="tech-grid">${IMPROVEMENT_TECHS.map((t) => techCard(world, player, t, icons)).join('')}</div>`,
+    TECH_GROUPS.map((g) => `<h3>${g.title}</h3><div class="tech-grid">${g.techs.map((t) => techCard(world, player, t, icons)).join('')}</div>`).join(''),
   );
   setHtml($('book-detail'), `<h4 class="kicker">Selected research</h4>${detailHtml(world, player, selected, icons)}`);
 }
