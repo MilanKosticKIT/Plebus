@@ -71,6 +71,7 @@ export const TECH_NAMES: Record<TechId, string> = {
   forestry: 'Forestry',
   townCharter: 'Town charter',
   landSurvey: 'Land survey',
+  deepMining: 'Deep mining',
   orchard: 'Orchards',
   market: 'Market',
   joinery: 'Joinery',
@@ -89,6 +90,8 @@ export const IMPROVEMENT_TEXT: Record<Improvement, string> = {
   forestry: 'Forest in your woodcutters\' reach grows back twice as fast, and plantings take half the time.',
   townCharter: 'Markets and chapels serve houses 2 cells further away (market 8, chapel 11 cells).',
   landSurvey: 'Warehouses extend your territory further (11 cells instead of 8), and harbor markets and caravan posts extend it too (8 cells).',
+  deepMining:
+    'An iron mine whose ore veins are empty can dig one deeper: the vein gets as much iron as a new one. Costs 1500 money the first time, 1500 more every further time at the same vein.',
 };
 
 /** One line on what each building is for (build menu, encyclopedia). */

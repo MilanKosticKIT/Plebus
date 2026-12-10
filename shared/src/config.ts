@@ -511,6 +511,12 @@ export const TECHS: Record<TechId, Tech> = {
     cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
     unlocks: { improvement: 'landSurvey' },
   },
+  deepMining: {
+    library: 5,
+    requires: 'mine',
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'deepMining' },
+  },
 };
 
 /** The building each improvement is for (research book, encyclopedia). */
@@ -521,7 +527,16 @@ export const IMPROVEMENT_BUILDING: Record<Improvement, BuildingType> = {
   forestry: 'woodcutter',
   townCharter: 'market',
   landSurvey: 'warehouse',
+  deepMining: 'mine',
 };
+
+/**
+ * Deep mining (#61): an iron mine digs an empty ore vein deeper and it gets as much iron as a
+ * new vein (ORE_PER_VEIN). The first time costs this much money, every further time at the
+ * same vein this much more (1500, 3000, 4500 …).
+ */
+export const DEEP_MINING_COST = 1500;
+export const deepMiningCost = (digs: number): number => DEEP_MINING_COST * (digs + 1);
 
 /** Town charter (#59): cells markets and chapels reach further. */
 export const TOWN_CHARTER_BONUS = 2;
