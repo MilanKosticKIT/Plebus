@@ -17,6 +17,10 @@ download. Patch releases (`x.y.z`) are for fixes.
   ("development build on the way to 1.5.0"), and the pipeline tags it and creates a GitLab release
   with this section and the encyclopedia of that build. Every release on main now gets its
   encyclopedia as a download too, patch releases included.
+- Wild patches on the meadow, drawn only: wheat growing wild, flower meadows and pastures with
+  deer and hares, the same on every visit of a map. The game treats them as plain meadow (free to
+  build on); under a building they disappear like trees. With `client/src/assets/medieval-wilds.webp`
+  (4 × 4 cells of 160 px) the patches use painted art, otherwise drawn shapes.
 
 ## 1.4.0 – 2026-12-10
 
