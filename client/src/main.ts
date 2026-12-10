@@ -63,7 +63,7 @@ import {
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES } from './art.ts';
 import { initResearch, renderResearch, type BookIcons } from './library.ts';
-import { initMarket, renderMarket } from './market.ts';
+import { initMarket, renderMarket, showPost } from './market.ts';
 import { Connection, sessions } from './net.ts';
 import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
 import { drawPreview } from './preview.ts';
@@ -865,6 +865,9 @@ function openBook(which: 'research' | 'market'): void {
   setPlacing(null);
   closeBuildMenu();
   closeStats();
+  // From a harbor market or caravan post: that post's market; else whichever has its trader here.
+  const from = selected()?.type;
+  if (which === 'market') showPost(from === 'harbor' || from === 'caravan' ? from : undefined);
   book = which;
   $('research').hidden = which !== 'research';
   $('market').hidden = which !== 'market';
@@ -894,10 +897,10 @@ initResearch(
   renderBook,
 );
 initMarket(
-  (resource, amount) => conn.send({ t: 'trade', resource, amount }),
+  (resource, amount, route) => conn.send({ t: 'trade', resource, amount, route }),
   (rules) => conn.send({ t: 'autoSell', rules }),
-  (route) => conn.send({ t: 'setRoute', route }),
   me,
+  renderBook,
 );
 $('stats-reserves').addEventListener('change', (e) => {
   const input = (e.target as HTMLElement).closest<HTMLInputElement>('[data-reserve]');
@@ -1112,7 +1115,7 @@ $('menu-nerd').addEventListener('click', () => setNerd(!isNerd()));
 setNerd(isNerd());
 
 function frame(): void {
-  tickPanel(selected(), me()?.trader, (performance.now() - receivedAt) * pace());
+  tickPanel(selected(), me()?.traders ?? {}, (performance.now() - receivedAt) * pace());
   nerdFrame();
   if (screen === 'game') renderNerd({ world, player: me(), hover: hoverCell, selected: selected() });
   requestAnimationFrame(frame);

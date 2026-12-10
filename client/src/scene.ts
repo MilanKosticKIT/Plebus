@@ -590,9 +590,9 @@ export class Scene {
         color = b.lastMeal === 'hungry' ? 0xf87171 : b.lastMeal === 'both-kinds' ? 0xfacc15 : 0x4ade80;
         if (b.lastMeal === 'hungry') drawWarning(view.status);
       } else if (b.type === 'harbor' || b.type === 'caravan') {
-        const trader = this.players.get(b.owner)?.trader;
+        const trader = this.players.get(b.owner)?.traders[b.type];
         if (view.ship) view.ship.visible = false;
-        if (!trader || !this.visitsHere(b)) continue;
+        if (!trader) continue;
         fraction = this.animateTrader(b, view, elapsed);
         color = trader.docked ? 0xfacc15 : 0x94a3b8;
       } else if (isProducer(b)) {
@@ -615,20 +615,9 @@ export class Scene {
     }
   }
 
-  /** Whether the owner's trader is at this post, or comes here on its next visit. */
-  private visitsHere(b: Building): boolean {
-    const owner = this.players.get(b.owner);
-    const trader = owner?.trader;
-    if (!owner || !trader) return false;
-    if (trader.docked) return trader.at === b.type;
-    const other = b.type === 'harbor' ? 'caravan' : 'harbor';
-    const otherBuilt = this.buildings.some((x) => x.owner === b.owner && x.type === other);
-    return owner.route === b.type || !otherBuilt;
-  }
-
   /** Shows the ship at the quay, or sailing in shortly before it arrives; returns the bar's fill. */
   private animateTrader(b: Building, view: BuildingView, elapsed: number): number {
-    const trader = this.players.get(b.owner)!.trader!;
+    const trader = this.players.get(b.owner)!.traders[b.type as 'harbor' | 'caravan']!;
     const ship = view.ship;
     const left = trader.timerMs - elapsed;
     if (ship) {

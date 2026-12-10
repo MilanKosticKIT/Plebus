@@ -35,10 +35,9 @@ export type ClientMessage =
   /** Pauses or resumes the game; only its host may (player 1, or the next one online; #49). */
   | { t: 'pauseGame'; paused: boolean }
   | { t: 'research'; tech: TechId }
-  /** Buy from (amount > 0) or sell to (amount < 0) the trader at the own harbor. */
-  | { t: 'trade'; resource: Resource; amount: number }
+  /** Buy from (amount > 0) or sell to (amount < 0) the trader at the own harbor market or caravan post. */
+  | { t: 'trade'; resource: Resource; amount: number; route?: TradeRoute }
   | { t: 'autoSell'; rules: AutoSell[] }
-  | { t: 'setRoute'; route: TradeRoute }
   /** Stock of a good kept back from workshops, reforesting and auto-sell; 0 removes it. */
   | { t: 'setReserve'; resource: Resource; amount: number }
   | { t: 'priority'; id: number }

@@ -12,6 +12,13 @@ download. Patch releases (`x.y.z`) are for fixes.
   still, everybody can look around but not build, research or trade; the speed can still be set.
   A band shows who paused, the list of running games marks paused games, and the pause survives a
   server restart.
+- Two traders (#52): the harbor market and the caravan post each have their own trader with its
+  own rhythm, stock and budget, so with both posts both get visits; the route choice is gone. The
+  market switches between the two posts and shows where a trader is. Budgets rise strongly with
+  every level: harbor 120 / 180 / 270 / 400 / 600, caravan post 65 / 100 / 150 / 225 / 340 (were
+  up to 255 and 165). Saves keep their trader at its post; the other post gets one of its own.
+- The trade log says how long ago each trade was, in game time ("5 min ago"), instead of the game
+  time since the start (#56).
 
 ## 1.6.1 – 2026-12-10
 

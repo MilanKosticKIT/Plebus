@@ -111,16 +111,22 @@ export function addPlayer(world: World, id: string, name: string, color: string)
     autoSell: [],
     trades: [],
     reserve: {},
-    route: 'harbor',
+    traders: {},
   };
   world.players.push(player);
   return player;
 }
 
 /** Fills in what players of older saves lack: the new goods, research and trade settings. */
-export function upgradeSavedPlayer(player: Player): Player {
+export function upgradeSavedPlayer(saved: Player): Player {
+  const { trader, route, ...player } = saved;
+  const traders: Player['traders'] = { ...player.traders };
+  // Saves from before #52: the one trader stays where it is (or was going next).
+  const at = trader?.at ?? route ?? 'harbor';
+  if (trader && !traders[at]) traders[at] = { ...trader, at };
   return {
     ...player,
+    traders,
     stock: { ...EMPTY_STOCK, ...player.stock },
     research: player.research ?? [],
     libraryLevel: player.libraryLevel ?? 0,
@@ -128,7 +134,6 @@ export function upgradeSavedPlayer(player: Player): Player {
     autoSell: player.autoSell ?? [],
     trades: player.trades ?? [],
     reserve: player.reserve ?? {},
-    route: player.route ?? 'harbor',
   };
 }
 
@@ -176,10 +181,15 @@ export function upgradeSavedWorld(world: World): World {
     if (b.type === 'house') b.residents = Math.min(b.residents, houseCapacity(b.level));
     // Trade posts from before the berths get one on their best side, as far as the map allows.
     if ((b.type === 'harbor' || b.type === 'caravan') && !b.dir) b.dir = savedBerthDir(world, b);
-    if (b.type !== 'harbor' || !b.trader) continue;
+    if (b.type !== 'harbor' && b.type !== 'caravan') continue;
     const owner = world.players.find((p) => p.id === b.owner);
-    if (owner && !owner.trader) owner.trader = { ...b.trader, at: b.trader.docked ? 'harbor' : null };
-    delete b.trader;
+    // Even older saves kept the trader on the harbor itself.
+    if (b.type === 'harbor' && b.trader) {
+      if (owner && !owner.traders.harbor) owner.traders.harbor = { ...b.trader, at: 'harbor' };
+      delete b.trader;
+    }
+    // Every trade post has its own trader (#52): the post the old one did not serve gets one.
+    if (owner) owner.traders[b.type] ??= newTrader(b.type);
   }
   return world;
 }
@@ -413,12 +423,10 @@ export const caravanOf = (world: World, playerId: string) =>
 export const tradePostOf = (world: World, playerId: string, route: TradeRoute) =>
   route === 'harbor' ? harborOf(world, playerId) : caravanOf(world, playerId);
 
-/** Where the next trader visit goes: the chosen route, or the other one if only that is built. */
-export function visitRoute(world: World, player: Player): TradeRoute | undefined {
-  const other: TradeRoute = player.route === 'harbor' ? 'caravan' : 'harbor';
-  if (tradePostOf(world, player.id, player.route)) return player.route;
-  return tradePostOf(world, player.id, other) ? other : undefined;
-}
+export const TRADE_ROUTES: readonly TradeRoute[] = ['harbor', 'caravan'];
+
+/** A trader on its way to a new trade post; the first visit comes soon. */
+export const newTrader = (route: TradeRoute): Trader => ({ docked: false, at: route, timerMs: TRADER_FIRST_VISIT_MS, stock: {}, budget: 0 });
 
 /** Whether a trade post of this level deals in a good. */
 export function tradesIn(route: TradeRoute, level: number, resource: Resource): boolean {
@@ -536,9 +544,8 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
     world.buildings.push({ ...base, type });
     if (type === 'library') player.libraryLevel = Math.max(player.libraryLevel, 1);
   } else if (type === 'harbor' || type === 'caravan') {
-    // The first trade post brings the trader; the first one built is the route.
-    if (!tradePostOf(world, playerId, type === 'harbor' ? 'caravan' : 'harbor')) player.route = type;
-    player.trader ??= { docked: false, at: null, timerMs: TRADER_FIRST_VISIT_MS, stock: {}, budget: 0 };
+    // Every trade post brings its own trader (#52).
+    player.traders[type] ??= newTrader(type);
     world.buildings.push({ ...base, type, dir: berthDir(world, type, x, y) });
   } else {
     world.buildings.push({ ...base, type, paused: false, progressMs: 0, blocked: false });
@@ -575,20 +582,29 @@ export function research(world: World, playerId: string, tech: TechId): Result {
   return OK;
 }
 
-/** The trade post the trader is docked at, if it is still there. */
-function dockedPost(world: World, player: Player): { trader: Trader; post: Harbor | Caravan; route: TradeRoute } | undefined {
-  const trader = player.trader;
-  if (!trader?.docked || !trader.at) return undefined;
-  const post = tradePostOf(world, player.id, trader.at);
-  return post ? { trader, post, route: trader.at } : undefined;
+/** A docked trader and its post: at `route`, or without one the first docked (harbor first). */
+function dockedPost(
+  world: World,
+  player: Player,
+  route?: TradeRoute,
+): { trader: Trader; post: Harbor | Caravan; route: TradeRoute } | undefined {
+  for (const r of route ? [route] : TRADE_ROUTES) {
+    const trader = player.traders[r];
+    const post = tradePostOf(world, player.id, r);
+    if (trader?.docked && post) return { trader, post, route: r };
+  }
+  return undefined;
 }
 
-/** Buys from (amount > 0) or sells to (amount < 0) the trader at the player's harbor or caravan post. */
-export function trade(world: World, playerId: string, resource: Resource, amount: number): Result {
+/**
+ * Buys from (amount > 0) or sells to (amount < 0) the trader at the player's harbor market or
+ * caravan post: at `route`, or without one at whichever has its trader there.
+ */
+export function trade(world: World, playerId: string, resource: Resource, amount: number, at?: TradeRoute): Result {
   const player = findPlayer(world, playerId);
   if (!player) return fail('Unknown player');
   if (!harborOf(world, playerId) && !caravanOf(world, playerId)) return fail('Build a harbor market or caravan post first');
-  const docked = dockedPost(world, player);
+  const docked = dockedPost(world, player, at);
   if (!docked) return fail('The trader is not here');
   const { trader, post, route } = docked;
   const good = TRADE_GOODS[resource];
@@ -627,15 +643,6 @@ export function setAutoSell(world: World, playerId: string, rules: AutoSell[]): 
     seen.add(rule.resource);
   }
   player.autoSell = rules.map(({ resource, keep, max }) => ({ resource, keep, max }));
-  return OK;
-}
-
-/** The next trader visit goes to this route; the visit times stay as they are. */
-export function setRoute(world: World, playerId: string, route: TradeRoute): Result {
-  const player = findPlayer(world, playerId);
-  if (!player) return fail('Unknown player');
-  if (!tradePostOf(world, playerId, route)) return fail(route === 'harbor' ? 'Build a harbor market first' : 'Build a caravan post first');
-  player.route = route;
   return OK;
 }
 
@@ -840,25 +847,25 @@ function autoSell(world: World, player: Player, trader: Trader, route: TradeRout
   }
 }
 
-/** The trader comes and goes on a fixed rhythm; each visit goes to the route chosen at arrival. */
+/** Each trade post's trader comes and goes on its own fixed rhythm (#52). */
 function runTrader(world: World, player: Player, dt: number): void {
-  if (!player.trader) return;
-  player.trader.timerMs -= dt;
-  while (player.trader.timerMs <= 0) {
-    const t: Trader = player.trader;
-    if (t.docked) {
-      player.trader = { docked: false, at: t.at, timerMs: t.timerMs + TRADER_AWAY_MS, stock: {}, budget: 0 };
+  for (const route of TRADE_ROUTES) {
+    let t = player.traders[route];
+    if (!t) continue;
+    const post = tradePostOf(world, player.id, route);
+    // The post was demolished: its trader stays away; a new post brings a new one.
+    if (!post) {
+      delete player.traders[route];
       continue;
     }
-    const route = visitRoute(world, player);
-    const post = route && tradePostOf(world, player.id, route);
-    if (!route || !post) {
-      // Nothing to call at (both posts demolished): try again after the usual time away.
-      player.trader = { ...t, timerMs: t.timerMs + TRADER_AWAY_MS };
-      continue;
+    t.timerMs -= dt;
+    while (t.timerMs <= 0) {
+      t = t.docked
+        ? { docked: false, at: route, timerMs: t.timerMs + TRADER_AWAY_MS, stock: {}, budget: 0 }
+        : { docked: true, at: route, timerMs: t.timerMs + TRADER_DOCKED_MS, ...traderOffer(route, post.level) };
+      player.traders[route] = t;
+      if (t.docked) autoSell(world, player, t, route, post.level);
     }
-    player.trader = { docked: true, at: route, timerMs: t.timerMs + TRADER_DOCKED_MS, ...traderOffer(route, post.level) };
-    autoSell(world, player, player.trader, route, post.level);
   }
 }
 

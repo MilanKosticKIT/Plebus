@@ -194,10 +194,10 @@ export interface Library extends BuildingBase {
   type: 'library';
 }
 
-/** A player's trader: docked at the harbor or caravan post, or away until the next visit. */
+/** A trader of one trade post (#52): docked there, or away until the next visit. */
 export interface Trader {
   docked: boolean;
-  /** Where the trader is docked (or last arrived); null before the first visit. */
+  /** The post it visits. Saves from before #52 may hold null. */
   at?: TradeRoute | null;
   /** Game time until the ship arrives (away) or leaves (docked), in milliseconds. */
   timerMs: number;
@@ -211,7 +211,7 @@ export interface Harbor extends BuildingBase {
   type: 'harbor';
   /** The side of the berth, the 2 × 2 water where the ship lies. */
   dir?: Dir;
-  /** Saves from before the caravan post kept the trader here; now it is Player.trader. */
+  /** Saves from before the caravan post kept the trader here; now it is in Player.traders. */
   trader?: Trader;
 }
 
@@ -282,10 +282,11 @@ export interface Player {
   trades: TradeRecord[];
   /** Stock kept back from workshops, reforesting and auto-sell, per good. */
   reserve: Partial<Record<Resource, number>>;
-  /** The trader, once the player has a harbor market or caravan post. */
+  /** One trader per trade post the player has: harbor market and caravan post each (#52). */
+  traders: Partial<Record<TradeRoute, Trader>>;
+  /** Saves from before #52: the one trader, and where it went next. */
   trader?: Trader;
-  /** Where the next trader visit goes. */
-  route: TradeRoute;
+  route?: TradeRoute;
 }
 
 export type MapType = 'island' | 'coast' | 'lakes' | 'land';

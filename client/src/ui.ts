@@ -28,7 +28,6 @@ import {
   isProducer,
   reachableWood,
   tradesIn,
-  visitRoute,
   levelLimit,
   maxLevel,
   productionMs,
@@ -43,6 +42,7 @@ import {
   type ProducerType,
   type Resource,
   type Stock,
+  type TradeRoute,
   type Trader,
   type World,
   TECHS,
@@ -520,24 +520,22 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     ];
   }
   if (b.type === 'harbor' || b.type === 'caravan') {
-    const trader = owner.trader;
+    // Every trade post has its own trader (#52).
     const route = b.type;
+    const trader = owner.traders[route];
     const goodsHere = (Object.keys(TRADE_GOODS) as Resource[])
       .filter((r) => tradesIn(route, b.level, r))
       .map((r) => RESOURCE_ICONS[r])
       .join('');
-    const here = trader?.docked ? trader.at === route : visitRoute(world, owner) === route;
     const budget = (route === 'harbor' ? HARBOR_LEVELS : CARAVAN_LEVELS)[b.level]!.budget;
     const status = !trader
       ? 'Not yet'
-      : !here
-        ? `<span class="muted">Visits your ${route === 'harbor' ? 'caravan post' : 'harbor'}; switch the route in the market</span>`
-        : trader.docked
-          ? `<span class="status-good">Here</span>, leaves in <span data-k="trader"></span> s`
-          : `Arrives in <span data-k="trader"></span> s`;
+      : trader.docked
+        ? `<span class="status-good">Here</span>, leaves in <span data-k="trader-${route}"></span> s`
+        : `Arrives in <span data-k="trader-${route}"></span> s`;
     return [
       ['Trader', status],
-      ['Budget', here && trader?.docked ? `${trader.budget} ${RESOURCE_ICONS.money} left` : `${budget} ${RESOURCE_ICONS.money} per visit`],
+      ['Budget', trader?.docked ? `${trader.budget} ${RESOURCE_ICONS.money} left` : `${budget} ${RESOURCE_ICONS.money} per visit`],
       ['Trades', `<span class="goods">${goodsHere}</span>`],
     ];
   }
@@ -692,11 +690,12 @@ export function renderPanel(
 }
 
 /** Updates the per-frame parts of the panel and the market (house and trader countdowns). */
-export function tickPanel(b: Building | undefined, trader: Trader | undefined, elapsedMs: number): void {
+export function tickPanel(b: Building | undefined, traders: Partial<Record<TradeRoute, Trader>>, elapsedMs: number): void {
   const el = $('panel').querySelector('[data-k="countdown"]');
   if (el && b?.type === 'house') el.textContent = seconds(HOUSE_INTERVAL_MS - b.timerMs - elapsedMs);
-  if (!trader) return;
-  for (const t of document.querySelectorAll('[data-k="trader"]')) t.textContent = seconds(trader.timerMs - elapsedMs);
+  for (const [route, trader] of Object.entries(traders) as [TradeRoute, Trader][]) {
+    for (const t of document.querySelectorAll(`[data-k="trader-${route}"]`)) t.textContent = seconds(trader.timerMs - elapsedMs);
+  }
 }
 
 export function toast(message: string, kind: 'error' | 'info' = 'error'): void {
