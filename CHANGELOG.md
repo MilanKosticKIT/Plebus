@@ -23,6 +23,9 @@ download. Patch releases (`x.y.z`) are for fixes.
   running game with players, who is online and who watches; pause and resume (players cannot resume
   an admin pause), speed, save, end; remove players (session ends, buildings stay); load and delete
   saves. Behind it a JSON API `/api/admin/…` for the coming MCP server (#48).
+- Painted regrowth (#58): freshly planted, saplings, young forest, nearly grown, thinned old forest
+  with stumps and clear-cut cells each have four painted variants instead of drawn shapes and
+  shrunk trees.
 
 ## 1.6.1 – 2026-12-10
 

@@ -24,6 +24,7 @@ import {
 import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
 import { PATCH_TINT, drawHaze, drawPatch, loadGroundArt, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
 import { calm, contours, inside, signedArea, type Point } from './outline.ts';
+import { REGROWTH_FOOT, REGROWTH_ROWS, loadRegrowthArt, regrowthStage, regrowthVariant } from './regrowth.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
@@ -80,6 +81,10 @@ export class Scene {
   private readonly selection = new Graphics();
   /** Stumps on clearings, seedlings, and young forest planted on meadow. */
   private readonly forestMarks = new Graphics();
+  /** Painted regrowth (#58): one sprite per changed forest cell, nearer cells in front. */
+  private readonly regrowth = new Container({ sortableChildren: true });
+  private readonly regrowthSprites = new Map<number, Sprite>();
+  private regrowthArt: Texture[][] | undefined;
   /** Ore veins on mountain cells (#31); `oreKey` says which are drawn, active or empty. */
   private readonly oreLayer = new Container();
   private oreKey = '';
@@ -150,7 +155,7 @@ export class Scene {
     this.patches.addChild(this.patchGround, this.patchTints, this.patchDetails, this.patchSprites);
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.carpet, this.grid, this.borders, this.area,
+      this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.regrowth, this.terrainFeatures, this.oreLayer, this.carpet, this.grid, this.borders, this.area,
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
@@ -161,12 +166,13 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt, shipArt, ore, wild, ground] = await Promise.all([
-      loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(), loadGroundArt(),
+    const [buildingArt, terrainArt, shipArt, ore, wild, ground, regrowth] = await Promise.all([
+      loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(), loadGroundArt(), loadRegrowthArt(),
     ]);
     host.appendChild(app.canvas);
     const scene = new Scene(app, handlers, buildingArt, terrainArt, shipArt);
     scene.wildArt = wild;
+    scene.regrowthArt = regrowth;
     // The ground tiles repeat across the map like the meadow.
     for (const texture of Object.values(ground)) texture.source.addressMode = 'repeat';
     scene.groundArt = ground;
@@ -193,6 +199,8 @@ export class Scene {
     this.coveredTrees.clear();
     this.forest = {};
     this.forestMarks.clear();
+    for (const sprite of this.regrowthSprites.values()) sprite.destroy();
+    this.regrowthSprites.clear();
     this.patchCells = scatterPatches(width, height, tiles);
     this.patchKey = undefined;
     this.drawPatches();
@@ -370,7 +378,10 @@ export class Scene {
     const tree = this.treesByCell.get(cell);
     if (!tree) return;
     const wood = this.woodAt(cell);
-    tree.visible = wood > 0 && !this.coveredTrees.has(cell);
+    // With painted regrowth a changed cell shows its stage instead of the map's tree (#58).
+    const entry = this.forest[cell];
+    const painted = this.regrowthArt !== undefined && entry !== undefined && regrowthStage(entry, true) !== undefined;
+    tree.visible = wood > 0 && !this.coveredTrees.has(cell) && !painted;
     let base = this.treeScale.get(tree);
     if (!base) {
       base = { x: tree.scale.x, y: tree.scale.y };
@@ -404,6 +415,7 @@ export class Scene {
     for (const cell of changed) this.updateTree(cell);
     this.drawPatches();
     const g = this.forestMarks.clear();
+    if (this.regrowthArt) return this.placeRegrowth(this.regrowthArt);
     for (const key of Object.keys(forest)) {
       const cell = Number(key);
       if (this.coveredTrees.has(cell)) continue;
@@ -429,6 +441,36 @@ export class Scene {
         g.circle(cx - 4, cy + 2, r * 0.8).fill(0x2f6b2c).circle(cx + 4, cy, r * 0.85).fill(0x3d8a36);
         g.circle(cx, cy - 4, r * 0.75).fill(0x4fa443);
       }
+    }
+  }
+
+  /** Puts the painted stage on every changed forest cell, reusing the sprites of the last time. */
+  private placeRegrowth(art: Texture[][]): void {
+    const seen = new Set<number>();
+    for (const [key, entry] of Object.entries(this.forest)) {
+      const cell = Number(key);
+      if (this.coveredTrees.has(cell)) continue;
+      const stage = regrowthStage(entry, this.tiles[cell] === 'forest');
+      if (!stage) continue;
+      seen.add(cell);
+      const texture = art[REGROWTH_ROWS[stage]]![regrowthVariant(cell)]!;
+      let sprite = this.regrowthSprites.get(cell);
+      if (!sprite) {
+        // As big as a map tree (terrain.ts), standing on the cell's bottom edge.
+        const x = (cell % this.width) * TILE + TILE / 2;
+        const y = Math.floor(cell / this.width) * TILE + TILE - 2;
+        sprite = new Sprite({ texture, anchor: { x: 0.5, y: REGROWTH_FOOT }, x, y, width: 40, height: 40 });
+        sprite.zIndex = y;
+        this.regrowth.addChild(sprite);
+        this.regrowthSprites.set(cell, sprite);
+      } else if (sprite.texture !== texture) {
+        sprite.texture = texture;
+      }
+    }
+    for (const [cell, sprite] of this.regrowthSprites) {
+      if (seen.has(cell)) continue;
+      sprite.destroy();
+      this.regrowthSprites.delete(cell);
     }
   }
 
