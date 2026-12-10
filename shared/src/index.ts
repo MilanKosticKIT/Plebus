@@ -9,3 +9,4 @@ export * from './forest.ts';
 export * from './footprint.ts';
 export * from './territory.ts';
 export * from './news.ts';
+export * from './village.ts';

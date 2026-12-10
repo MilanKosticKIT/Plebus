@@ -49,6 +49,7 @@ import {
   RESOURCE_NAMES,
   MUTABLE_NEWS,
   collectNews,
+  placeVillage,
   muteNews,
   readNews,
 } from '../../shared/src/index.ts';
@@ -123,6 +124,8 @@ export class GameServer {
 
   static create(settings: GameSettings): GameServer {
     const game = new GameServer(createWorld(settings), new Map());
+    // The NPC village (#24) before anyone settles; the simulator's worlds have none.
+    placeVillage(game.world);
     if (settings.bot) game.addBot(settings.bot);
     return game;
   }
@@ -178,6 +181,8 @@ export class GameServer {
       settings,
       tiles: generateTiles(settings),
     });
+    // Saves from before the village get one, where nobody's area reaches.
+    placeVillage(world);
     return new GameServer(world, new Map(Object.entries(data.tokens)), gameId);
   }
 
@@ -277,8 +282,8 @@ export class GameServer {
   }
 
   mapMessage(): ServerMessage {
-    const { settings, width, height, tiles } = this.world;
-    return { t: 'map', gameId: this.gameId, settings, width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join('') };
+    const { settings, width, height, tiles, village } = this.world;
+    return { t: 'map', gameId: this.gameId, settings, width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join(''), village };
   }
 
   /** `host`: the player who may pause and resume (the lobby knows who is online). */
