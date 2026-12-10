@@ -5,7 +5,10 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
-## 1.7.0 – unreleased
+## 1.7.0 – 2026-12-10
+
+Pause for everyone (#49), an admin page for the LAN (#50), a trader at each trade post (#52),
+painted regrowing forest (#58) and five new library level 5 research projects.
 
 - Pause (#49): player 1 pauses and resumes the game for everyone with the new button in the speed
   bar or the space bar; while player 1 is not online, the next player online may. Game time stands
