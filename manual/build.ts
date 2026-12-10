@@ -24,6 +24,7 @@ import {
   BOTH_FOODS_MULTIPLIER,
   HOUSE_NEEDS,
   CHAPEL_RADIUS,
+  TOWN_CHARTER_BONUS,
   MARKET_RADIUS,
   TAX_PER_RESIDENT,
   BUILDING_NAMES,
@@ -777,7 +778,7 @@ ${table(
   ['Level', 'Needs on top of food', 'Money / resident / min'],
   levels(MAX_LEVEL).map((l) => [String(l), needsOf(l) || 'Fish or bread', l <= 2 ? `${fmt(TAX_PER_RESIDENT[l]! * meals)} (${fmt(TAX_PER_RESIDENT[l]! * meals * BOTH_FOODS_MULTIPLIER)} with both)` : fmt(TAX_PER_RESIDENT[l]! * meals)]),
 )}
-<p>A ${buildingLink('market')} serves the houses within ${MARKET_RADIUS} cells, a ${buildingLink('chapel')} those within ${CHAPEL_RADIUS}. Goods are per 10 residents and minute: ${needsGoods()}.</p>
+<p>A ${buildingLink('market')} serves the houses within ${MARKET_RADIUS} cells, a ${buildingLink('chapel')} those within ${CHAPEL_RADIUS}; the ${techLink('townCharter')} research adds ${TOWN_CHARTER_BONUS} cells to both. Goods are per 10 residents and minute: ${needsGoods()}.</p>
 ${chart('line', 'Money per minute by residents', residents.map(String), [
   { name: 'Both fish and bread', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals * BOTH_FOODS_MULTIPLIER), color: '#facc15' },
   { name: 'One kind only', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals), color: '#94a3b8' },

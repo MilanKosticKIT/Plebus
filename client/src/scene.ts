@@ -20,6 +20,7 @@ import {
   type Player,
   type Result,
   type Terrain,
+  meadowFullFor,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
 import { PATCH_TINT, drawHaze, drawPatch, loadGroundArt, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
@@ -642,7 +643,7 @@ export class Scene {
         const running = !b.paused && !b.unpaid && !b.blocked && !b.starved && !b.plantingMs;
         const batch = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : duration;
         // Orchards and sheep farms run as fast as their meadow allows (#42).
-        const pace = b.meadow !== undefined ? meadowFactor(b.meadow) : 1;
+        const pace = b.meadow !== undefined ? meadowFactor(b.meadow, meadowFullFor(this.players.get(b.owner)?.research ?? [])) : 1;
         fraction = Math.min(1, (b.progressMs + (running ? elapsed * pace : 0)) / batch);
         const stuck = b.blocked || b.starved || b.unpaid || b.noOre || b.meadow === 0;
         color = stuck ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;

@@ -117,6 +117,11 @@ export type TechId =
   | 'tradeLeague'
   | 'caravanGuild'
   | 'replanting'
+  | 'threeFieldRotation'
+  | 'guildLaw'
+  | 'forestry'
+  | 'townCharter'
+  | 'landSurvey'
   | 'orchard'
   | 'market'
   | 'joinery'
@@ -125,8 +130,8 @@ export type TechId =
   | 'weavery'
   | 'chapel';
 
-/** Improvements researched in the library (level 5) that change how buildings work. */
-export type Improvement = 'replanting';
+/** Improvements researched in the library that change how buildings work. */
+export type Improvement = 'replanting' | 'threeFieldRotation' | 'guildLaw' | 'forestry' | 'townCharter' | 'landSurvey';
 
 interface BuildingBase {
   id: number;

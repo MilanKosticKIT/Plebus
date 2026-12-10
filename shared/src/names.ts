@@ -66,6 +66,11 @@ export const TECH_NAMES: Record<TechId, string> = {
   tradeLeague: 'Trade league',
   caravanGuild: 'Caravan guild',
   replanting: 'Replanting',
+  threeFieldRotation: 'Three-field rotation',
+  guildLaw: 'Guild law',
+  forestry: 'Forestry',
+  townCharter: 'Town charter',
+  landSurvey: 'Land survey',
   orchard: 'Orchards',
   market: 'Market',
   joinery: 'Joinery',
@@ -78,7 +83,12 @@ export const TECH_NAMES: Record<TechId, string> = {
 /** What an improvement does, for the research book and the encyclopedia. */
 export const IMPROVEMENT_TEXT: Record<Improvement, string> = {
   replanting:
-    'Woodcutters can replant by themselves: switched on, a woodcutter with nothing left to fell plants the nearest clearing in its reach (1 wood, it rests meanwhile).',
+    'Woodcutters can replant by themselves: switched on, a woodcutter plants every cell in its reach it felled bare (1 wood, it rests meanwhile).',
+  threeFieldRotation: 'Orchards and sheep farms work at full speed with 4 meadow cells in reach instead of 6.',
+  guildLaw: 'Workshops (sawmill, mine, smithy, paper mill, brickworks, glassworks, window works) cost 20 % less upkeep.',
+  forestry: 'Forest in your woodcutters\' reach grows back twice as fast, and plantings take half the time.',
+  townCharter: 'Markets and chapels serve houses 2 cells further away (market 8, chapel 11 cells).',
+  landSurvey: 'Warehouses extend your territory further (11 cells instead of 8), and harbor markets and caravan posts extend it too (8 cells).',
 };
 
 /** One line on what each building is for (build menu, encyclopedia). */

@@ -60,6 +60,7 @@ import {
   type TechId,
   type Terrain,
   type World,
+  meadowFullFor,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES } from './art.ts';
 import { initResearch, renderResearch, type BookIcons } from './library.ts';
@@ -383,7 +384,8 @@ function meadowText(x: number, y: number): string {
   const { meadow } = meadowForecast(world, x, y);
   if (meadow <= 0) return 'No free meadow in reach: it would stand still.';
   const cells = Math.round(meadow * 10) / 10;
-  return `${cells} meadow cells in reach (${MEADOW_FULL} for full speed): ${Math.round(meadowFactor(meadow) * 100)} % speed.`;
+  const full = meadowFullFor(me()?.research ?? []);
+  return `${cells} meadow cells in reach (${full} for full speed): ${Math.round(meadowFactor(meadow, full) * 100)} % speed.`;
 }
 
 function marketText(x: number, y: number, service: 'market' | 'chapel' = 'market'): string {

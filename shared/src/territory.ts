@@ -2,10 +2,19 @@
 // around the player's first building (Player.home) plus one around every warehouse of theirs.
 // Areas of different players may overlap on the map; nobody builds where another player's
 // area reaches, so the first to claim a place keeps it.
-import { FOOTPRINT, START_MIN_MOUNTAINS, START_MIN_WOOD, SUSTAINABLE_WOOD_LEFT, TERRITORY_START_RADIUS, TERRITORY_WAREHOUSE_RADIUS } from './config.ts';
+import {
+  FOOTPRINT,
+  LAND_SURVEY_POST_RADIUS,
+  LAND_SURVEY_WAREHOUSE_RADIUS,
+  START_MIN_MOUNTAINS,
+  START_MIN_WOOD,
+  SUSTAINABLE_WOOD_LEFT,
+  TERRITORY_START_RADIUS,
+  TERRITORY_WAREHOUSE_RADIUS,
+} from './config.ts';
 import { woodAt } from './forest.ts';
 import { BUILDING_NAMES } from './names.ts';
-import { isWaterTerrain, type Building, type World } from './types.ts';
+import { isWaterTerrain, type Building, type BuildingType, type TechId, type World } from './types.ts';
 
 /** Cells within `radius` of the centre (cx, cy), measured from cell centres. */
 function circle(world: World, cx: number, cy: number, radius: number, into: Set<number>): void {
@@ -24,8 +33,21 @@ export const centreOf = (b: Pick<Building, 'x' | 'y'>) => ({ x: b.x + FOOTPRINT 
 const cache = new WeakMap<World, { key: string; areas: Map<string, Set<number>> }>();
 
 /** Every player's territory as a set of cell indices; players without a building have none. */
+/**
+ * The territory a building of this player adds around it: warehouses always, and with land survey
+ * (#69) further, and trade posts too.
+ */
+export function territoryRadius(research: readonly TechId[], type: BuildingType): number {
+  const survey = research.includes('landSurvey');
+  if (type === 'warehouse') return survey ? LAND_SURVEY_WAREHOUSE_RADIUS : TERRITORY_WAREHOUSE_RADIUS;
+  if (type === 'harbor' || type === 'caravan') return survey ? LAND_SURVEY_POST_RADIUS : 0;
+  return 0;
+}
+
 export function territories(world: World): Map<string, Set<number>> {
-  const key = `${world.nextId}:${world.buildings.length}:${world.players.map((p) => `${p.id}@${p.home?.x},${p.home?.y}`).join('|')}`;
+  const key = `${world.nextId}:${world.buildings.length}:${world.players
+    .map((p) => `${p.id}@${p.home?.x},${p.home?.y}${p.research.includes('landSurvey') ? '+' : ''}`)
+    .join('|')}`;
   const hit = cache.get(world);
   if (hit && hit.key === key) return hit.areas;
   const areas = new Map<string, Set<number>>();
@@ -34,9 +56,10 @@ export function territories(world: World): Map<string, Set<number>> {
     const cells = new Set<number>();
     circle(world, player.home.x, player.home.y, TERRITORY_START_RADIUS, cells);
     for (const b of world.buildings) {
-      if (b.owner !== player.id || b.type !== 'warehouse') continue;
+      const radius = b.owner === player.id ? territoryRadius(player.research, b.type) : 0;
+      if (!radius) continue;
       const c = centreOf(b);
-      circle(world, c.x, c.y, TERRITORY_WAREHOUSE_RADIUS, cells);
+      circle(world, c.x, c.y, radius, cells);
     }
     areas.set(player.id, cells);
   }
@@ -69,7 +92,8 @@ export function territoryLock(world: World, playerId: string, x: number, y: numb
 export function territoryGainCells(world: World, playerId: string, x: number, y: number): number[] {
   const own = territories(world).get(playerId);
   const added = new Set<number>();
-  circle(world, x + FOOTPRINT / 2, y + FOOTPRINT / 2, TERRITORY_WAREHOUSE_RADIUS, added);
+  const research = world.players.find((p) => p.id === playerId)?.research ?? [];
+  circle(world, x + FOOTPRINT / 2, y + FOOTPRINT / 2, territoryRadius(research, 'warehouse'), added);
   return [...added].filter((cell) => !own?.has(cell));
 }
 
