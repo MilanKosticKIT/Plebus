@@ -9,6 +9,8 @@ New entries do not go here: each merge request adds its own file to `changelog/u
 (`<ticket>-<topic>.md`, a Markdown list), and `node ci/changelog.ts release <x.y.z>` moves them
 into the section when the version is released. That keeps merges into develop free of conflicts.
 
+## 2.0.0 – unreleased
+
 ## 1.8.0 – 2026-12-10
 
 Deep mining for empty ore veins (#61) and changelog fragments for development (#72).
