@@ -13,6 +13,7 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `compose.yaml` nur für lokal (`npm run up`).
 - Daten: PVC `data` im Namespace `plebus` (`running/` je laufendes Spiel, `saves/`; altes `current.json` wird beim Start nach `running/` verschoben), Snapshot vor jedem Pod-Start.
 - `/api/health` muss ohne Login 200 liefern (Healthcheck, Homepage, Kuma).
+- Admin-Sicht `/admin/` + `/api/admin/…` (#50): ohne Passwort, nur LAN/VPN; Anfragen über Cloudflare (Header `CF-Ray`/`CF-Connecting-IP`) bekommen 403. Aussehen nach Handbuch `templates/web-ui` (`client/admin/theme.css` unverändert übernommen).
 - `develop` → dev (https://plebus-dev.milan-kostic.ch, gitops `apps/plebus-dev/`), `main` → prod
   (https://plebus.milan-kostic.ch). Feature-Branch → MR nach `develop` → MR `develop` → `main`.
   Nie direkt auf `develop` oder `main` pushen; Merge nur nach Milans Freigabe. MRs nach `main`

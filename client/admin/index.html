@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plebus Admin</title>
+    <link rel="stylesheet" href="./theme.css" />
+    <link rel="stylesheet" href="./admin.css" />
+  </head>
+  <body>
+    <header class="glass">
+      <strong>Plebus Admin</strong>
+      <nav class="glass">
+        <a href="#spiele" class="active">Spiele</a>
+        <a href="#spielstaende">Spielstände</a>
+      </nav>
+    </header>
+    <main>
+      <p id="problem" class="error" hidden></p>
+      <section data-tab="spiele">
+        <h1>Laufende Spiele</h1>
+        <p class="muted small" id="games-note">Wird geladen …</p>
+        <div id="games"></div>
+      </section>
+      <section data-tab="spielstaende" hidden>
+        <h1>Spielstände</h1>
+        <p class="muted small">Laden startet den Spielstand als neues Spiel neben den laufenden.</p>
+        <section class="card"><ul id="saves" class="list"></ul></section>
+      </section>
+    </main>
+    <script type="module" src="./admin.ts"></script>
+  </body>
+</html>

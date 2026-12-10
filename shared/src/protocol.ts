@@ -23,6 +23,23 @@ export interface GameInfo {
   paused?: boolean;
 }
 
+/** A running game as the admin view sees it (#50, GET /api/admin/games). */
+export interface AdminGame {
+  id: string;
+  settings: GameSettings;
+  /** Game time in milliseconds. */
+  time: number;
+  speed: Speed;
+  /** Who paused it: a player's name, `admin`, or null while it runs. */
+  pausedBy: string | null;
+  /** The player who may pause (player 1, or the next one online). */
+  host: string | null;
+  winner: string | null;
+  players: { id: string; name: string; color: string; online: boolean; kicked: boolean; residents: number; money: number; buildings: number }[];
+  /** Connections looking at the game without playing in it. */
+  viewers: number;
+}
+
 /** Messages from a browser to the server. */
 export type ClientMessage =
   | { t: 'join'; name: string; color: string }
