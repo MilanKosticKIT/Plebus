@@ -2573,3 +2573,84 @@ button.primary-action {
   font-weight: 600;
   color: var(--muted);
 }
+
+/* News center (#22) */
+#news-btn {
+  position: relative;
+}
+
+.news-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.news {
+  width: min(560px, 100%);
+}
+
+.news-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+}
+
+.news-item {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.news-item.unread .news-text {
+  font-weight: 600;
+}
+
+.news-item .news-text small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.news-item .action {
+  width: auto;
+  margin: 0;
+}
+
+.news-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 0;
+}
+
+.news-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.news-item.unread {
+  background: rgba(56, 189, 248, 0.1);
+  border-radius: 8px;
+  box-shadow: inset 3px 0 0 #38bdf8;
+}
+
+/* The pause banner stays out of the way while an overlay (news, statistics, books) is open. */
+body:has(.overlay:not([hidden])) .paused-banner {
+  display: none;
+}

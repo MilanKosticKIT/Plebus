@@ -286,6 +286,14 @@ export interface Player {
   bot?: BotLevel;
   /** What the computer opponent did or saves up for last (nerd mode). */
   botPlan?: string;
+  /** The news center (#22): the latest messages, newest last. People only. */
+  news?: NewsItem[];
+  /** The highest news id the player has seen. */
+  newsRead?: number;
+  /** Kinds of news the player switched off (warnings, trader, milestones). */
+  newsMuted?: NewsKind[];
+  /** What the news center already told, so each thing comes once (server side). */
+  newsMemo?: NewsMemo;
   /** Set once the player first had enough residents for a library. */
   libraryOpen: boolean;
   /** Goods the harbor sells by itself when the trader arrives, in this order. */
@@ -318,6 +326,33 @@ export interface GameSettings {
   goldGoal: number;
   /** A computer opponent and how strong it is (#19); none without. */
   bot?: BotLevel;
+}
+
+/** Kinds of messages in the news center (#22); offers and quests cannot be switched off. */
+export type NewsKind = 'warning' | 'trader' | 'milestone' | 'offer' | 'quest';
+
+export interface NewsItem {
+  id: number;
+  /** Game time it came in. */
+  time: number;
+  kind: NewsKind;
+  text: string;
+  /** Where "Show" goes: a building's or cell's position. */
+  at?: { x: number; y: number };
+  /** Offers and quests: game time they lapse. */
+  expiresAt?: number;
+}
+
+export interface NewsMemo {
+  nextId: number;
+  /** Warnings shown and still true; they come again only after things got better. */
+  active: string[];
+  /** Since when a warning's condition holds (game time), before its delay has passed. */
+  since: Record<string, number>;
+  /** Milestones told already. */
+  reached: string[];
+  /** Whether each trader was docked at the last look. */
+  docked: Partial<Record<TradeRoute, boolean>>;
 }
 
 /** How strong a computer opponent plays (#19). */
