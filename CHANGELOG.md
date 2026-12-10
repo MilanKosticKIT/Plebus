@@ -5,6 +5,12 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.6.0 – unreleased
+
+- Territory as an outline (#35): one calm, rounded line in the owner's colour with a soft glow
+  instead of a border along every cell edge; no inner edges and no staircases. While placing a
+  building, your own territory shows as a see-through carpet and other territories are dimmed.
+
 ## 1.5.0 – 2026-12-10
 
 Several games at once (#43), a version of its own for every merge into develop (#44) and wild

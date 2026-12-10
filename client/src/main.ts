@@ -316,11 +316,11 @@ let territoryKey = '';
 /** Redraws the territory borders when buildings came or went (territories() caches the rest). */
 function showTerritories(): void {
   const areas = territories(world);
-  const key = [...areas].map(([id, cells]) => `${id}:${cells.size}`).join('|') + `@${world.nextId}`;
+  const key = [...areas].map(([id, cells]) => `${id}:${cells.size}`).join('|') + `@${world.nextId}/${myId}`;
   if (key === territoryKey) return;
   territoryKey = key;
   scene.setTerritories(
-    [...areas].map(([id, cells]) => ({ cells, color: world.players.find((p) => p.id === id)?.color ?? '#ffffff' })),
+    [...areas].map(([id, cells]) => ({ cells, color: world.players.find((p) => p.id === id)?.color ?? '#ffffff', own: id === myId })),
   );
 }
 
