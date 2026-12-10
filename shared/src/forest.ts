@@ -95,6 +95,18 @@ export function reachableWood(world: World, woodcutter: Producer): number {
 }
 
 /**
+ * Cells in the woodcutter's area that grow back on their own (1 to 7 wood, or planted): each
+ * brings 1 wood per FOREST_REGROWTH_MS. A woodcutter that fells faster than this has thinned its
+ * forest to the limit and waits for regrowth, though the cells still show trees.
+ */
+export function regrowingCells(world: World, woodcutter: Producer): number {
+  return workArea(world, woodcutter).filter(({ cell }) => {
+    const wood = woodAt(world, cell);
+    return isPlanting(world, cell) || (wood >= 1 && wood < FOREST_WOOD);
+  }).length;
+}
+
+/**
  * What a woodcutter at (x, y) would reach, before it is built: its cells, the wood it could
  * fell there in sustainable mode, and how much of that the player's other woodcutters
  * already reach (they share those trees).
