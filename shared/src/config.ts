@@ -265,7 +265,7 @@ export const SLOW_GATHER_MS = 30_000;
  * reaches: with this many cells they work at full speed, with fewer proportionally slower,
  * without any they stand still. A cell in the reach of several of them is shared.
  */
-export const MEADOW_FULL = 8;
+export const MEADOW_FULL = 6;
 export const PLANTING_COST: Cost = { wood: 1 };
 export const PLANTING_MS = 60_000;
 
