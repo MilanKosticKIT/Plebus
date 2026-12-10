@@ -22,6 +22,7 @@ import {
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
 import { PATCH_TINT, drawHaze, drawPatch, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
+import { calm, contours, inside, signedArea, type Point } from './outline.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
@@ -96,8 +97,11 @@ export class Scene {
   private patchKey: string | undefined;
   /** The selected woodcutter's reach, or the cells it can plant. */
   private readonly area = new Graphics();
-  /** The border of every player's territory, in their colour. */
+  /** The outline of every player's territory, in their colour (#35). */
   private readonly borders = new Graphics();
+  /** While placing: the own territory as a see-through carpet, other territories dimmed. */
+  private readonly carpet = new Graphics();
+  private territoryShapes: { loops: Point[][]; color: number; own: boolean }[] = [];
   private forest: Record<number, ForestCell> = {};
   /** Each tree sprite's full size, before it thins out. */
   private readonly treeScale = new Map<Sprite, { x: number; y: number }>();
@@ -140,7 +144,7 @@ export class Scene {
     this.patches.addChild(this.patchTints, this.patchDetails, this.patchSprites);
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.grid, this.borders, this.area,
+      this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.carpet, this.grid, this.borders, this.area,
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
@@ -187,6 +191,8 @@ export class Scene {
     for (const child of this.oreLayer.removeChildren()) child.destroy();
     this.area.clear();
     this.borders.clear();
+    this.carpet.clear();
+    this.territoryShapes = [];
     this.groundLayer.addChild(new TilingSprite({
       texture: this.terrainArt.meadow,
       width: width * TILE,
@@ -389,26 +395,35 @@ export class Scene {
   }
 
   /**
-   * Draws the edge of every territory: a line along each cell side whose neighbour is not in
-   * the same territory, in the owner's colour, with a faint band on the inside.
+   * Draws the outline of every territory: one calm, rounded line in the owner's colour with a
+   * soft glow, no inner edges (#35). `own` marks the viewer's territory for the carpet shown
+   * while placing. Only called when a territory changed.
    */
-  setTerritories(areas: { cells: Set<number>; color: string }[]): void {
+  setTerritories(areas: { cells: Set<number>; color: string; own: boolean }[]): void {
+    this.territoryShapes = areas.map(({ cells, color, own }) => ({
+      loops: contours(cells, this.width).map((loop) => calm(loop).map(([x, y]) => [x * TILE, y * TILE] as Point)),
+      color: Number.parseInt(color.slice(1), 16),
+      own,
+    }));
     const g = this.borders.clear();
-    const w = this.width;
-    for (const { cells, color } of areas) {
-      const c = Number.parseInt(color.slice(1), 16);
-      for (const cell of cells) {
-        const x = (cell % w) * TILE;
-        const y = Math.floor(cell / w) * TILE;
-        const edges: [boolean, number, number, number, number][] = [
-          [!cells.has(cell - w), x, y, x + TILE, y],
-          [!cells.has(cell + w), x, y + TILE, x + TILE, y + TILE],
-          [cell % w === 0 || !cells.has(cell - 1), x, y, x, y + TILE],
-          [cell % w === w - 1 || !cells.has(cell + 1), x + TILE, y, x + TILE, y + TILE],
-        ];
-        for (const [open, x1, y1, x2, y2] of edges) if (open) g.moveTo(x1, y1).lineTo(x2, y2);
+    for (const { loops, color } of this.territoryShapes) {
+      for (const loop of loops) g.poly(loop.flat(), true).stroke({ width: 9, color, alpha: 0.16, join: 'round' });
+      for (const loop of loops) g.poly(loop.flat(), true).stroke({ width: 2.5, color, alpha: 0.9, join: 'round' });
+    }
+    this.drawCarpet();
+  }
+
+  /** While placing a building: the own territory as a carpet, the others dimmed. */
+  private drawCarpet(): void {
+    const g = this.carpet.clear();
+    if (!this.placing) return;
+    for (const { loops, color, own } of this.territoryShapes) {
+      const outer = loops.filter((l) => signedArea(l) > 0);
+      const holes = loops.filter((l) => signedArea(l) <= 0);
+      for (const loop of outer) {
+        g.poly(loop.flat(), true).fill(own ? { color, alpha: 0.14 } : { color: 0x000000, alpha: 0.28 });
+        for (const hole of holes) if (inside(hole[0]!, loop)) g.poly(hole.flat(), true).cut();
       }
-      g.stroke({ width: 3, color: c, alpha: 0.85, cap: 'round' });
     }
   }
 
@@ -428,6 +443,7 @@ export class Scene {
     this.placing = type;
     this.grid.visible = type !== null;
     if (type) this.ghostArt.texture = this.buildingArt(type, 1);
+    this.drawCarpet();
     this.updateGhost();
   }
 
