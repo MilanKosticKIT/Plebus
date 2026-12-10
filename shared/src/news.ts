@@ -32,12 +32,20 @@ function memoOf(player: Player): NewsMemo {
 }
 
 /** Adds a message, unless the person switched its kind off. */
-export function postNews(world: World, player: Player, kind: NewsKind, text: string, at?: { x: number; y: number }, expiresAt?: number): void {
-  if (player.newsMuted?.includes(kind) && MUTABLE_NEWS.includes(kind)) return;
+/** Adds a message, unless the person switched its kind off; returns its id. */
+export function postNews(world: World, player: Player, kind: NewsKind, text: string, at?: { x: number; y: number }, expiresAt?: number): number | undefined {
+  if (player.newsMuted?.includes(kind) && MUTABLE_NEWS.includes(kind)) return undefined;
   const memo = memoOf(player);
   const news = (player.news ??= []);
-  news.push({ id: memo.nextId++, time: world.time, kind, text, ...(at ? { at } : {}), ...(expiresAt !== undefined ? { expiresAt } : {}) });
+  const id = memo.nextId++;
+  news.push({ id, time: world.time, kind, text, ...(at ? { at } : {}), ...(expiresAt !== undefined ? { expiresAt } : {}) });
   if (news.length > NEWS_LIMIT) news.splice(0, news.length - NEWS_LIMIT);
+  return id;
+}
+
+/** Takes a message out again, e.g. an offer that was answered. */
+export function dropNews(player: Player, id: number | undefined): void {
+  if (id !== undefined && player.news) player.news = player.news.filter((n) => n.id !== id);
 }
 
 interface Warning {

@@ -2,6 +2,7 @@
 // messages (shared/src/news.ts makes them on the server). Toasts for what is new.
 import { MUTABLE_NEWS, type NewsItem, type NewsKind, type Player } from '../../shared/src/index.ts';
 import { ago } from './ago.ts';
+import { RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 import { setHtml, toast } from './ui.ts';
 
 const ICONS: Record<NewsKind, string> = { warning: '⚠️', trader: '⛵', milestone: '🏆', offer: '🤝', quest: '📜' };
@@ -49,12 +50,42 @@ function item(n: NewsItem, now: number, unreadFrom: number): string {
   </li>`;
 }
 
+/** The village's quests (#25): offers to take or turn down, accepted ones with progress and Deliver. */
+function renderQuests(player: Player, now: number): void {
+  const quests = player.quests ?? [];
+  setHtml(
+    document.getElementById('quests')!,
+    quests
+      .map((q) => {
+        const left = Math.max(0, Math.ceil((q.until - now) / 60_000));
+        const what = `${q.amount} ${RESOURCE_ICONS[q.resource]} ${RESOURCE_NAMES[q.resource]}`;
+        const reward = `+${q.money} ${RESOURCE_ICONS.money} · +${q.reputation} reputation`;
+        const head = `<span class="news-icon">${q.kind === 'emergency' ? '🚨' : '📜'}</span>`;
+        if (q.state === 'offered') {
+          return `<div class="quest">${head}<span class="news-text">${q.kind === 'emergency' ? 'Emergency: ' : ''}${what} within ${Math.round(q.durationMs / 60_000)} min<small>${reward} · offer lapses in ${left} min</small></span>
+            <span class="quest-btns"><button type="button" class="action primary-action" data-quest="questAccept:${q.id}">Accept</button><button type="button" class="action" data-quest="questDecline:${q.id}">No</button></span></div>`;
+        }
+        const have = Math.floor(player.stock[q.resource]);
+        return `<div class="quest active">${head}<span class="news-text">${q.delivered} / ${what}<small>${reward} · ${left} min left · ${have} in store</small>
+            <span class="rep-bar"><i style="width:${(100 * q.delivered) / q.amount}%"></i></span></span>
+          <span class="quest-btns"><button type="button" class="action primary-action" data-quest="questDeliver:${q.id}" ${have > 0 ? '' : 'disabled'}>Deliver</button></span></div>`;
+      })
+      .join(''),
+  );
+}
+
 /** The list, newest first, and the switches for the kinds that can be turned off. */
 export function renderNews(player: Player, now: number, unreadFrom: number): void {
-  const news = [...(player.news ?? [])].reverse();
+  renderQuests(player, now);
+  // Quest offers stand above with their buttons.
+  const news = [...(player.news ?? [])].filter((n) => !(n.kind === 'quest' && n.expiresAt !== undefined)).reverse();
   setHtml(
     document.getElementById('news-list')!,
-    news.length ? news.map((n) => item(n, now, unreadFrom)).join('') : '<li class="hint">No news yet. Warnings, the trader and milestones show up here.</li>',
+    news.length
+      ? news.map((n) => item(n, now, unreadFrom)).join('')
+      : player.quests?.length
+        ? ''
+        : '<li class="hint">No news yet. Warnings, the trader, milestones and the village’s quests show up here.</li>',
   );
   const muted = new Set(player.newsMuted ?? []);
   setHtml(

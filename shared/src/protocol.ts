@@ -49,6 +49,8 @@ export type ClientMessage =
   | { t: 'upgrade'; id: number; free?: boolean }
   /** Buy from (amount > 0) or sell to (amount < 0) the NPC village's trader at the own trade post (#24). */
   | { t: 'villageTrade'; resource: Resource; amount: number }
+  /** Quests of the village (#25): take an offer, turn it down, deliver from the store. */
+  | { t: 'questAccept' | 'questDecline' | 'questDeliver'; id: number }
   | { t: 'toggle'; id: number }
   | { t: 'demolish'; id: number }
   | { t: 'setSpeed'; speed: Speed }

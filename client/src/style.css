@@ -2676,3 +2676,37 @@ body:has(.overlay:not([hidden])) .paused-banner {
   height: 100%;
   background: #c9b48a;
 }
+
+/* Quests of the village (#25), above the news */
+.quest {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 8px;
+  margin-bottom: 8px;
+  border: 1px solid #c9b48a;
+  border-radius: 10px;
+  background: rgba(201, 180, 138, 0.1);
+}
+
+.quest .news-text small {
+  display: block;
+  color: var(--muted);
+}
+
+.quest-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.quest-btns .action {
+  width: auto;
+  margin: 0;
+}
+
+.quest .news-text svg {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}

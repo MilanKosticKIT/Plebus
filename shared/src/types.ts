@@ -290,6 +290,10 @@ export interface Player {
   reputation?: number;
   /** The village's trader, visiting the player's trade post (#24). */
   villageTrader?: Trader;
+  /** The village's quests for this player (#25): offered and accepted ones. */
+  quests?: Quest[];
+  /** Game time of the village's next quest offer. */
+  nextQuestAt?: number;
   /** Full reputation sends the master builder once: one upgrade for free (#24). */
   masterBuilder?: 'ready' | 'used';
   /** The news center (#22): the latest messages, newest last. People only. */
@@ -340,6 +344,25 @@ export interface Village {
   /** Centre of its area, in cell units. */
   x: number;
   y: number;
+}
+
+/** A quest of the NPC village (#25): deliver goods in time for money and reputation. */
+export interface Quest {
+  id: number;
+  /** deliver: goods it wants; emergency: food it lacks, quick and for much reputation. */
+  kind: 'deliver' | 'emergency';
+  state: 'offered' | 'active';
+  resource: Resource;
+  amount: number;
+  delivered: number;
+  /** Game time the offer lapses (offered) or the delivery is due (active). */
+  until: number;
+  /** Time to deliver once accepted. */
+  durationMs: number;
+  money: number;
+  reputation: number;
+  /** The news center's message with the offer, taken out once it is answered. */
+  newsId?: number;
 }
 
 /** Kinds of messages in the news center (#22); offers and quests cannot be switched off. */
