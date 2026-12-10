@@ -51,6 +51,10 @@ import {
   collectNews,
   placeVillage,
   runVillageTraders,
+  runQuests,
+  acceptQuest,
+  declineQuest,
+  deliverQuest,
   villageTrade,
   muteNews,
   readNews,
@@ -102,6 +106,9 @@ export type GameAction = Extract<
       | 'autoPlant'
       | 'digDeeper'
       | 'villageTrade'
+      | 'questAccept'
+      | 'questDecline'
+      | 'questDeliver'
       | 'newsRead'
       | 'newsMute'
       | 'reforest';
@@ -240,6 +247,12 @@ export class GameServer {
         return upgrade(this.world, playerId, msg.id, msg.free === true);
       case 'villageTrade':
         return villageTrade(this.world, playerId, msg.resource, msg.amount);
+      case 'questAccept':
+        return acceptQuest(this.world, playerId, msg.id);
+      case 'questDecline':
+        return declineQuest(this.world, playerId, msg.id);
+      case 'questDeliver':
+        return deliverQuest(this.world, playerId, msg.id);
       case 'toggle':
         return togglePause(this.world, playerId, msg.id);
       case 'demolish':
@@ -284,6 +297,7 @@ export class GameServer {
     advance(this.world, dt * this.world.speed);
     this.runBots();
     runVillageTraders(this.world, dt * this.world.speed);
+    runQuests(this.world);
     collectNews(this.world);
   }
 
@@ -394,6 +408,10 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
         && Math.abs(m.amount) <= MAX_AMOUNT
         ? { t: 'trade', resource: m.resource, amount: m.amount, ...(m.route === 'harbor' || m.route === 'caravan' ? { route: m.route } : {}) }
         : undefined;
+    case 'questAccept':
+    case 'questDecline':
+    case 'questDeliver':
+      return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
     case 'villageTrade':
       return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0 && Math.abs(m.amount) <= MAX_AMOUNT
         ? { t: 'villageTrade', resource: m.resource, amount: m.amount }

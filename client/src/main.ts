@@ -999,6 +999,12 @@ $('news').addEventListener('click', (e) => {
   const b = buildingAt(world, x, y);
   if (b) select(b.id);
 });
+$('news').addEventListener('click', (e) => {
+  const value = (e.target as HTMLElement).closest<HTMLElement>('[data-quest]')?.dataset.quest;
+  if (!value) return;
+  const [t, id] = value.split(':') as ['questAccept' | 'questDecline' | 'questDeliver', string];
+  conn.send({ t, id: Number(id) });
+});
 $('news').addEventListener('change', (e) => {
   const box = e.target as HTMLInputElement;
   const kind = box.dataset.newsKind as NewsKind | undefined;

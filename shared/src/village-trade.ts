@@ -82,10 +82,9 @@ export function runVillageTraders(world: World, dt: number): void {
   }
 }
 
-/** Reputation for money traded; full reputation sends the master builder once. */
-function gainReputation(world: World, player: Player, money: number): void {
-  const before = reputationOf(player);
-  player.reputation = Math.min(REPUTATION_MAX, before + money / MONEY_PER_REPUTATION);
+/** More reputation (trade, quests #25); full reputation sends the master builder once. */
+export function addReputation(world: World, player: Player, points: number): void {
+  player.reputation = Math.min(REPUTATION_MAX, reputationOf(player) + points);
   if (player.reputation >= REPUTATION_MAX && !player.masterBuilder) {
     player.masterBuilder = 'ready';
     postNews(world, player, 'milestone', `The village of ${world.village?.name ?? ''} sends you its master builder: one upgrade is free`);
@@ -111,7 +110,7 @@ export function villageTrade(world: World, playerId: string, resource: Resource,
     player.stock[resource] += amount;
     trader.stock[resource] = left - amount;
     logTrade(world, player, resource, amount, -price, false);
-    gainReputation(world, player, price);
+    addReputation(world, player, price / MONEY_PER_REPUTATION);
     return { ok: true };
   }
   const n = -amount;
@@ -123,6 +122,6 @@ export function villageTrade(world: World, playerId: string, resource: Resource,
   player.stock.money += price;
   trader.budget -= price;
   logTrade(world, player, resource, -n, price, false);
-  gainReputation(world, player, price);
+  addReputation(world, player, price / MONEY_PER_REPUTATION);
   return { ok: true };
 }
