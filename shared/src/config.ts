@@ -260,6 +260,12 @@ export const WOODCUTTER_RANGE = 2;
 export const SUSTAINABLE_WOOD_LEFT = 2;
 /** Without forest in reach, a woodcutter of any level gathers 1 wood this often. */
 export const SLOW_GATHER_MS = 30_000;
+/**
+ * Orchards and sheep farms work the free meadow in their reach (#42), as far as a woodcutter
+ * reaches: with this many cells they work at full speed, with fewer proportionally slower,
+ * without any they stand still. A cell in the reach of several of them is shared.
+ */
+export const MEADOW_FULL = 6;
 export const PLANTING_COST: Cost = { wood: 1 };
 export const PLANTING_MS = 60_000;
 

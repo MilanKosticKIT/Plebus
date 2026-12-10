@@ -11,6 +11,7 @@ import {
   footprintCells,
   hasBerth,
   isProducer,
+  meadowFactor,
   productionMs,
   type Building,
   type Dir,
@@ -21,12 +22,15 @@ import {
   type Terrain,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
-import { PATCH_TINT, drawHaze, drawPatch, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
+import { PATCH_TINT, drawHaze, drawPatch, loadGroundArt, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
+import { calm, contours, inside, signedArea, type Point } from './outline.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
 const SIZE = TILE * FOOTPRINT;
 const BAR_W = 44;
+/** The painted patch ground: outer, middle and inner layer, each a cell further in (drawGround). */
+const GROUND_FADE = [0.4, 0.45, 0.6];
 /** Terrain is drawn in square chunks of this many tiles; only visible chunks are rendered. */
 const CHUNK = 32;
 const MIN_ZOOM = 0.3;
@@ -91,13 +95,19 @@ export class Scene {
   private readonly patchDetails = new Graphics();
   private readonly patchSprites = new Container();
   private wildArt: WildArt | undefined;
+  /** Painted ground per kind, shown through a soft mask of its patches (#45). */
+  private groundArt: Partial<Record<PatchKind, Texture>> = {};
+  private readonly patchGround = new Graphics();
   private patchCells = new Map<number, PatchKind>();
   /** Which patch cells are hidden in the drawing; undefined after a new map. */
   private patchKey: string | undefined;
   /** The selected woodcutter's reach, or the cells it can plant. */
   private readonly area = new Graphics();
-  /** The border of every player's territory, in their colour. */
+  /** The outline of every player's territory, in their colour (#35). */
   private readonly borders = new Graphics();
+  /** While placing: the own territory as a see-through carpet, other territories dimmed. */
+  private readonly carpet = new Graphics();
+  private territoryShapes: { loops: Point[][]; color: number; own: boolean }[] = [];
   private forest: Record<number, ForestCell> = {};
   /** Each tree sprite's full size, before it thins out. */
   private readonly treeScale = new Map<Sprite, { x: number; y: number }>();
@@ -137,10 +147,10 @@ export class Scene {
     this.ghost.addChild(this.ghostBerth, this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
     this.patchTints.addChild(...Object.values(this.patchHaze));
-    this.patches.addChild(this.patchTints, this.patchDetails, this.patchSprites);
+    this.patches.addChild(this.patchGround, this.patchTints, this.patchDetails, this.patchSprites);
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.grid, this.borders, this.area,
+      this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.carpet, this.grid, this.borders, this.area,
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
@@ -151,12 +161,15 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt, shipArt, ore, wild] = await Promise.all([
-      loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(),
+    const [buildingArt, terrainArt, shipArt, ore, wild, ground] = await Promise.all([
+      loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(), loadGroundArt(),
     ]);
     host.appendChild(app.canvas);
     const scene = new Scene(app, handlers, buildingArt, terrainArt, shipArt);
     scene.wildArt = wild;
+    // The ground tiles repeat across the map like the meadow.
+    for (const texture of Object.values(ground)) texture.source.addressMode = 'repeat';
+    scene.groundArt = ground;
     // terrain-ore.webp: 4 variants of 192 px; row 0 a vein with ore, row 1 the same vein empty.
     scene.oreArt = [0, 1].map((row) => [0, 1, 2, 3].map((col) => new Texture({ source: ore.source, frame: new Rectangle(col * 192, row * 192, 192, 192) })));
     return scene;
@@ -187,6 +200,8 @@ export class Scene {
     for (const child of this.oreLayer.removeChildren()) child.destroy();
     this.area.clear();
     this.borders.clear();
+    this.carpet.clear();
+    this.territoryShapes = [];
     this.groundLayer.addChild(new TilingSprite({
       texture: this.terrainArt.meadow,
       width: width * TILE,
@@ -287,9 +302,38 @@ export class Scene {
       const y = Math.floor(cell / w);
       const same = (n: number, inRow: boolean) => (!inRow || Math.floor(n / w) === y) && this.patchCells.get(n) === kind && !hidden(n);
       const edge = !same(cell - w, false) || !same(cell + w, false) || !same(cell - 1, true) || !same(cell + 1, true);
-      drawHaze(this.patchHaze[kind], x * TILE, y * TILE, cell, edge);
+      // With painted art there are no tinted blobs: the ground textures (if any) and the plants.
       if (this.wildArt) placeWild(this.patchSprites, this.wildArt, kind, x * TILE, y * TILE, cell, edge);
-      else drawPatch(g, kind, x * TILE, y * TILE, cell, edge);
+      else {
+        drawHaze(this.patchHaze[kind], x * TILE, y * TILE, cell, edge);
+        drawPatch(g, kind, x * TILE, y * TILE, cell, edge);
+      }
+    }
+    this.drawGround(hidden);
+  }
+
+  /**
+   * The painted ground of each kind, filled into the calm outline of its visible patches
+   * (outline.ts). Three layers, each a cell further inside, make the edge fade into the meadow.
+   * Drawn once per change; no masks, so zooming costs nothing.
+   */
+  private drawGround(hidden: (cell: number) => boolean): void {
+    const g = this.patchGround.clear();
+    const w = this.width;
+    for (const [kind, texture] of Object.entries(this.groundArt) as [PatchKind, Texture][]) {
+      let cells = new Set([...this.patchCells].filter(([cell, k]) => k === kind && !hidden(cell)).map(([cell]) => cell));
+      for (const alpha of GROUND_FADE) {
+        if (!cells.size) break;
+        const loops = contours(cells, w).map((loop) => ({ outer: signedArea(loop) > 0, points: calm(loop).map(([x, y]) => [x * TILE, y * TILE] as Point) }));
+        for (const { outer, points } of loops) {
+          if (!outer) continue;
+          g.poly(points.flat(), true).fill({ texture, alpha, textureSpace: 'global' });
+          // Meadow inside a patch (a hole) stays meadow.
+          for (const hole of loops) if (!hole.outer && inside(hole.points[0]!, points)) g.poly(hole.points.flat(), true).cut();
+        }
+        // The next layer one cell further inside.
+        cells = new Set([...cells].filter((c) => cells.has(c - w) && cells.has(c + w) && c % w > 0 && cells.has(c - 1) && c % w < w - 1 && cells.has(c + 1)));
+      }
     }
   }
 
@@ -389,26 +433,35 @@ export class Scene {
   }
 
   /**
-   * Draws the edge of every territory: a line along each cell side whose neighbour is not in
-   * the same territory, in the owner's colour, with a faint band on the inside.
+   * Draws the outline of every territory: one calm, rounded line in the owner's colour with a
+   * soft glow, no inner edges (#35). `own` marks the viewer's territory for the carpet shown
+   * while placing. Only called when a territory changed.
    */
-  setTerritories(areas: { cells: Set<number>; color: string }[]): void {
+  setTerritories(areas: { cells: Set<number>; color: string; own: boolean }[]): void {
+    this.territoryShapes = areas.map(({ cells, color, own }) => ({
+      loops: contours(cells, this.width).map((loop) => calm(loop).map(([x, y]) => [x * TILE, y * TILE] as Point)),
+      color: Number.parseInt(color.slice(1), 16),
+      own,
+    }));
     const g = this.borders.clear();
-    const w = this.width;
-    for (const { cells, color } of areas) {
-      const c = Number.parseInt(color.slice(1), 16);
-      for (const cell of cells) {
-        const x = (cell % w) * TILE;
-        const y = Math.floor(cell / w) * TILE;
-        const edges: [boolean, number, number, number, number][] = [
-          [!cells.has(cell - w), x, y, x + TILE, y],
-          [!cells.has(cell + w), x, y + TILE, x + TILE, y + TILE],
-          [cell % w === 0 || !cells.has(cell - 1), x, y, x, y + TILE],
-          [cell % w === w - 1 || !cells.has(cell + 1), x + TILE, y, x + TILE, y + TILE],
-        ];
-        for (const [open, x1, y1, x2, y2] of edges) if (open) g.moveTo(x1, y1).lineTo(x2, y2);
+    for (const { loops, color } of this.territoryShapes) {
+      for (const loop of loops) g.poly(loop.flat(), true).stroke({ width: 9, color, alpha: 0.16, join: 'round' });
+      for (const loop of loops) g.poly(loop.flat(), true).stroke({ width: 2.5, color, alpha: 0.9, join: 'round' });
+    }
+    this.drawCarpet();
+  }
+
+  /** While placing a building: the own territory as a carpet, the others dimmed. */
+  private drawCarpet(): void {
+    const g = this.carpet.clear();
+    if (!this.placing) return;
+    for (const { loops, color, own } of this.territoryShapes) {
+      const outer = loops.filter((l) => signedArea(l) > 0);
+      const holes = loops.filter((l) => signedArea(l) <= 0);
+      for (const loop of outer) {
+        g.poly(loop.flat(), true).fill(own ? { color, alpha: 0.14 } : { color: 0x000000, alpha: 0.28 });
+        for (const hole of holes) if (inside(hole[0]!, loop)) g.poly(hole.flat(), true).cut();
       }
-      g.stroke({ width: 3, color: c, alpha: 0.85, cap: 'round' });
     }
   }
 
@@ -428,6 +481,7 @@ export class Scene {
     this.placing = type;
     this.grid.visible = type !== null;
     if (type) this.ghostArt.texture = this.buildingArt(type, 1);
+    this.drawCarpet();
     this.updateGhost();
   }
 
@@ -545,10 +599,13 @@ export class Scene {
         const duration = productionMs(b.type, b.level);
         const running = !b.paused && !b.unpaid && !b.blocked && !b.starved && !b.plantingMs;
         const batch = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : duration;
-        fraction = Math.min(1, (b.progressMs + (running ? elapsed : 0)) / batch);
-        color = b.blocked || b.starved || b.unpaid ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
+        // Orchards and sheep farms run as fast as their meadow allows (#42).
+        const pace = b.meadow !== undefined ? meadowFactor(b.meadow) : 1;
+        fraction = Math.min(1, (b.progressMs + (running ? elapsed * pace : 0)) / batch);
+        const stuck = b.blocked || b.starved || b.unpaid || b.noOre || b.meadow === 0;
+        color = stuck ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
         if (b.paused) drawPause(view.status);
-        else if (b.blocked || b.starved || b.unpaid) drawWarning(view.status);
+        else if (stuck) drawWarning(view.status);
       } else {
         continue;
       }

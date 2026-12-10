@@ -155,6 +155,8 @@ export interface Producer extends BuildingBase {
   fullCut?: boolean;
   /** Woodcutter (after the Replanting research): plants clearings in its reach by itself. */
   autoPlant?: boolean;
+  /** Orchard and sheep farm: free meadow in reach, shared cells counted in parts (#42). */
+  meadow?: number;
   /** Woodcutter: no forest with wood in reach, so it gathers slowly. */
   slow?: boolean;
   /** Woodcutter: game time left of a planting, during which it does not fell. */

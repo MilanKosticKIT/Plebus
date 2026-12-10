@@ -5,6 +5,25 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.6.0 – 2026-12-10
+
+Painted wild patches with their own ground (#45), territories as a calm outline (#35) and
+meadow for orchards and sheep farms (#42).
+
+- Painted wild patches (#45): wild wheat, flowers and pasture grass from four seasonal sets, each
+  area of the map in one season, and wild animals on pastures (roe deer, hares and foxes often,
+  red deer and wild boar sometimes, wolves and bears seldom; roe deer, hares and foxes now and
+  then in the other patches too). The tinted blobs under the patches are gone; a painted ground
+  per kind (`ground-wheat/flowers/pasture.webp`) lies under the plants and animals and fades out
+  towards the edges.
+- Territory as an outline (#35): one calm, rounded line in the owner's colour with a soft glow
+  instead of a border along every cell edge; no inner edges and no staircases. While placing a
+  building, your own territory shows as a see-through carpet and other territories are dimmed.
+- Orchards and sheep farms need meadow (#42): they work the free meadow within 2 cells (grass
+  without buildings, forest or plantings), at full speed with 6 cells or more, proportionally
+  slower with fewer, not at all without. Buildings that reach the same cells share them. Placing
+  one shows its meadow and speed; the panel shows it too. The bot looks for spots with meadow.
+
 ## 1.5.1 – 2026-12-10
 
 - Fix (#47): the research book lists orchards, markets, chapels, sheep farms, weaving mills,
