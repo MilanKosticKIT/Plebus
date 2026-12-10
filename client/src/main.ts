@@ -276,7 +276,11 @@ function cellTip(x: number, y: number): string | undefined {
   if (terrain === 'ocean') return 'Deep water';
   const cell = y * world.width + x;
   const ore = world.ore?.[cell];
-  if (ore !== undefined) return ore > 0 ? `Ore vein · ${ore} iron left` : 'Ore vein · empty';
+  if (ore !== undefined) {
+    const digs = world.oreDigs?.[cell] ?? 0;
+    const dug = digs ? ` · dug deeper ${digs}×` : '';
+    return `${ore > 0 ? `Ore vein · ${ore} iron left` : 'Ore vein · empty'}${dug}`;
+  }
   const entry = world.forest[cell];
   if (entry?.plantMs !== undefined) return `Seedlings · young forest in ${Math.ceil(entry.plantMs / 1000)} s`;
   const wood = woodAt(world, cell);
@@ -609,6 +613,7 @@ function onMessage(msg: ServerMessage): void {
       world.winner = msg.winner;
       world.forest = msg.forest ?? {};
       world.ore = msg.ore ?? {};
+      world.oreDigs = msg.oreDigs ?? {};
       world.upkeepMs = msg.upkeepMs;
       world.pausedBy = msg.pausedBy;
       host = msg.host;
@@ -842,7 +847,7 @@ function act(action: PanelAction): void {
   if (action === 'research' || action === 'market') return openBook(action);
   if (action === 'reserves') return openStats();
   if (action === 'plant') return setPlantFor(plantFor === b.id ? null : b.id);
-  if (action === 'priority' || action === 'fullCut' || action === 'autoPlant') return conn.send({ t: action, id: b.id });
+  if (action === 'priority' || action === 'fullCut' || action === 'autoPlant' || action === 'digDeeper') return conn.send({ t: action, id: b.id });
   if (action === 'demolish' && performance.now() >= demolishArmedUntil) {
     demolishArmedUntil = performance.now() + CONFIRM_MS;
     setTimeout(render, CONFIRM_MS + 50);

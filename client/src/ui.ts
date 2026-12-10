@@ -28,6 +28,7 @@ import {
   isProducer,
   reachableWood,
   regrowingCells,
+  deepMiningOffer,
   FORESTRY_FACTOR,
   tradesIn,
   levelLimit,
@@ -508,9 +509,17 @@ export type PanelAction =
   | 'priority'
   | 'fullCut'
   | 'autoPlant'
+  | 'digDeeper'
   | 'plant'
   | 'reserves'
   | 'help';
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st … */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${suffix}`;
+}
 
 const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
 const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>';
@@ -613,7 +622,9 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       : b.blocked
       ? '<span class="status-bad">Storage full</span>'
       : b.noOre
-      ? '<span class="status-bad">Ore veins empty: build a mine at another vein</span>'
+      ? owner.research.includes('deepMining')
+        ? '<span class="status-bad">Ore veins empty: dig deeper or build a mine at another vein</span>'
+        : '<span class="status-bad">Ore veins empty: build a mine at another vein</span>'
       : usesMeadow(b.type) && b.meadow === 0
       ? '<span class="status-bad">No free meadow in reach: stands still</span>'
       : b.starved
@@ -624,7 +635,12 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     ['Produces', `<span class="goods">${inputs}${recipe.amount > 1 ? `<b>${recipe.amount}</b>` : ''}${RESOURCE_ICONS[recipe.output]}</span> / ${productionMs(b.type, b.level) / 1000} s`],
     ['Status', status],
   ];
-  if (b.type === 'mine') rows.splice(1, 0, ['Ore in reach', `${ironInReach(world, b.x, b.y)} ${RESOURCE_ICONS.iron} left in its veins`]);
+  if (b.type === 'mine') {
+    rows.splice(1, 0, ['Ore in reach', `${ironInReach(world, b.x, b.y)} ${RESOURCE_ICONS.iron} left in its veins`]);
+    // Deep mining (#61): what digging deeper costs here, once the veins are empty.
+    const offer = owner.research.includes('deepMining') ? deepMiningOffer(world, owner, b) : undefined;
+    if (offer && 'cost' in offer) rows.push(['Dig deeper', `${offer.cost} ${RESOURCE_ICONS.money}, ${ordinal(offer.digs + 1)} time at this vein`]);
+  }
   if (usesMeadow(b.type) && b.meadow !== undefined) {
     const full = meadowFullFor(owner.research);
     const speed = Math.round(meadowFactor(b.meadow, full) * 100);
@@ -684,6 +700,11 @@ export function renderPanel(
                : ''
            }`
         : '';
+    const offer = b.type === 'mine' && me.research.includes('deepMining') ? deepMiningOffer(world, me, b) : undefined;
+    const dig =
+      offer && 'cost' in offer
+        ? `<button class="action primary-action" data-action="digDeeper" ${me.stock.money >= offer.cost ? '' : 'disabled'}>Dig deeper <span class="cost">${costHtml({ money: offer.cost }, me.stock)}</span></button>`
+        : '';
     const workshop =
       isProducer(b) && Object.keys(RECIPES[b.type].inputs).length
         ? `<button class="action" data-action="priority">${b.priority ? 'Remove priority' : 'Give priority'}</button>`
@@ -691,6 +712,7 @@ export function renderPanel(
     const extra =
       pause +
       woodcutter +
+      dig +
       workshop +
       (b.type === 'library'
         ? `<button class="action primary-action" data-action="research">Research book <span class="cost key-hint">R</span></button>`

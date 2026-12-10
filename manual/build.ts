@@ -66,6 +66,7 @@ import {
   RECIPES,
   REQUIRED_NEIGHBOR,
   ORE_PER_VEIN,
+  DEEP_MINING_COST,
   ORE_VEINS_PER_1000_CELLS,
   RESOURCES,
   RESOURCE_NAMES,
@@ -311,7 +312,7 @@ function placementOf(type: BuildingType): string {
   const base = `${FOOTPRINT}×${FOOTPRINT} cells on grass or forest`;
   if (next === 'mountain') return `${base}, sharing an edge with a mountain.`;
   if (next === 'water') return `${base}, sharing an edge with water.`;
-  if (next === 'ore') return `${base}, sharing an edge with an ore vein that has iron left: a mountain cell with ore. Every map has a few, ${ORE_PER_VEIN[0]}–${ORE_PER_VEIN[1]} iron each (about ${ORE_VEINS_PER_1000_CELLS.land} veins per 1000 cells on land maps, ${ORE_VEINS_PER_1000_CELLS.island} on islands, where iron mostly comes from the trader). The mine digs them out and stands still once they are empty.`;
+  if (next === 'ore') return `${base}, sharing an edge with an ore vein that has iron left: a mountain cell with ore. Every map has a few, ${ORE_PER_VEIN[0]}–${ORE_PER_VEIN[1]} iron each (about ${ORE_VEINS_PER_1000_CELLS.land} veins per 1000 cells on land maps, ${ORE_VEINS_PER_1000_CELLS.island} on islands, where iron mostly comes from the trader). The mine digs them out and stands still once they are empty. With the ${techLink('deepMining')} research it can dig an empty vein deeper: the vein gets ${ORE_PER_VEIN[0]}–${ORE_PER_VEIN[1]} iron again, for ${DEEP_MINING_COST} money the first time and ${DEEP_MINING_COST} more every further time at the same vein.`;
   return `${base}.`;
 }
 

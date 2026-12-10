@@ -122,6 +122,7 @@ export type TechId =
   | 'forestry'
   | 'townCharter'
   | 'landSurvey'
+  | 'deepMining'
   | 'orchard'
   | 'market'
   | 'joinery'
@@ -131,7 +132,7 @@ export type TechId =
   | 'chapel';
 
 /** Improvements researched in the library that change how buildings work. */
-export type Improvement = 'replanting' | 'threeFieldRotation' | 'guildLaw' | 'forestry' | 'townCharter' | 'landSurvey';
+export type Improvement = 'replanting' | 'threeFieldRotation' | 'guildLaw' | 'forestry' | 'townCharter' | 'landSurvey' | 'deepMining';
 
 interface BuildingBase {
   id: number;
@@ -341,6 +342,8 @@ export interface World {
   forest: Record<number, ForestCell>;
   /** Ore veins (#31): cell → iron left; an empty vein stays with 0. */
   ore?: Record<number, number>;
+  /** Deep mining (#61): how often each ore vein was dug deeper; veins never dug have no entry. */
+  oreDigs?: Record<number, number>;
   /** Time since buildings last cost upkeep. */
   upkeepMs?: number;
   /** Who paused the game (#49): a player id, or `admin`. Game time stands still while set. */

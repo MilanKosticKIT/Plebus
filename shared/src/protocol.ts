@@ -60,6 +60,8 @@ export type ClientMessage =
   | { t: 'priority'; id: number }
   | { t: 'fullCut'; id: number }
   | { t: 'autoPlant'; id: number }
+  /** The iron mine `id` digs an empty ore vein next to it deeper (deep mining, #61). */
+  | { t: 'digDeeper'; id: number }
   /** The woodcutter `id` plants trees on the cell (x, y). */
   | { t: 'reforest'; id: number; x: number; y: number }
   /** Starts a game next to the running ones; this connection then looks at it. */
@@ -97,6 +99,8 @@ export type ServerMessage =
       forest: Record<number, ForestCell>;
       /** Ore veins: cell → iron left (#31). */
       ore?: Record<number, number>;
+      /** How often each vein was dug deeper (#61). */
+      oreDigs?: Record<number, number>;
       /** Time since the last upkeep payment (nerd mode shows when the next is due). */
       upkeepMs?: number;
       /** Who paused the game: a player id, or `admin` (#49). */

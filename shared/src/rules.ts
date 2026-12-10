@@ -17,6 +17,7 @@ import {
   UPKEEP_INTERVAL_MS,
   FORESTRY_FACTOR,
   TOWN_CHARTER_BONUS,
+  deepMiningCost,
   plantingMsFor,
   upkeepFor,
   RECIPES,
@@ -384,6 +385,58 @@ export function oreCells(world: World, x: number, y: number): number[] {
 /** Iron left in the veins next to a building at (x, y). */
 export function ironInReach(world: World, x: number, y: number): number {
   return oreCells(world, x, y).reduce((sum, cell) => sum + world.ore![cell]!, 0);
+}
+
+// --- Deep mining (#61) ----------------------------------------------------------------------
+
+/** Empty ore veins next to a building at (x, y): the ones a mine there can dig deeper. */
+export function emptyVeins(world: World, x: number, y: number): number[] {
+  return edgeNeighbors(x, y)
+    .map(([nx, ny]) => ny * world.width + nx)
+    .filter((cell) => cell >= 0 && cell < world.tiles.length && world.ore?.[cell] === 0);
+}
+
+export type DeepMiningOffer = { cell: number; digs: number; cost: number } | { lock: string };
+
+/**
+ * What digging deeper at this mine would cost, or why it cannot: it needs the research, and
+ * all veins next to the mine must be empty. With several empty ones it digs the cheapest. The
+ * count belongs to the vein, so every mine at it pays the same.
+ */
+export function deepMiningOffer(world: World, player: Player, mine: Pick<Building, 'x' | 'y'>): DeepMiningOffer {
+  if (!player.research.includes('deepMining')) return { lock: `Research ${TECH_NAMES.deepMining} in the library` };
+  if (ironInReach(world, mine.x, mine.y) > 0) return { lock: 'Its ore veins still have iron' };
+  const digsAt = (cell: number) => world.oreDigs?.[cell] ?? 0;
+  const cell = emptyVeins(world, mine.x, mine.y).sort((a, b) => digsAt(a) - digsAt(b) || a - b)[0];
+  if (cell === undefined) return { lock: 'No ore vein next to it' };
+  return { cell, digs: digsAt(cell), cost: deepMiningCost(digsAt(cell)) };
+}
+
+/** Iron a vein gets from digging deeper: like a new vein, the same for the same game, vein and time. */
+export function deepVeinIron(seed: number, cell: number, digs: number): number {
+  let h = (seed ^ Math.imul(cell + 1, 0x9e3779b1) ^ Math.imul(digs + 1, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  const [lo, hi] = ORE_PER_VEIN;
+  return lo + 10 * (h % ((hi - lo) / 10 + 1));
+}
+
+/** The mine digs an empty vein next to it deeper (#61): money for iron in the vein again. */
+export function digDeeper(world: World, playerId: string, buildingId: number): Result {
+  const player = findPlayer(world, playerId);
+  if (!player) return fail('Unknown player');
+  const mine = findOwnBuilding(world, playerId, buildingId);
+  if ('ok' in mine) return mine;
+  if (mine.type !== 'mine') return fail('Only iron mines dig for ore');
+  const offer = deepMiningOffer(world, player, mine);
+  if ('lock' in offer) return fail(offer.lock);
+  if (player.stock.money < offer.cost) return fail(`Digging deeper costs ${offer.cost} money`);
+  player.stock.money -= offer.cost;
+  world.ore![offer.cell] = deepVeinIron(world.settings.seed, offer.cell, offer.digs);
+  (world.oreDigs ??= {})[offer.cell] = offer.digs + 1;
+  delete mine.noOre;
+  return OK;
 }
 
 /** Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership. */

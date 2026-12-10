@@ -30,7 +30,8 @@
 # npm run build) as a download. A merge into main without a new version releases nothing.
 # Every merge into develop is a development version <next>-dev.<pipeline> (ci/version.ts):
 # the game and the encyclopedia on dev show it, and version-dev tags and releases it the same
-# way, with CHANGELOG's "unreleased" section.
+# way, with CHANGELOG's "unreleased" section and the fragments in changelog/unreleased/
+# (ci/changelog.ts; every MR adds its entry there, a release moves them into CHANGELOG.md).
 #
 # The Dockerfile only packs what the node job built (client/dist, node_modules/ws),
 # so the image builds take that job's artifacts. ui-test then drives the built image

@@ -27,7 +27,12 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Dev-Versionen: jeder Merge nach develop ist automatisch `X.Y.Z-dev.N` (`ci/version.ts`; X.Y.Z aus dem
   obersten CHANGELOG-Abschnitt `## X.Y.Z – unreleased`, N = Pipeline-Nummer). Spiel und Enzyklopädie auf
   dev zeigen das; Job `version-dev` legt Tag und GitLab-Release mit Handbuch an. Kein Release-MR dafür.
-  Neue Einträge kommen in den unreleased-Abschnitt (fehlt er, neu anlegen mit der geplanten Version).
+  Neue Einträge **nicht** in `CHANGELOG.md`, sondern je MR als eigene Datei
+  `changelog/unreleased/<ticket>-<thema>.md` (Liste mit `- `, Englisch), damit Merges nach develop nicht
+  kollidieren (#72). Dev-Releases zeigen die Fragmente mit.
+- Release x.y.0: Branch `release/x.y.0` von develop, `node ci/changelog.ts release x.y.0` (Version,
+  datierter Abschnitt, Fragmente hinein und gelöscht), eine Zusammenfassung unter die Überschrift, MR nach
+  main. Dazu `release/x.y.0-develop` mit `node ci/changelog.ts next x.y+1.0`, MR nach develop.
 - Grafiken: Anforderungen und Prompts in `art/` (Master-Prompt, je Bereich eine Datei mit Tabelle exists/missing/planned). Neue Bilder dort eintragen und beim Einbauen den Status auf exists setzen.
 - Handbuch/Enzyklopädie: `manual/build.ts` erzeugt die Seiten beim `npm run build` aus `shared/src/config.ts`;
   im Spiel unter `/manual/` (Taste E, Pausenmenü, `?` im Gebäude-Panel).
