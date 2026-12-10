@@ -12,6 +12,11 @@ download. Patch releases (`x.y.z`) are for fixes.
   Main menu leaves a game, which runs on; End game in the menu stops it for everyone (kept as
   "Autosave"). Up to 8 games; a game without players and without viewers ends after a minute.
   Running games are kept in `running/` (an old `current.json` moves there on start).
+- Development versions: every merge into develop is a version of its own, `<next>-dev.<pipeline>`
+  (e.g. `1.5.0-dev.412`, from this section's title). Dev shows it in the menus and the encyclopedia
+  ("development build on the way to 1.5.0"), and the pipeline tags it and creates a GitLab release
+  with this section and the encyclopedia of that build. Every release on main now gets its
+  encyclopedia as a download too, patch releases included.
 
 ## 1.4.0 – 2026-12-10
 

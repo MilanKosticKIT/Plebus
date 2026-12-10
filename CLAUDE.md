@@ -22,7 +22,11 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `ui-test` mit der App als Service (`UI_BASE_URL`). Prüft Ergebnisse über den Spielzustand, nicht über Screenshots; Zoom steht in `canvas.dataset.zoom`.
 - Code, Kommentare und README auf Englisch wie bisher; Commits und MRs in GitLab auf Deutsch.
 - Versionen: `package.json` + Abschnitt in `CHANGELOG.md`. Job `version` auf main legt Tag `vX.Y.Z` und
-  GitLab-Release an (nur bei neuer Version), bei `X.Y.0` mit dem Handbuch als Download.
+  GitLab-Release an (nur bei neuer Version), immer mit dem Handbuch als Download.
+- Dev-Versionen: jeder Merge nach develop ist automatisch `X.Y.Z-dev.N` (`ci/version.ts`; X.Y.Z aus dem
+  obersten CHANGELOG-Abschnitt `## X.Y.Z – unreleased`, N = Pipeline-Nummer). Spiel und Enzyklopädie auf
+  dev zeigen das; Job `version-dev` legt Tag und GitLab-Release mit Handbuch an. Kein Release-MR dafür.
+  Neue Einträge kommen in den unreleased-Abschnitt (fehlt er, neu anlegen mit der geplanten Version).
 - Handbuch/Enzyklopädie: `manual/build.ts` erzeugt die Seiten beim `npm run build` aus `shared/src/config.ts`;
   im Spiel unter `/manual/` (Taste E, Pausenmenü, `?` im Gebäude-Panel).
 - Balancing-Simulator: Bot `shared/src/bot.ts`, Lauf `sim/simulate.ts`, Bericht `node sim/cli.ts`

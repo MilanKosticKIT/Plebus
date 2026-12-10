@@ -2,6 +2,7 @@
 #
 #   merge request → develop   test → build                            (nothing deploys)
 #   merged into develop       test → build → release-dev              https://plebus-dev.milan-kostic.ch
+#                                            → version-dev          tag + GitLab release vX.Y.Z-dev.N
 #   merge request → main      test + balance-check → build → ui-test  full check before the merge
 #   merged into main          test → build → ui-test → release        https://plebus.milan-kostic.ch
 #                                                    → version        tag + GitLab release (new version only)
@@ -25,9 +26,11 @@
 #
 # Versions: package.json's version is the release number, CHANGELOG.md has a section for it
 # (checked in the node job). After prod is deployed, the version job tags a new version
-# v<version> and creates the GitLab release; minor and major releases (x.y.0) also get the
-# encyclopedia (manual/build.ts, built by npm run build) as a download. A merge into main
-# without a new version releases nothing.
+# v<version> and creates the GitLab release with the encyclopedia (manual/build.ts, built by
+# npm run build) as a download. A merge into main without a new version releases nothing.
+# Every merge into develop is a development version <next>-dev.<pipeline> (ci/version.ts):
+# the game and the encyclopedia on dev show it, and version-dev tags and releases it the same
+# way, with CHANGELOG's "unreleased" section.
 #
 # The Dockerfile only packs what the node job built (client/dist, node_modules/ws),
 # so the image builds take that job's artifacts. ui-test then drives the built image
@@ -50,6 +53,7 @@ variables:
   # The branch dev follows. Prod follows the default branch, main.
   DEV_BRANCH: develop
   PROD_URL: https://plebus.milan-kostic.ch
+  DEV_URL: https://plebus-dev.milan-kostic.ch
 
 # The nightly schedule runs only balance-nightly; every other job leaves it out.
 .not-nightly:
@@ -227,11 +231,11 @@ release-dev:
     - if: $CI_COMMIT_BRANCH == $DEV_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
   environment:
     name: dev
-    url: https://plebus-dev.milan-kostic.ch
+    url: $DEV_URL
   resource_group: plebus-dev
 
 # Tag and GitLab release for a new version (ci/release.ts), once prod runs it. The release
-# links to this job's artifact, the encyclopedia of a minor or major release, kept for good.
+# links to this job's artifact, the encyclopedia of that version, kept for good.
 version:
   stage: release
   image: node:24.22.3-alpine
@@ -241,6 +245,22 @@ version:
   resource_group: plebus-version
   script:
     - node --disable-warning=ExperimentalWarning ci/release.ts
+  artifacts:
+    name: plebus-encyclopedia-$CI_COMMIT_SHORT_SHA
+    paths: [encyclopedia/]
+    expire_in: never
+
+# Every merge into develop: tag v<next>-dev.<pipeline> and a GitLab release with the unreleased
+# changelog and the encyclopedia of this build (ci/release.ts --dev), once dev runs it.
+version-dev:
+  stage: release
+  image: node:24.22.3-alpine
+  needs: [node, release-dev]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $DEV_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
+  resource_group: plebus-version
+  script:
+    - node --disable-warning=ExperimentalWarning ci/release.ts --dev
   artifacts:
     name: plebus-encyclopedia-$CI_COMMIT_SHORT_SHA
     paths: [encyclopedia/]

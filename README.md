@@ -126,7 +126,7 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 | Trigger | Jobs (all in the k3s cluster) |
 | --- | --- |
 | Feature branch, merge request to `develop` | node (typecheck, tests, build, smoke), shellcheck, build; ui-test by hand |
-| Merged into `develop` | plus `release-dev` (tag `develop-<pipeline>-<sha>`, Flux deploys it to dev) |
+| Merged into `develop` | plus `release-dev` (tag `develop-<pipeline>-<sha>`, Flux deploys it to dev), then `version-dev` |
 | Merge request to `main` | node, shellcheck, build, **ui-test** |
 | Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it to prod), then `version` |
 
@@ -145,8 +145,15 @@ portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locall
 `package.json` holds the version (`x.y.z`), `CHANGELOG.md` a section `## x.y.z – date` for it (the node job
 checks that). To release, bump both in the merge request into `develop`; when that reaches `main` and prod
 runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the GitLab release with the
-changelog section. Minor and major releases (`x.y.0`) also get the encyclopedia as a zip (the job's artifact,
-kept for good) and a link to it in the game. A merge into `main` without a new version releases nothing.
+changelog section, the encyclopedia as a zip (the job's artifact, kept for good) and a link to it in the
+game. A merge into `main` without a new version releases nothing.
+
+Every merge into `develop` is a development version `<next>-dev.<pipeline>`, e.g. `1.5.0-dev.412`
+(`ci/version.ts`): `<next>` is the version of the first CHANGELOG section `## x.y.z – unreleased` (or the
+next patch version when there is none), `<pipeline>` the pipeline number. The game and the encyclopedia on
+dev show it, and the `version-dev` job tags it and creates a GitLab release with the unreleased section and
+the encyclopedia of that build. No release merge request is needed for that. Builds on `main` and in MRs
+into `main` show `package.json`'s version; local builds `<next>-dev`.
 
 ### Balancing simulator
 

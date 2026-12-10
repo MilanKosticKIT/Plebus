@@ -96,10 +96,16 @@ import {
   techForLevel,
   traderOffer,
 } from '../shared/src/index.ts';
+import { buildVersion } from '../ci/version.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'client/dist/manual'));
-const VERSION: string = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+// The release on main; a development build (x.y.z-dev.N) on develop says so on every page.
+const BUILD = buildVersion(ROOT);
+const VERSION = BUILD.label;
+const FOOTER = BUILD.dev
+  ? `Plebus ${VERSION} · development build on the way to ${BUILD.next}, after release ${BUILD.release}; all numbers come from the game's balance table and match this build.`
+  : `Plebus ${VERSION} · all numbers come from the game's balance table and match this version.`;
 
 // --- Small helpers --------------------------------------------------------------------
 
@@ -279,7 +285,7 @@ function frame(page: Page): string {
 <main>
 <h1>${esc(page.title)}</h1>
 ${page.body()}
-<footer>Plebus ${VERSION} · all numbers come from the game's balance table and match this version.</footer>
+<footer>${FOOTER}</footer>
 </main>
 <script src="search.js"></script>
 </body>
