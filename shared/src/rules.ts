@@ -1,7 +1,9 @@
 import {
   BOTH_FOODS_MULTIPLIER,
   HOUSE_NEEDS,
+  CHAPEL_RADIUS,
   MARKET_RADIUS,
+  ORE_PER_VEIN,
   TAX_PER_RESIDENT,
   CARAVAN_LEVELS,
   EMPTY_STOCK,
@@ -41,7 +43,7 @@ import {
 } from './config.ts';
 import { DIRS, DIR_STEP, berthOrigin, footprintCells, hasBerth } from './footprint.ts';
 import { clearForest, fell, growForest, nextTree, plant, plantLock, workArea } from './forest.ts';
-import { generateMap } from './mapgen.ts';
+import { generateMap, placeOre } from './mapgen.ts';
 import { centreOf, startCheck, territoryLock } from './territory.ts';
 import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
 import { isWaterTerrain } from './types.ts';
@@ -78,12 +80,13 @@ export function generateTiles(settings: GameSettings): Terrain[] {
 
 export function createWorld(settings: GameSettings): World {
   const { width, height } = MAP_SIZES[settings.mapSize];
-  return {
+  const world: World = {
     settings,
     speed: 1,
     width,
     height,
     tiles: generateTiles(settings),
+    ore: {},
     time: 0,
     nextId: 1,
     players: [],
@@ -92,6 +95,8 @@ export function createWorld(settings: GameSettings): World {
     forest: {},
     upkeepMs: 0,
   };
+  world.ore = placeOre(world.tiles, width, height, settings.seed, settings.mapType);
+  return world;
 }
 
 export function addPlayer(world: World, id: string, name: string, color: string): Player {
@@ -150,6 +155,15 @@ function harborSea(world: World, b: Building): Dir {
 export function upgradeSavedWorld(world: World): World {
   world.forest ??= {};
   world.upkeepMs ??= 0;
+  // Saves from before ore veins (#31): the map gets its veins, and every mine a vein beside it.
+  if (!world.ore) {
+    world.ore = placeOre(world.tiles, world.width, world.height, world.settings.seed, world.settings.mapType);
+    for (const b of world.buildings) {
+      if (b.type !== 'mine' || oreCells(world, b.x, b.y).length) continue;
+      const cell = edgeNeighbors(b.x, b.y).map(([nx, ny]) => ny * world.width + nx).find((c) => world.tiles[c] === 'mountain');
+      if (cell !== undefined) world.ore[cell] = ORE_PER_VEIN[1];
+    }
+  }
   world.players = world.players.map(upgradeSavedPlayer);
   // Saves from before territories: the area starts at the player's first building.
   for (const player of world.players) {
@@ -230,7 +244,7 @@ function edgeNeighbors(x: number, y: number): [number, number][] {
 
 const NEIGHBOR_ERRORS: Partial<Record<BuildingType, string>> = {
   quarry: 'A quarry must touch mountains',
-  mine: 'An iron mine must touch mountains',
+  mine: 'An iron mine must touch an ore vein with iron left',
   fishery: 'A fishery must touch water',
 };
 
@@ -333,14 +347,31 @@ export function placementHints(world: World, type: BuildingType, x: number, y: n
   const ring = edgeNeighbors(x, y).filter(([nx, ny]) => terrainAt(world, nx, ny) !== undefined);
   const needed = REQUIRED_NEIGHBOR[type];
   if (needed) {
-    const found = ring.filter(([nx, ny]) => {
-      const terrain = terrainAt(world, nx, ny);
-      return needed === 'water' ? isWaterTerrain(terrain) : terrain === needed;
-    });
+    const found = ring.filter(([nx, ny]) => neighborFits(world, needed, nx, ny));
     return found.length ? found.map(([cx, cy]) => ({ x: cx, y: cy, ok: true })) : ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
   }
   if (hasBerth(type) && !berthDir(world, type, x, y)) return ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
   return [];
+}
+
+/** Whether the cell is what a building needs next to it: water, mountains, or an ore vein with iron. */
+function neighborFits(world: World, needed: 'mountain' | 'water' | 'ore', x: number, y: number): boolean {
+  const terrain = terrainAt(world, x, y);
+  if (needed === 'water') return isWaterTerrain(terrain);
+  if (needed === 'ore') return terrain === 'mountain' && (world.ore?.[y * world.width + x] ?? 0) > 0;
+  return terrain === needed;
+}
+
+/** The ore veins with iron left next to a building at (x, y): the cells a mine there digs. */
+export function oreCells(world: World, x: number, y: number): number[] {
+  return edgeNeighbors(x, y)
+    .map(([nx, ny]) => ny * world.width + nx)
+    .filter((cell) => cell >= 0 && cell < world.tiles.length && (world.ore?.[cell] ?? 0) > 0);
+}
+
+/** Iron left in the veins next to a building at (x, y). */
+export function ironInReach(world: World, x: number, y: number): number {
+  return oreCells(world, x, y).reduce((sum, cell) => sum + world.ore![cell]!, 0);
 }
 
 /** Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership. */
@@ -358,10 +389,7 @@ export function checkPlacement(world: World, type: BuildingType, x: number, y: n
     return error ? fail(error) : OK;
   }
   const needed = REQUIRED_NEIGHBOR[type];
-  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => {
-    const terrain = terrainAt(world, nx, ny);
-    return needed === 'water' ? isWaterTerrain(terrain) : terrain === needed;
-  })) {
+  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => neighborFits(world, needed, nx, ny))) {
     return fail(NEIGHBOR_ERRORS[type]!);
   }
   return OK;
@@ -504,7 +532,7 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
     world.buildings.push({ ...base, type, residents: 1, timerMs: 0, lastMeal: 'none' });
   } else if (type === 'warehouse') {
     world.buildings.push(main ? { ...base, type, main } : { ...base, type });
-  } else if (type === 'library' || type === 'market') {
+  } else if (type === 'library' || type === 'market' || type === 'chapel') {
     world.buildings.push({ ...base, type });
     if (type === 'library') player.libraryLevel = Math.max(player.libraryLevel, 1);
   } else if (type === 'harbor' || type === 'caravan') {
@@ -768,6 +796,18 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
       producer.progressMs = duration;
       return;
     }
+    // A mine digs its veins out (#31); with all of them empty it stands still.
+    if (producer.type === 'mine') {
+      const vein = oreCells(world, producer.x, producer.y)[0];
+      if (vein === undefined) {
+        producer.noOre = true;
+        producer.blocked = false;
+        producer.progressMs = duration;
+        return;
+      }
+      world.ore![vein] = Math.max(0, world.ore![vein]! - recipe.amount);
+      delete producer.noOre;
+    }
     pay(player, recipe.inputs);
     player.stock[recipe.output] += recipe.amount;
     producer.progressMs -= duration;
@@ -815,21 +855,27 @@ function runTrader(world: World, player: Player, dt: number): void {
   }
 }
 
-/** Whether one of the owner's markets serves a house at (x, y). */
-export function marketInReach(world: World, owner: string, x: number, y: number): boolean {
-  return world.buildings.some((b) => b.type === 'market' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= MARKET_RADIUS);
+/** Services with a reach: houses want one near them (market from level 3, chapel from level 4). */
+export type Service = 'market' | 'chapel';
+
+/** Cells a market or chapel serves. */
+export const reachOf = (service: Service): number => (service === 'chapel' ? CHAPEL_RADIUS : MARKET_RADIUS);
+
+/** Whether one of the owner's markets (or chapels) serves a house at (x, y). */
+export function marketInReach(world: World, owner: string, x: number, y: number, service: Service = 'market'): boolean {
+  return world.buildings.some((b) => b.type === service && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reachOf(service));
 }
 
 /** What a market at (x, y) would serve: the cells of its reach and the owner's houses in it. */
-export function marketReach(world: World, owner: string, x: number, y: number): { cells: number[]; houses: House[] } {
+export function marketReach(world: World, owner: string, x: number, y: number, service: Service = 'market'): { cells: number[]; houses: House[] } {
   const cells: number[] = [];
-  const r = Math.floor(MARKET_RADIUS);
+  const r = Math.floor(reachOf(service));
   for (let cy = y - r; cy <= y + r + 1; cy++) {
     for (let cx = x - r; cx <= x + r + 1; cx++) {
-      if (cx >= 0 && cy >= 0 && cx < world.width && cy < world.height && Math.hypot(cx - x - 0.5, cy - y - 0.5) <= MARKET_RADIUS) cells.push(cy * world.width + cx);
+      if (cx >= 0 && cy >= 0 && cx < world.width && cy < world.height && Math.hypot(cx - x - 0.5, cy - y - 0.5) <= reachOf(service)) cells.push(cy * world.width + cx);
     }
   }
-  const houses = world.buildings.filter((b): b is House => b.type === 'house' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= MARKET_RADIUS);
+  const houses = world.buildings.filter((b): b is House => b.type === 'house' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reachOf(service));
   return { cells, houses };
 }
 
@@ -846,6 +892,7 @@ function meetNeeds(world: World, player: Player, house: House, bothKinds: boolea
       const missing: string[] = [];
       if (need.bothFoods && !bothKinds) missing.push('fish and bread');
       if (need.market && !marketInReach(world, house.owner, house.x, house.y)) missing.push('market');
+      if (need.chapel && !marketInReach(world, house.owner, house.x, house.y, 'chapel')) missing.push('chapel');
       const take: [Resource, number, number][] = [];
       for (const [resource, rate] of Object.entries(need.goods) as [Resource, number][]) {
         const due = house.residents * rate + (house.goodsOwed?.[resource] ?? 0);

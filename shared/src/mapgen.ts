@@ -1,7 +1,8 @@
+import { ORE_PER_VEIN, ORE_SPACING, ORE_VEINS_MIN, ORE_VEINS_PER_1000_CELLS } from './config.ts';
 import type { MapType, Terrain } from './types.ts';
 
 /** Small deterministic PRNG (mulberry32). */
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -100,4 +101,38 @@ export function generateMap(width: number, height: number, seed: number, type: M
       || (i + width < tiles.length && tiles[i + width] !== 'ocean');
     return touchesLand ? 'shallow' : tile;
   });
+}
+
+/**
+ * Ore veins for a map (#31): mountain cells next to grass or forest, spread apart, with their
+ * iron. A separate random stream, so the terrain of a seed stays the same.
+ */
+export function placeOre(tiles: readonly Terrain[], width: number, height: number, seed: number, type: MapType): Record<number, number> {
+  const random = rng(seed ^ 0x0e0e0e0e);
+  const land = (t: Terrain | undefined) => t === 'grass' || t === 'forest';
+  const candidates: number[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (tiles[y * width + x] !== 'mountain') continue;
+      const next = [x > 0 && tiles[y * width + x - 1], x < width - 1 && tiles[y * width + x + 1], y > 0 && tiles[(y - 1) * width + x], y < height - 1 && tiles[(y + 1) * width + x]];
+      if (next.some((t) => t && land(t))) candidates.push(y * width + x);
+    }
+  }
+  // Shuffle, then take cells far enough from the veins taken so far.
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!];
+  }
+  const count = Math.max(ORE_VEINS_MIN, Math.round(((ORE_VEINS_PER_1000_CELLS[type] * width * height) / 1000) * (0.8 + 0.4 * random())));
+  const ore: Record<number, number> = {};
+  const taken: number[] = [];
+  for (const cell of candidates) {
+    if (taken.length >= count) break;
+    const far = taken.every((t) => Math.hypot((t % width) - (cell % width), Math.floor(t / width) - Math.floor(cell / width)) >= ORE_SPACING);
+    if (!far) continue;
+    taken.push(cell);
+    const [lo, hi] = ORE_PER_VEIN;
+    ore[cell] = lo + 10 * Math.floor(random() * ((hi - lo) / 10 + 1));
+  }
+  return ore;
 }

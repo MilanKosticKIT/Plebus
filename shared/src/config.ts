@@ -8,6 +8,7 @@ import type {
   GameSettings,
   Improvement,
   MapSize,
+  MapType,
   ProducerType,
   Resource,
   Speed,
@@ -69,6 +70,8 @@ export const EMPTY_STOCK: Stock = {
   cider: 0,
   furniture: 0,
   books: 0,
+  wool: 0,
+  cloth: 0,
   money: 0,
 };
 
@@ -96,16 +99,20 @@ export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
  * of the highest level whose needs are met. Residents never leave over it.
  * Goods are per resident per meal (cider 1 per 10 residents a minute; books and furniture
  * 0.25 each); fractions are carried to the next meal like food. `market`: a market within
- * MARKET_RADIUS of the house. Level 4 waits for cloth and the chapel (1.4).
+ * MARKET_RADIUS of the house; `chapel` within CHAPEL_RADIUS (level 4, #33).
  */
-export const HOUSE_NEEDS: Record<number, { goods: Partial<Record<Resource, number>>; bothFoods?: boolean; market?: boolean }> = {
+export const HOUSE_NEEDS: Record<number, { goods: Partial<Record<Resource, number>>; bothFoods?: boolean; market?: boolean; chapel?: boolean }> = {
   3: { goods: { cider: 0.05 }, bothFoods: true, market: true },
+  // 1.4 (#33): cloth 0.25 per 10 residents a minute and a chapel in reach.
+  4: { goods: { cloth: 0.0125 }, chapel: true },
   5: { goods: { books: 0.0125, furniture: 0.0125 } },
 };
 /** Money per resident per meal by the level whose needs are met (1, 1.5 with both foods, 2, 2.5, 3.5 a minute). */
 export const TAX_PER_RESIDENT = [0, 0.5, 0.5, 1, 1.25, 1.75];
 /** Cells from a market's centre to a house's centre that it serves. */
 export const MARKET_RADIUS = 6;
+/** Cells a chapel serves: wider than a market, as there are few of them (#33). */
+export const CHAPEL_RADIUS = 9;
 
 /**
  * Territory, like in Anno: a player builds only inside their own area. It starts as a circle
@@ -148,6 +155,9 @@ export const UPKEEP_PER_LEVEL: Record<BuildingType, number> = {
   joinery: 2,
   bookbindery: 2,
   market: 4,
+  sheepfarm: 1,
+  weavery: 2,
+  chapel: 4,
   library: 5,
   harbor: 3,
   caravan: 2,
@@ -200,6 +210,8 @@ export const RECIPES: Record<ProducerType, Recipe> = {
   orchard: { inputs: {}, output: 'cider', amount: 1, seconds: 10 },
   joinery: { inputs: { boards: 2, nails: 1 }, output: 'furniture', amount: 1, seconds: 15 },
   bookbindery: { inputs: { paper: 2 }, output: 'books', amount: 1, seconds: 15 },
+  sheepfarm: { inputs: {}, output: 'wool', amount: 1, seconds: 8 },
+  weavery: { inputs: { wool: 2 }, output: 'cloth', amount: 1, seconds: 15 },
 };
 
 /** Milliseconds per batch at this level. */
@@ -208,11 +220,32 @@ export function productionMs(type: ProducerType, level: number): number {
 }
 
 /** A building of this type must share an edge with at least one matching cell. */
-export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water'>> = {
+export const REQUIRED_NEIGHBOR: Partial<Record<BuildingType, 'mountain' | 'water' | 'ore'>> = {
   quarry: 'mountain',
-  mine: 'mountain',
+  mine: 'ore',
   fishery: 'water',
 };
+
+// --- Ore (1.3, #31) ---------------------------------------------------------------------
+
+/**
+ * Iron is finite: the map has a few ore veins (mountain cells next to land) with a supply each.
+ * A mine must touch a vein and digs it out, one iron per batch; an empty vein stays visible.
+ * Islands have little ore, so iron comes from the trader there. Stone stays endless.
+ */
+/**
+ * Veins per 1000 map cells, so a bigger map has more (±20 % per map). A full game for one
+ * player (every building at its cap upgraded to level 5, the library, furniture for the
+ * patricians) takes about 4000 iron: a medium land map (21 veins) holds that for 4 players.
+ * Islands have fewer; their iron comes from the trader.
+ */
+export const ORE_VEINS_PER_1000_CELLS: Record<MapType, number> = { island: 0.35, coast: 0.7, lakes: 0.7, land: 0.9 };
+/** Fewest veins on any map. */
+export const ORE_VEINS_MIN = 2;
+/** Iron per vein, from–to (in steps of 10). */
+export const ORE_PER_VEIN: [number, number] = [600, 1000];
+/** Fewest cells between two veins. */
+export const ORE_SPACING = 6;
 
 // --- Forestry -------------------------------------------------------------------------
 
@@ -240,35 +273,38 @@ export const PLANTING_MS = 60_000;
  * The library, the harbor and the caravan post have their own tables below.
  */
 export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' | 'caravan'>, { build: Cost; upgrade: Cost }> = {
-  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 5, money: 5 } },
+  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 3, money: 5 } },
   quarry: { build: { wood: 12, money: 10 }, upgrade: { wood: 5, money: 5 } },
-  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
-  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
-  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 5, stone: 5 } },
-  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 5, money: 5 } },
-  sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 4, money: 3 } },
-  mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 6, stone: 5, money: 4 } },
-  smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 5, stone: 6, money: 4 } },
-  papermill: { build: { wood: 18, stone: 14, money: 16, boards: 3 }, upgrade: { wood: 6, stone: 5, money: 4 } },
+  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
+  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
+  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 5, stone: 3 } },
+  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
+  sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 3 } },
+  mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 6, stone: 3, money: 4 } },
+  smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 5, stone: 4, money: 4 } },
+  papermill: { build: { wood: 18, stone: 14, money: 16, boards: 3 }, upgrade: { wood: 6, stone: 3, money: 4 } },
   brickworks: {
     build: { wood: 20, stone: 22, money: 18, boards: 4, nails: 2 },
-    upgrade: { wood: 6, stone: 8, money: 5 },
+    upgrade: { wood: 6, stone: 5, money: 5 },
   },
   glassworks: {
     build: { wood: 24, stone: 28, money: 24, boards: 5, nails: 3, tiles: 2 },
-    upgrade: { wood: 8, stone: 9, money: 6 },
+    upgrade: { wood: 8, stone: 6, money: 6 },
   },
   windowworks: {
     build: { wood: 26, stone: 24, money: 26, boards: 5, nails: 3, tiles: 3 },
-    upgrade: { wood: 8, stone: 8, money: 6 },
+    upgrade: { wood: 8, stone: 5, money: 6 },
   },
-  orchard: { build: { wood: 10, stone: 6, money: 12 }, upgrade: { wood: 5, stone: 4, money: 4 } },
-  joinery: { build: { wood: 18, stone: 16, money: 20, boards: 4, nails: 2 }, upgrade: { wood: 6, stone: 6, money: 5 } },
+  orchard: { build: { wood: 10, stone: 6, money: 12 }, upgrade: { wood: 5, stone: 3, money: 4 } },
+  joinery: { build: { wood: 18, stone: 16, money: 20, boards: 4, nails: 2 }, upgrade: { wood: 6, stone: 4, money: 5 } },
   bookbindery: {
     build: { wood: 20, stone: 22, money: 24, boards: 5, nails: 3, tiles: 2 },
-    upgrade: { wood: 6, stone: 7, money: 6 },
+    upgrade: { wood: 6, stone: 5, money: 6 },
   },
-  market: { build: { wood: 24, stone: 24, money: 40, boards: 6 }, upgrade: { wood: 6, stone: 6, money: 10 } },
+  market: { build: { wood: 24, stone: 24, money: 40, boards: 6 }, upgrade: { wood: 6, stone: 4, money: 10 } },
+  sheepfarm: { build: { wood: 12, stone: 6, money: 14 }, upgrade: { wood: 5, stone: 3, money: 4 } },
+  weavery: { build: { wood: 18, stone: 14, money: 20, boards: 4, nails: 2 }, upgrade: { wood: 6, stone: 4, money: 5 } },
+  chapel: { build: { wood: 30, stone: 36, money: 60, boards: 8, nails: 4 }, upgrade: { wood: 8, stone: 6, money: 12 } },
 };
 
 /** Building materials an ordinary upgrade needs on top, by target level. */
@@ -291,8 +327,8 @@ export const BUILDING_CAP: Partial<Record<BuildingType, { base: number; perLibra
   house: { base: 8, perLibrary: 6 },
   fishery: { base: 6, perLibrary: 5 },
   farm: { base: 6, perLibrary: 5 },
-  woodcutter: { base: 3, perLibrary: 2 },
-  quarry: { base: 3, perLibrary: 2 },
+  woodcutter: { base: 3, perLibrary: 5 },
+  quarry: { base: 3, perLibrary: 1 },
   sawmill: { base: 3, perLibrary: 2 },
   mine: { base: 3, perLibrary: 2 },
   smithy: { base: 3, perLibrary: 2 },
@@ -304,6 +340,9 @@ export const BUILDING_CAP: Partial<Record<BuildingType, { base: number; perLibra
   joinery: { base: 3, perLibrary: 2 },
   bookbindery: { base: 3, perLibrary: 2 },
   market: { base: 2, perLibrary: 1 },
+  sheepfarm: { base: 3, perLibrary: 2 },
+  weavery: { base: 3, perLibrary: 2 },
+  chapel: { base: 2, perLibrary: 1 },
 };
 
 /** The most buildings of this type a player with this library level may have, or undefined for no cap. */
@@ -398,6 +437,9 @@ export const TECHS: Record<TechId, Tech> = {
   },
   orchard: { library: 2, cost: { wood: 30, stone: 22, money: 400 }, unlocks: { building: 'orchard' } },
   market: { library: 2, cost: { wood: 36, stone: 30, money: 400 }, unlocks: { building: 'market' } },
+  sheepfarm: { library: 3, cost: { wood: 36, stone: 26, money: 700 }, unlocks: { building: 'sheepfarm' } },
+  weavery: { library: 3, requires: 'sheepfarm', cost: { wood: 40, stone: 32, money: 800, paper: 2 }, unlocks: { building: 'weavery' } },
+  chapel: { library: 3, cost: { wood: 44, stone: 40, money: 900 }, unlocks: { building: 'chapel' } },
   joinery: { library: 3, requires: 'smithy', cost: { wood: 42, stone: 34, money: 900, paper: 2 }, unlocks: { building: 'joinery' } },
   bookbindery: {
     library: 4,
@@ -547,6 +589,9 @@ export function maxLevel(type: BuildingType): number {
   return type === 'library' ? LIBRARY_MAX_LEVEL : type === 'harbor' ? HARBOR_MAX_LEVEL : MAX_LEVEL;
 }
 
+/** An upgrade that takes boards takes this many times less wood. */
+export const BOARDS_WOOD_FACTOR = 2;
+
 /** Cost to build (level 1) or to upgrade to `level`. */
 export function costFor(type: BuildingType, level: number): Cost {
   if (type === 'library') return LIBRARY_LEVELS[level]?.cost ?? {};
@@ -554,5 +599,8 @@ export function costFor(type: BuildingType, level: number): Cost {
   if (type === 'caravan') return CARAVAN_LEVELS[level]?.cost ?? {};
   const { build, upgrade } = ORDINARY_COSTS[type];
   if (level === 1) return build;
-  return { ...upgrade, ...MATERIAL_SURCHARGE[level] };
+  const cost: Cost = { ...upgrade, ...MATERIAL_SURCHARGE[level] };
+  // Boards are made of wood: an upgrade that takes boards takes half the wood (rounded up).
+  if (cost.boards && cost.wood) cost.wood = Math.ceil(cost.wood / BOARDS_WOOD_FACTOR);
+  return cost;
 }

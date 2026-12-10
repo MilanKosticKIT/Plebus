@@ -30,6 +30,8 @@ const starts = arg('starts', 'little,middle,much').split(',') as StartLevel[];
 const minutes = Number(arg('minutes', '120'));
 const out = arg('out', 'sim-report');
 const workers = Math.max(1, Number(arg('workers', '1')));
+/** 2: two bots share each map (a duel); the table follows the first, a section compares them. */
+const bots = Math.max(1, Number(arg('bots', '1')));
 
 const median = (values: (number | null)[]): number | null => {
   const known = values.filter((v): v is number => v !== null).sort((a, b) => a - b);
@@ -66,7 +68,7 @@ async function playAll(tasks: SimOptions[]): Promise<SimResult[]> {
 
 mkdirSync(join(out, 'runs'), { recursive: true });
 const started = Date.now();
-const tasks = maps.flatMap((mapType) => starts.flatMap((start) => seeds.map((seed) => ({ seed, mapType, start, minutes }))));
+const tasks = maps.flatMap((mapType) => starts.flatMap((start) => seeds.map((seed) => ({ seed, mapType, start, minutes, bots }))));
 const results = await playAll(tasks);
 for (const r of results) {
   const { mapType, start, seed } = r.settings;
@@ -75,7 +77,7 @@ for (const r of results) {
 
 const keys = Object.keys(results[0]!.milestones);
 const lines = [
-  `# Balancing simulator`,
+  bots > 1 ? `# Balancing simulator: two bots on each map` : `# Balancing simulator`,
   ``,
   `${results.length} runs (${maps.join(', ')} × ${starts.join(', ')} × seeds ${seeds.join(', ')}), ${minutes} game minutes each, ` +
     `${((Date.now() - started) / 1000).toFixed(1)} s with ${workers} thread${workers > 1 ? 's' : ''}.`,
@@ -118,6 +120,18 @@ for (const [label, value] of bottleneckRows) {
     return v ?? '–';
   }));
   lines.push(`| ${label} | ${cells.join(' | ')} |`);
+}
+if (results[0]!.duel) {
+  // Missing values (e.g. no mine at all) are -1 in the runs; the median ignores them as unreached.
+  lines.push(`| **Two bots: the rival and the ore** | ${maps.flatMap(() => starts.map(() => '')).join(' | ')} |`);
+  for (const label of Object.keys(results[0]!.duel)) {
+    const cells = maps.flatMap((m) => starts.map((s) => {
+      const v = median(group(m, s).map((r) => (r.duel![label]! < 0 ? null : r.duel![label]!)));
+      note(m, s, label, v);
+      return v ?? '–';
+    }));
+    lines.push(`| ${label} | ${cells.join(' | ')} |`);
+  }
 }
 const summary = lines.join('\n') + '\n';
 

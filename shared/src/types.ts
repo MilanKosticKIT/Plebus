@@ -19,6 +19,8 @@ export type Resource =
   | 'cider'
   | 'furniture'
   | 'books'
+  | 'wool'
+  | 'cloth'
   | 'money';
 export const RESOURCES: readonly Resource[] = [
   'wood',
@@ -35,6 +37,8 @@ export const RESOURCES: readonly Resource[] = [
   'cider',
   'furniture',
   'books',
+  'wool',
+  'cloth',
   'money',
 ];
 /** The goods the first game version had; the others appear once a player can make or buy them. */
@@ -54,8 +58,10 @@ export type ProducerType =
   | 'windowworks'
   | 'orchard'
   | 'joinery'
-  | 'bookbindery';
-export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor' | 'caravan' | 'market';
+  | 'bookbindery'
+  | 'sheepfarm'
+  | 'weavery';
+export type BuildingType = ProducerType | 'house' | 'warehouse' | 'library' | 'harbor' | 'caravan' | 'market' | 'chapel';
 /** A side of a building: where the berth of a harbor market or caravan post lies. */
 export type Dir = 'n' | 'e' | 's' | 'w';
 
@@ -83,6 +89,9 @@ export const BUILDING_TYPES: readonly BuildingType[] = [
   'joinery',
   'bookbindery',
   'market',
+  'sheepfarm',
+  'weavery',
+  'chapel',
 ];
 
 export type Stock = Record<Resource, number>;
@@ -111,7 +120,10 @@ export type TechId =
   | 'orchard'
   | 'market'
   | 'joinery'
-  | 'bookbindery';
+  | 'bookbindery'
+  | 'sheepfarm'
+  | 'weavery'
+  | 'chapel';
 
 /** Improvements researched in the library (level 5) that change how buildings work. */
 export type Improvement = 'replanting';
@@ -135,6 +147,8 @@ export interface Producer extends BuildingBase {
   blocked: boolean;
   /** True while a finished batch waits for its ingredients (sawmill, smithy, ...). */
   starved?: boolean;
+  /** A mine whose ore veins are empty (#31): it stands still. */
+  noOre?: boolean;
   /** Workshops: goes first when several need the same ingredient. */
   priority?: boolean;
   /** Woodcutter: may clear forest cells completely instead of leaving some wood standing. */
@@ -210,7 +224,12 @@ export interface Market extends BuildingBase {
   type: 'market';
 }
 
-export type Building = Producer | House | Warehouse | Library | Harbor | Caravan | Market;
+/** Chapel: a service like the market; level 4 houses need one in reach (#33). */
+export interface Chapel extends BuildingBase {
+  type: 'chapel';
+}
+
+export type Building = Producer | House | Warehouse | Library | Harbor | Caravan | Market | Chapel;
 
 /**
  * A forest cell that is not a fully grown forest of the map (or a planting on meadow).
@@ -310,6 +329,8 @@ export interface World {
   winner: Winner | null;
   /** Forest cells that changed: felled, cleared, regrowing or planted. Key: cell index. */
   forest: Record<number, ForestCell>;
+  /** Ore veins (#31): cell → iron left; an empty vein stays with 0. */
+  ore?: Record<number, number>;
   /** Time since buildings last cost upkeep. */
   upkeepMs?: number;
 }

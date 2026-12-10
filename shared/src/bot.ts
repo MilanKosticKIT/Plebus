@@ -15,7 +15,7 @@ import {
   productionMs,
 } from './config.ts';
 import { economy, type Economy } from './economy.ts';
-import { woodAt, workArea } from './forest.ts';
+import { plantLock, reachableWood, woodAt, workArea } from './forest.ts';
 import { startCheck, suggestStart, territories, territoryGainCells, territoryLock } from './territory.ts';
 import {
   build,
@@ -34,9 +34,10 @@ import {
   needsMainBase,
   marketInReach,
   marketReach,
+  reforest,
   trade,
 } from './rules.ts';
-import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type ProducerType, type Resource, type TechId, type World } from './types.ts';
+import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type Producer, type ProducerType, type Resource, type TechId, type World } from './types.ts';
 
 /** The order the bot researches in: building materials first, trade alongside. */
 const RESEARCH_PLAN: readonly TechId[] = [
@@ -57,6 +58,9 @@ const RESEARCH_PLAN: readonly TechId[] = [
   'windowworks',
   'joinery',
   'bookbindery',
+  'sheepfarm',
+  'weavery',
+  'chapel',
   'tradingPost',
   'tradeLeague',
   'replanting',
@@ -77,11 +81,14 @@ const MUST_RESEARCH = new Set<TechId>([
   'windowworks',
   'joinery',
   'bookbindery',
+  'sheepfarm',
+  'weavery',
+  'chapel',
   'replanting',
 ]);
 
 /** What a house needs before the bot upgrades it to a level (HOUSE_NEEDS): the buildings behind it. */
-const NEEDS_BUILDINGS: Record<number, BuildingType[]> = { 3: ['market', 'orchard'], 5: ['joinery', 'bookbindery'] };
+const NEEDS_BUILDINGS: Record<number, BuildingType[]> = { 3: ['market', 'orchard'], 4: ['chapel', 'weavery', 'sheepfarm'], 5: ['joinery', 'bookbindery'] };
 
 /** Workshops the bot keeps one of each, once researched. */
 const WORKSHOPS: readonly ProducerType[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
@@ -109,6 +116,10 @@ export interface Bot {
   noSpot: Set<BuildingType>;
   /** Warehouses when noSpot was last cleared: a new one brings new territory to look in. */
   noSpotWarehouses?: number;
+  /** Game time when noSpot was last cleared. */
+  noSpotAt?: number;
+  /** Fewer than KEEP_FREE_SPOTS free spots in the territory: no more copies, upgrades instead. */
+  lowRoom?: boolean;
   /** The good the bot saved up for in its last turn, if it waited. */
   waitingFor?: Resource;
   /** Turns in a row the bot has been saving up for each good. */
@@ -142,6 +153,7 @@ export function botTurn(world: World, bot: Bot): string | undefined {
   bot.home ??= player.home
     ? { x: Math.floor(player.home.x) - 1, y: Math.floor(player.home.y) - 1 }
     : (suggestStart(world, player.id, (x, y) => checkPlacement(world, 'warehouse', x, y).ok) ?? chooseHome(world));
+  plantTrees(world, player);
   const econ = economy(world, player.id);
   const waited = bot.waitingFor;
   bot.waitingFor = undefined;
@@ -173,13 +185,22 @@ function libraryReserve(world: World, player: Player): Cost {
 function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: Resource | undefined): string | undefined {
   buyWithSpareMoney(world, player);
   const warehouses = own(world, player, 'warehouse').length;
-  if (bot.noSpotWarehouses !== warehouses) {
+  // Look again with a new warehouse (new land), and every NO_SPOT_RETRY_MS anyway: felled
+  // forest and demolished buildings free cells too.
+  if (bot.noSpotWarehouses !== warehouses || world.time - (bot.noSpotAt ?? 0) >= NO_SPOT_RETRY_MS) {
     bot.noSpot.clear();
     bot.noSpotWarehouses = warehouses;
+    bot.noSpotAt = world.time;
   }
+  // Room for every workshop and needs building it has not built yet, researched or not.
+  const keep = Math.max(KEEP_FREE_SPOTS, [...WORKSHOPS, ...Object.values(NEEDS_BUILDINGS).flat()].filter((t) => !own(world, player, t).length).length + 2);
+  bot.lowRoom = freeSpots(world, bot.playerId, keep) < keep;
   const list = wishes(world, player, econ);
   // No room left in the territory for something it wants: a warehouse at the edge, first.
-  const cramped = [...bot.noSpot].some((t) => t !== 'harbor' && t !== 'caravan' && t !== 'warehouse');
+  // A market or chapel without a spot lacks one near the houses, not land: more territory
+  // does not help (before, every failed try built another warehouse, 70+ per game).
+  // Running out of room counts as cramped too: grow the territory while a warehouse still fits.
+  const cramped = bot.lowRoom || [...bot.noSpot].some((t) => !['harbor', 'caravan', 'warehouse', 'market', 'chapel'].includes(t));
   if (cramped && !bot.noSpot.has('warehouse')) list.splice(Math.min(list.length, firstWishes(list)), 0, { kind: 'build', type: 'warehouse', why: 'territory' });
   bot.reserve = libraryReserve(world, player);
   // Saving up for too long: make more of that good, right after the town's basics.
@@ -241,7 +262,8 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Nothing goes before the main base.
   if (needsMainBase(player)) return [{ kind: 'build', type: 'warehouse', why: 'main' }];
   const list: Wish[] = [];
-  const has = (type: BuildingType) => own(world, player, type).length > 0;
+  // A mine at empty veins does not count: the bot builds one at another vein.
+  const has = (type: BuildingType) => own(world, player, type).some((b) => !('noOre' in b && b.noOre));
   // A town needs these before anything else.
   for (const type of ['woodcutter', 'quarry', 'fishery', 'farm', 'house'] as const) {
     if (!has(type)) list.push({ kind: 'build', type, why: 'first' });
@@ -285,6 +307,7 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   // Needs (1.3): makers for what the houses drink and read, a market for houses that lack one.
   for (const [type, resource, level] of [
     ['orchard', 'cider', 3],
+    ['weavery', 'cloth', 4],
     ['joinery', 'furniture', 5],
     ['bookbindery', 'books', 5],
   ] as const) {
@@ -297,6 +320,14 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   }
   if (!buildLock(world, player, 'market') && houses.some((h) => h.missing?.includes('market') || (h.level >= 2 && !marketInReach(world, player.id, h.x, h.y)))) {
     list.push({ kind: 'build', type: 'market', why: 'needs' });
+  }
+  if (!buildLock(world, player, 'chapel') && houses.some((h) => h.missing?.includes('chapel') || (h.level >= 3 && !marketInReach(world, player.id, h.x, h.y, 'chapel')))) {
+    list.push({ kind: 'build', type: 'chapel', why: 'needs' });
+  }
+  // Wool for the weaving mill: the first sheep farm with it, more when it waits for wool.
+  if (has('weavery') && !buildLock(world, player, 'sheepfarm')) {
+    if (!has('sheepfarm')) list.push({ kind: 'build', type: 'sheepfarm', why: 'wool' });
+    else if (short('sheepfarm')) list.push({ kind: 'grow', type: 'sheepfarm', why: 'wool' });
   }
   for (const type of ['sawmill', 'smithy', 'papermill'] as const) {
     if (has(type) && (has('joinery') || has('bookbindery')) && short(type)) list.push({ kind: 'grow', type, why: RECIPES[type].output });
@@ -373,7 +404,9 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
       },
     });
   }
-  if (!buildLock(world, player, wish.type) && !bot.noSpot.has(wish.type)) {
+  // Little room left: copies only as upgrades; the first of a type is still built (#36).
+  const copy = own(world, player, wish.type).length > 0;
+  if (!buildLock(world, player, wish.type) && !bot.noSpot.has(wish.type) && !(copy && bot.lowRoom && wish.type !== 'warehouse')) {
     const cost = costFor(wish.type, 1);
     options.push({
       cost,
@@ -472,15 +505,54 @@ function spotsAround(world: World, bot: Bot): [number, number][] {
   return (bot.spots = spots);
 }
 
+/** Free spots the bot keeps at least, more while workshops are still missing (a full island, #36). */
+const KEEP_FREE_SPOTS = 4;
+
+/** Free 2 × 2 spots wholly inside the player's territory, not overlapping, counted up to `enough`. */
+function freeSpots(world: World, playerId: string, enough: number): number {
+  const land = territories(world).get(playerId);
+  if (!land) return 0;
+  const taken = new Set<number>();
+  const w = world.width;
+  let n = 0;
+  for (const cell of [...land].sort((a, b) => a - b)) {
+    const cells = [cell, cell + 1, cell + w, cell + w + 1];
+    if (cells.some((c) => taken.has(c) || !land.has(c))) continue;
+    if (!checkPlacement(world, 'house', cell % w, Math.floor(cell / w)).ok) continue;
+    for (const c of cells) taken.add(c);
+    if (++n >= enough) break;
+  }
+  return n;
+}
+
+/** How often the bot looks again for room for buildings it found none for. */
+const NO_SPOT_RETRY_MS = 120_000;
+
 /** A woodcutter needs at least this much wood in reach, else the bot grows its territory to a forest. */
 const MIN_WOOD_IN_REACH = 16;
+/** Open cells a woodcutter on bare land needs to plant its own forest. */
+const MIN_LAND_TO_PLANT = 12;
+
+/**
+ * Woodcutters with little forest left plant a tree each (1 wood, one at a time per
+ * woodcutter), so a woodcutter on bare land grows its own forest.
+ */
+function plantTrees(world: World, player: Player): void {
+  if (player.stock.wood < 5) return;
+  for (const b of world.buildings) {
+    if (b.owner !== player.id || b.type !== 'woodcutter' || (b as Producer).plantingMs) continue;
+    if (reachableWood(world, b as Producer) >= 2 * MIN_WOOD_IN_REACH) continue;
+    const cell = workArea(world, b).find((a) => !plantLock(world, a.cell))?.cell;
+    if (cell !== undefined) reforest(world, player.id, b.id, cell % world.width, Math.floor(cell / world.width));
+  }
+}
 
 /** What the buildings the bot found no place for need nearby, in the order it goes for them. */
 const NEEDS: [BuildingType, (world: World, cell: number) => boolean][] = [
   ['fishery', (world, cell) => isWaterTerrain(world.tiles[cell])],
   ['quarry', (world, cell) => world.tiles[cell] === 'mountain'],
   ['woodcutter', (world, cell) => woodAt(world, cell) > 2],
-  ['mine', (world, cell) => world.tiles[cell] === 'mountain'],
+  ['mine', (world, cell) => (world.ore?.[cell] ?? 0) > 0],
   ['harbor', (world, cell) => world.tiles[cell] === 'shallow'],
 ];
 
@@ -568,16 +640,28 @@ function findSpot(world: World, bot: Bot, type: BuildingType, why = ''): [number
       }
       if (++seen >= 400) break;
     }
-    // Without forest in reach it would only gather slowly: better grow the territory to a forest.
-    return bestWood >= MIN_WOOD_IN_REACH ? best : undefined;
+    if (bestWood >= MIN_WOOD_IN_REACH) return best;
+    // No forest in reach: a spot with open land to plant a forest on (plantTrees), if there is one.
+    seen = 0;
+    let bestLand = 0;
+    for (const [x, y] of spots) {
+      if (!fits(x, y)) continue;
+      const land = workArea(world, { type, x, y } as Building).filter((a) => !plantLock(world, a.cell)).length;
+      if (land > bestLand) {
+        bestLand = land;
+        best = [x, y];
+      }
+      if (++seen >= 400) break;
+    }
+    return bestLand >= MIN_LAND_TO_PLANT ? best : undefined;
   }
-  if (type === 'market') {
+  if (type === 'market' || type === 'chapel') {
     let best: [number, number] | undefined;
     let most = 0;
     let seen = 0;
     for (const [x, y] of spots) {
       if (!fits(x, y)) continue;
-      const served = marketReach(world, bot.playerId, x, y).houses.filter((h) => !marketInReach(world, bot.playerId, h.x, h.y)).length;
+      const served = marketReach(world, bot.playerId, x, y, type).houses.filter((h) => !marketInReach(world, bot.playerId, h.x, h.y, type)).length;
       if (served > most) {
         most = served;
         best = [x, y];

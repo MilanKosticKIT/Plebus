@@ -128,6 +128,22 @@ button {
   box-shadow: inset 0 0 0 1px var(--bad);
 }
 
+/* Groups of goods (#32): side by side on wide screens, a chip that opens on a phone. */
+.res-group {
+  display: flex;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+}
+
+.res-head {
+  display: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .players {
   margin-left: auto;
   display: flex;
@@ -1340,6 +1356,25 @@ button.chip.active {
     font-size: 11px;
   }
 
+  .res-group {
+    padding-left: 0;
+    border-left: 0;
+    /* Never shrink in the scrolling row: an open group would spill under its neighbours. */
+    flex: none;
+  }
+
+  .res-head {
+    display: flex;
+  }
+
+  .res-group:not(.open) > .res:not(.res-head) {
+    display: none;
+  }
+
+  .res-group.open > .res-head {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
   .players {
     order: 6;
     flex: 1 1 100%;
@@ -1429,10 +1464,11 @@ button.chip.active {
     display: none;
   }
 
-  /* Costs on one line, so all cards are the same height. */
+  /* Long costs (five or six goods) wrap onto a second line instead of running past the card;
+     the cards of a row stretch to the same height. */
   .card-btn .cost {
-    flex-wrap: nowrap;
-    gap: 3px;
+    flex-wrap: wrap;
+    gap: 1px 4px;
     font-size: 10px;
   }
 

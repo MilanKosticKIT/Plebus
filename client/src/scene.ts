@@ -1,4 +1,5 @@
-import { Application, Container, Graphics, Sprite, Text, TilingSprite, type Texture } from 'pixi.js';
+import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
+import oreUrl from './assets/terrain-ore.webp?url';
 import {
   FOOTPRINT,
   FOREST_WOOD,
@@ -74,6 +75,10 @@ export class Scene {
   private readonly selection = new Graphics();
   /** Stumps on clearings, seedlings, and young forest planted on meadow. */
   private readonly forestMarks = new Graphics();
+  /** Ore veins on mountain cells (#31); `oreKey` says which are drawn, active or empty. */
+  private readonly oreLayer = new Container();
+  private oreKey = '';
+  private oreArt: Texture[][] = [];
   /** The selected woodcutter's reach, or the cells it can plant. */
   private readonly area = new Graphics();
   /** The border of every player's territory, in their colour. */
@@ -118,7 +123,7 @@ export class Scene {
     this.ghost.visible = false;
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.grid, this.borders, this.area,
+      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.grid, this.borders, this.area,
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
@@ -129,9 +134,12 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt, shipArt] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadTraderArt()]);
+    const [buildingArt, terrainArt, shipArt, ore] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl)]);
     host.appendChild(app.canvas);
-    return new Scene(app, handlers, buildingArt, terrainArt, shipArt);
+    const scene = new Scene(app, handlers, buildingArt, terrainArt, shipArt);
+    // terrain-ore.webp: 4 variants of 192 px; row 0 a vein with ore, row 1 the same vein empty.
+    scene.oreArt = [0, 1].map((row) => [0, 1, 2, 3].map((col) => new Texture({ source: ore.source, frame: new Rectangle(col * 192, row * 192, 192, 192) })));
+    return scene;
   }
 
   /** Renders a building type at a level to a data URL for the HTML interface. */
@@ -152,6 +160,8 @@ export class Scene {
     this.coveredTrees.clear();
     this.forest = {};
     this.forestMarks.clear();
+    this.oreKey = '';
+    for (const child of this.oreLayer.removeChildren()) child.destroy();
     this.area.clear();
     this.borders.clear();
     this.groundLayer.addChild(new TilingSprite({
@@ -278,6 +288,23 @@ export class Scene {
     }
     const factor = wood >= 6 ? 1 : wood >= 3 ? 0.82 : 0.64;
     tree.scale.set(base.x * factor, base.y * factor);
+  }
+
+  /** Draws the ore veins over their mountain cells: a variant per cell, row 1 once empty. */
+  setOre(ore: Record<number, number> = {}): void {
+    const key = Object.entries(ore).map(([cell, iron]) => `${cell}${iron > 0 ? '+' : '-'}`).join(',');
+    if (key === this.oreKey || !this.oreArt.length) return;
+    this.oreKey = key;
+    for (const child of this.oreLayer.removeChildren()) child.destroy();
+    for (const [cellKey, iron] of Object.entries(ore)) {
+      const cell = Number(cellKey);
+      const sprite = new Sprite(this.oreArt[iron > 0 ? 0 : 1]![cell % 4]!);
+      // Larger than the cell so it reads on the mountain, standing on its bottom edge.
+      sprite.anchor.set(0.5, 150 / 192); // the rock's foot in the 192 px cell
+      sprite.width = sprite.height = TILE * 2.2;
+      sprite.position.set((cell % this.width) * TILE + TILE / 2, Math.floor(cell / this.width) * TILE + TILE * 0.95);
+      this.oreLayer.addChild(sprite);
+    }
   }
 
   /** The forest's state from the server: felled, cleared, regrowing and planted cells. */

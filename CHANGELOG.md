@@ -5,6 +5,45 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.4.0 – 2026-12-10
+
+Wool, cloth and the chapel for level 4 houses (#33), finite iron in ore veins (#31), a grouped
+top bar (#32) and balancing of the wood chain (#36).
+
+- Woodcutters: up to 3 + 5 per library level (28 at library 5, was 13). Quarries: 3 + 1 per
+  library level (8 at library 5, was 13).
+- Upgrades cost a third less stone (3 instead of 5 per upgrade) and half the wood when they take
+  boards, which is every upgrade from level 2. Building costs stay.
+- The bot plants trees around woodcutters running out of forest, and builds a woodcutter on open
+  land to plant its own forest when no forest is in reach.
+- Top bar (#32): a good appears once you have it or one of your buildings makes it, in groups
+  (food, building materials, luxury goods). On a phone each group is one chip that opens on a tap
+  and turns red when one of its goods is full.
+- Ore veins (#31): iron is finite. Every map has a few ore veins on mountain cells next to land
+  (by map size: on a medium map about 21 on land, 16 on coast and lakes, 8 on islands), 600–1000
+  iron each, about four full games of iron on a medium land map. A mine must touch a vein with
+  iron left and digs it out; once its veins are empty it stands still. Veins are drawn on the
+  map, the tip shows the iron left, placing a mine says how much it reaches. Old saves get their
+  veins, and every mine one beside it. Stone stays endless.
+- Simulator: `--bots 2` plays two bots on each map and reports who holds the ore veins. The nightly
+  run adds it (3 seeds, `sim-report/duel/`).
+- Simulator: 500 residents after 98–113 min (1.3.0: 98–136), patricians after 143–163 (151–190),
+  trade post back within its range. Money still runs ahead of the residents (#36).
+- Fixes: on a phone an open goods group no longer slides under its neighbours in the top bar;
+  long cost rows in the build menu wrap instead of running past the card. The iron mine moved
+  to the raw materials.
+- Bot fix: a market without a spot near its houses made the bot build another warehouse every
+  time (70+ per game since 1.3), which used up its wood. Now about 10.
+- Bot keeps room: while workshops or needs buildings are still missing, it keeps free spots for
+  them, builds no more copies (upgrades instead) once room runs low, and extends its territory
+  while a warehouse still fits. On a small island it no longer fills up before the glassworks.
+- Simulator: `DEBUG_NEEDS=1` also prints the buildings per type at the end of each game.
+- Wool, cloth and the chapel (#33): sheep farm (a wool every 8 s, library 3), weaving mill
+  (2 wool → cloth, library 3), chapel (service with a reach of 9, the market's is 6, library 3).
+  Level 4 houses now want cloth (0.25 per 10 residents a minute) and a chapel in reach on top of
+  the level 3 needs.
+  The bot builds them and upgrades houses to level 4 only once they stand.
+
 ## 1.3.0 – 2026-12-08
 
 Citizens and patricians (#30): from level 3 houses have needs.

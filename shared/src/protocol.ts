@@ -58,6 +58,8 @@ export type ServerMessage =
       buildings: Building[];
       winner: Winner | null;
       forest: Record<number, ForestCell>;
+      /** Ore veins: cell → iron left (#31). */
+      ore?: Record<number, number>;
       /** Time since the last upkeep payment (nerd mode shows when the next is due). */
       upkeepMs?: number;
     }

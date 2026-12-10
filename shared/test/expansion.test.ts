@@ -116,8 +116,8 @@ describe('library', () => {
   });
 
   it('costs building materials on every upgrade', () => {
-    expect(costFor('house', 2)).toEqual({ wood: 5, stone: 5, boards: 4 });
-    expect(costFor('house', 3)).toEqual({ wood: 5, stone: 5, boards: 6, nails: 4 });
+    expect(costFor('house', 2)).toEqual({ wood: 3, stone: 3, boards: 4 });
+    expect(costFor('house', 3)).toEqual({ wood: 3, stone: 3, boards: 6, nails: 4 });
     expect(costFor('library', 2)).toEqual({ wood: 80, stone: 70, money: 600, boards: 40 });
     expect(costFor('library', 5)).toEqual({ wood: 155, stone: 125, money: 6000, boards: 100, nails: 80, tiles: 60, windows: 30 });
     expect(costFor('harbor', 3)).toEqual(HARBOR_LEVELS[3]!.cost);
@@ -164,6 +164,22 @@ describe('needs buildings (1.3)', () => {
   });
 });
 
+describe('wool, cloth and chapel (#33)', () => {
+  it('researches and builds sheep farm, weaving mill and chapel; wool turns into cloth', () => {
+    const { world, player } = withLibrary(3);
+    Object.assign(player.stock, { wood: 500, stone: 500, money: 5000, boards: 50, nails: 50, paper: 50 });
+    for (const tech of ['sheepfarm', 'weavery', 'chapel'] as const) expect(research(world, 'p1', tech)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'sheepfarm', 6, 3)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'weavery', 8, 4)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'chapel', 4, 3)).toEqual({ ok: true });
+    expect(world.buildings.find((b) => b.type === 'chapel')).not.toHaveProperty('progressMs');
+    // A wool every 8 s: the weaving mill takes two at 16 s, the third waits.
+    advance(world, 24_000);
+    expect(player.stock.cloth).toBe(1);
+    expect(player.stock.wool).toBe(1);
+  });
+});
+
 describe('needs (1.3)', () => {
   /** A house of this level with 20 residents at (4, 3), fed both kinds of food. */
   function houseAt(level: number) {
@@ -196,17 +212,34 @@ describe('needs (1.3)', () => {
     expect(economy(world, 'p1').flows.cider.consumed).toBeCloseTo(21 * 0.05 * 2);
   });
 
-  it('a level 5 house also wants books and furniture', () => {
-    const { world, player, house } = houseAt(5);
+  it('a level 4 house wants cloth and a chapel in reach (#33)', () => {
+    const { world, player, house } = houseAt(4);
     Object.assign(player.stock, { cider: 10 });
     world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'market', x: 0, y: 3, level: 1 } as never);
+    advance(world, 30_000);
+    expect(house.needsMet).toBe(3);
+    expect(house.missing).toEqual(['chapel', 'cloth']);
+    expect(house.residents).toBe(20);
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'chapel', x: 8, y: 4, level: 1 } as never);
+    Object.assign(player.stock, { cloth: 5 });
+    advance(world, 30_000);
+    expect(house.needsMet).toBe(4);
+    expect(house.residents).toBe(21);
+    expect(player.stock.cloth).toBe(5); // 20 × 0.0125 = 0.25: carried to the next meal
+  });
+
+  it('a level 5 house also wants books and furniture', () => {
+    const { world, player, house } = houseAt(5);
+    Object.assign(player.stock, { cider: 10, cloth: 10 });
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'market', x: 0, y: 3, level: 1 } as never);
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'chapel', x: 8, y: 4, level: 1 } as never);
     advance(world, 30_000);
     expect(house.needsMet).toBe(4);
     expect(house.missing).toEqual(['books', 'furniture']);
     Object.assign(player.stock, { books: 5, furniture: 5, money: 0 });
     advance(world, 30_000);
     expect(house.needsMet).toBe(5);
-    expect(player.stock.money).toBe(20 * 1.75 - 2); // minus the market's upkeep
+    expect(player.stock.money).toBe(20 * 1.75 - 4); // minus the market's and the chapel's upkeep
   });
 });
 
@@ -231,11 +264,29 @@ describe('workshops', () => {
     expect(economy(world, 'p1').flows.wood.consumed).toBe(15);
   });
 
-  it('needs mountains next to an iron mine', () => {
-    const { world } = withLibrary(3);
+  it('needs an ore vein next to an iron mine and digs it out', () => {
+    const { world, player } = withLibrary(3);
     research(world, 'p1', 'mine');
-    expect(build(world, 'p1', 'mine', 6, 3)).toEqual({ ok: false, error: 'An iron mine must touch mountains' });
+    world.ore = { [world.width]: 2 }; // a vein at (0, 1) with 2 iron
+    expect(build(world, 'p1', 'mine', 6, 3)).toEqual({ ok: false, error: 'An iron mine must touch an ore vein with iron left' });
+    expect(build(world, 'p1', 'mine', 2, 0)).toEqual({ ok: false, error: 'An iron mine must touch an ore vein with iron left' }); // mountains (1, 0) and (1, 1), no vein
     expect(build(world, 'p1', 'mine', 0, 2)).toEqual({ ok: true });
+    const mine = world.buildings.find((b) => b.type === 'mine') as Producer;
+    const iron = player.stock.iron;
+    advance(world, 12_000 * 3);
+    expect(player.stock.iron).toBe(iron + 2);
+    expect(world.ore[world.width]).toBe(0); // empty, still a vein
+    expect(mine.noOre).toBe(true);
+    expect(economy(world, 'p1').flows.iron.produced).toBe(0);
+  });
+
+  it('gives old saves their ore veins and a vein next to every mine', () => {
+    const { world } = withLibrary(3);
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'mine', x: 0, y: 2, level: 1, paused: false, progressMs: 0, blocked: false } as Producer);
+    delete world.ore;
+    upgradeSavedWorld(world);
+    expect(world.ore).toBeDefined();
+    expect([world.width, world.width + 1].some((c) => (world.ore![c] ?? 0) > 0)).toBe(true);
   });
 });
 

@@ -14,6 +14,9 @@ import {
   caravanOf,
   caravanTradesLike,
   harborOf,
+  isProducer,
+  RECIPES,
+  type Producer,
   isPlanting,
   libraryOf,
   reforestLock,
@@ -30,6 +33,7 @@ import {
   placementHints,
   woodcutterForecast,
   marketReach,
+  ironInReach,
   footprintCells,
   SLOW_GATHER_MS,
   costFor,
@@ -69,6 +73,7 @@ import {
   renderPanel,
   renderStats,
   renderTopBar,
+  bindGoodGroups,
   setHtml,
   showTip,
   tickPanel,
@@ -162,8 +167,8 @@ const scene = await Scene.create($('stage'), {
   canPlace,
   berthFor: (type, x, y) => berthDir(world, type, x, y),
   hintsFor: (type, x, y) =>
-    type === 'market' && myId
-      ? marketReach(world, myId, x, y).houses.flatMap((h) => footprintCells(h).map(([cx, cy]) => ({ x: cx, y: cy, ok: true })))
+    (type === 'market' || type === 'chapel') && myId
+      ? marketReach(world, myId, x, y, type).houses.flatMap((h) => footprintCells(h).map(([cx, cy]) => ({ x: cx, y: cy, ok: true })))
       : placementHints(world, type, x, y),
   onClick(x, y, touch) {
     if (screen !== 'game') return;
@@ -185,13 +190,13 @@ const scene = await Scene.create($('stage'), {
   },
   onHover(x, y, clientX, clientY) {
     hoverCell = x === undefined || y === undefined ? undefined : { x, y };
-    if (placing === 'woodcutter' || placing === 'warehouse' || placing === 'market') showArea();
+    if (placing === 'woodcutter' || placing === 'warehouse' || placing === 'market' || placing === 'chapel') showArea();
     if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
     if (placing) {
       const check = canPlace(placing, x, y);
       const player = me();
       const main = placing === 'warehouse' && player && needsMainBase(player);
-      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' ? marketText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
+      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' || placing === 'chapel' ? marketText(x, y, placing) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
       return showTip(check.ok ? forecast : check.error, clientX, clientY);
     }
     if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
@@ -240,6 +245,8 @@ function cellTip(x: number, y: number): string | undefined {
   if (terrain === 'shallow') return 'Shallow water';
   if (terrain === 'ocean') return 'Deep water';
   const cell = y * world.width + x;
+  const ore = world.ore?.[cell];
+  if (ore !== undefined) return ore > 0 ? `Ore vein · ${ore} iron left` : 'Ore vein · empty';
   const entry = world.forest[cell];
   if (entry?.plantMs !== undefined) return `Seedlings · young forest in ${Math.ceil(entry.plantMs / 1000)} s`;
   const wood = woodAt(world, cell);
@@ -276,10 +283,10 @@ function showArea(): void {
   // While placing a woodcutter: the reach it would have at the spot under the pointer or tapped.
   const spot = placing === 'woodcutter' && myId ? (pending ?? hoverCell) : undefined;
   if (spot && myId) return scene.setArea(woodcutterForecast(world, myId, spot.x, spot.y).cells);
-  const marketAt = placing === 'market' && myId ? (pending ?? hoverCell) : undefined;
-  if (marketAt && myId) return scene.setArea(marketReach(world, myId, marketAt.x, marketAt.y).cells);
+  const marketAt = (placing === 'market' || placing === 'chapel') && myId ? (pending ?? hoverCell) : undefined;
+  if (marketAt && myId) return scene.setArea(marketReach(world, myId, marketAt.x, marketAt.y, placing as 'market' | 'chapel').cells);
   const chosen = selected();
-  if (chosen?.type === 'market') return scene.setArea(marketReach(world, chosen.owner, chosen.x, chosen.y).cells);
+  if (chosen?.type === 'market' || chosen?.type === 'chapel') return scene.setArea(marketReach(world, chosen.owner, chosen.x, chosen.y, chosen.type).cells);
   // A warehouse: the land it adds; the main base: its whole starting territory.
   const at = placing === 'warehouse' && myId ? (pending ?? hoverCell) : undefined;
   const player = me();
@@ -338,8 +345,8 @@ function suggestMainBase(): void {
 }
 
 /** How many of my houses a market at (x, y) would serve. */
-function marketText(x: number, y: number): string {
-  const n = marketReach(world, myId ?? '', x, y).houses.length;
+function marketText(x: number, y: number, service: 'market' | 'chapel' = 'market'): string {
+  const n = marketReach(world, myId ?? '', x, y, service).houses.length;
   return `${n} ${n === 1 ? 'house' : 'houses'} in reach`;
 }
 
@@ -439,7 +446,7 @@ function renderConfirm(): void {
   const player = me();
   const mainBase = placing === 'warehouse' && !!player && needsMainBase(player);
   text.textContent = check.ok
-    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'market' ? ` ${marketText(pending.x, pending.y)}` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
+    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'market' || placing === 'chapel' ? ` ${marketText(pending.x, pending.y, placing)}` : placing === 'mine' ? ` ${ironInReach(world, pending.x, pending.y)} iron in reach.` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
     : check.error;
   text.classList.toggle('status-bad', !check.ok);
   $<HTMLButtonElement>('confirm-build').disabled = !check.ok;
@@ -467,11 +474,8 @@ function render(): void {
   const player = me();
   if (!player || screen !== 'game') return;
   const capacity = storageCapacity(world, player.id);
-  const harbor = harborOf(world, player.id);
-  const caravan = caravanOf(world, player.id);
-  // How far trade reaches, in harbor levels: a caravan post trades like a harbor one level up.
-  const tradeReach = Math.max(harbor?.level ?? 0, caravan ? caravanTradesLike(caravan.level) : 0);
-  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, tradeReach);
+  const made = new Set(world.buildings.filter((b) => b.owner === player.id && isProducer(b)).map((b) => RECIPES[(b as Producer).type].output));
+  renderTopBar(player, world.players, capacity, (id) => population(world, id), world.settings, made);
   updateBuildBar(
     player.stock,
     placing,
@@ -533,9 +537,11 @@ function onMessage(msg: ServerMessage): void {
       world.buildings = msg.buildings;
       world.winner = msg.winner;
       world.forest = msg.forest ?? {};
+      world.ore = msg.ore ?? {};
       world.upkeepMs = msg.upkeepMs;
       nerdMessage(lastMessageSize);
       scene.setForest(world.forest);
+      scene.setOre(world.ore);
       receivedAt = performance.now();
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);
@@ -928,6 +934,8 @@ helpFrame.addEventListener('load', () => {
     if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.value)) closeHelp();
   });
 });
+bindGoodGroups();
+
 window.addEventListener('keydown', (e) => {
   if (helpOpen() && e.key === 'Escape') {
     e.stopImmediatePropagation();
