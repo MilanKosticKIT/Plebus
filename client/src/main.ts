@@ -33,6 +33,11 @@ import {
   placementHints,
   woodcutterForecast,
   marketReach,
+  MEADOW_FULL,
+  meadowCells,
+  meadowFactor,
+  meadowForecast,
+  usesMeadow,
   ironInReach,
   footprintCells,
   SLOW_GATHER_MS,
@@ -199,13 +204,13 @@ const scene = await Scene.create($('stage'), {
   },
   onHover(x, y, clientX, clientY) {
     hoverCell = x === undefined || y === undefined ? undefined : { x, y };
-    if (placing === 'woodcutter' || placing === 'warehouse' || placing === 'market' || placing === 'chapel') showArea();
+    if (placing === 'woodcutter' || placing === 'warehouse' || placing === 'market' || placing === 'chapel' || (placing && usesMeadow(placing))) showArea();
     if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
     if (placing) {
       const check = canPlace(placing, x, y);
       const player = me();
       const main = placing === 'warehouse' && player && needsMainBase(player);
-      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' || placing === 'chapel' ? marketText(x, y, placing) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
+      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' || placing === 'chapel' ? marketText(x, y, placing) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : usesMeadow(placing) ? meadowText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
       return showTip(check.ok ? forecast : check.error, clientX, clientY);
     }
     if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
@@ -294,7 +299,11 @@ function showArea(): void {
   if (spot && myId) return scene.setArea(woodcutterForecast(world, myId, spot.x, spot.y).cells);
   const marketAt = (placing === 'market' || placing === 'chapel') && myId ? (pending ?? hoverCell) : undefined;
   if (marketAt && myId) return scene.setArea(marketReach(world, myId, marketAt.x, marketAt.y, placing as 'market' | 'chapel').cells);
+  // An orchard or sheep farm: the free meadow it would work (#42).
+  const meadowAt = placing && usesMeadow(placing) && myId ? (pending ?? hoverCell) : undefined;
+  if (meadowAt) return scene.setArea(meadowForecast(world, meadowAt.x, meadowAt.y).cells);
   const chosen = selected();
+  if (chosen && usesMeadow(chosen.type)) return scene.setArea(meadowCells(world, chosen));
   if (chosen?.type === 'market' || chosen?.type === 'chapel') return scene.setArea(marketReach(world, chosen.owner, chosen.x, chosen.y, chosen.type).cells);
   // A warehouse: the land it adds; the main base: its whole starting territory.
   const at = placing === 'warehouse' && myId ? (pending ?? hoverCell) : undefined;
@@ -354,6 +363,14 @@ function suggestMainBase(): void {
 }
 
 /** How many of my houses a market at (x, y) would serve. */
+/** The meadow an orchard or sheep farm at (x, y) would work, in words (#42). */
+function meadowText(x: number, y: number): string {
+  const { meadow } = meadowForecast(world, x, y);
+  if (meadow <= 0) return 'No free meadow in reach: it would stand still.';
+  const cells = Math.round(meadow * 10) / 10;
+  return `${cells} meadow cells in reach (${MEADOW_FULL} for full speed): ${Math.round(meadowFactor(meadow) * 100)} % speed.`;
+}
+
 function marketText(x: number, y: number, service: 'market' | 'chapel' = 'market'): string {
   const n = marketReach(world, myId ?? '', x, y, service).houses.length;
   return `${n} ${n === 1 ? 'house' : 'houses'} in reach`;
@@ -485,7 +502,7 @@ function renderConfirm(): void {
   const player = me();
   const mainBase = placing === 'warehouse' && !!player && needsMainBase(player);
   text.textContent = check.ok
-    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'market' || placing === 'chapel' ? ` ${marketText(pending.x, pending.y, placing)}` : placing === 'mine' ? ` ${ironInReach(world, pending.x, pending.y)} iron in reach.` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
+    ? `${mainBase ? 'Main base' : BUILDING_NAMES[placing]} here?${placing === 'woodcutter' ? ` ${forecastText(pending.x, pending.y)}` : placing === 'market' || placing === 'chapel' ? ` ${marketText(pending.x, pending.y, placing)}` : placing === 'mine' ? ` ${ironInReach(world, pending.x, pending.y)} iron in reach.` : usesMeadow(placing) ? ` ${meadowText(pending.x, pending.y)}` : placing === 'warehouse' ? ` ${warehouseText(pending.x, pending.y)}` : ''}`
     : check.error;
   text.classList.toggle('status-bad', !check.ok);
   $<HTMLButtonElement>('confirm-build').disabled = !check.ok;

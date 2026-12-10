@@ -4,13 +4,14 @@
 import {
   FOOTPRINT,
   FOREST_REGROWTH_MS,
+  MEADOW_FULL,
   FOREST_WOOD,
   SUSTAINABLE_WOOD_LEFT,
   WOODCUTTER_RANGE,
   YOUNG_FOREST_WOOD,
 } from './config.ts';
 import { footprintCells } from './footprint.ts';
-import type { Building, Producer, Terrain, World } from './types.ts';
+import type { Building, BuildingType, Producer, Terrain, World } from './types.ts';
 
 /** Grass and forest can be walked across and planted; water and mountains cannot. */
 const isLand = (t: Terrain | undefined) => t === 'grass' || t === 'forest';
@@ -166,4 +167,48 @@ export function growForest(world: World, dt: number): void {
       else entry.growMs = 0;
     }
   }
+}
+
+// --- Meadow (#42) ------------------------------------------------------------------------
+
+/** Buildings that work the meadow in their reach. */
+export const MEADOW_USERS: readonly BuildingType[] = ['orchard', 'sheepfarm'];
+export const usesMeadow = (type: BuildingType) => MEADOW_USERS.includes(type);
+
+/** Free meadow: land without wood, nothing planted (cells under buildings are not in a reach). */
+const isMeadow = (world: World, cell: number) => isLand(world.tiles[cell]) && woodAt(world, cell) === 0 && !isPlanting(world, cell);
+
+/** The free meadow cells in the reach of a building at its spot. */
+export function meadowCells(world: World, b: Pick<Building, 'x' | 'y'>): number[] {
+  return workArea(world, b as Building).filter(({ cell }) => isMeadow(world, cell)).map((a) => a.cell);
+}
+
+/** How many meadow-using buildings (of any player) reach each cell. */
+function meadowUse(world: World, users: readonly Pick<Building, 'x' | 'y'>[]): Map<number, number> {
+  const use = new Map<number, number>();
+  for (const b of users) for (const cell of meadowCells(world, b)) use.set(cell, (use.get(cell) ?? 0) + 1);
+  return use;
+}
+
+/**
+ * The meadow each orchard and sheep farm works, by building id: its free cells, a cell shared
+ * by k of them counting 1/k each.
+ */
+export function meadowShares(world: World): Map<number, number> {
+  const users = world.buildings.filter((b) => usesMeadow(b.type));
+  const use = meadowUse(world, users);
+  return new Map(users.map((b) => [b.id, meadowCells(world, b).reduce((sum, cell) => sum + 1 / use.get(cell)!, 0)]));
+}
+
+/** Production speed for a meadow share: 1 at MEADOW_FULL cells or more, 0 without meadow. */
+export const meadowFactor = (meadow: number) => Math.min(1, meadow / MEADOW_FULL);
+
+/**
+ * What an orchard or sheep farm at (x, y) would get, before it is built: the free meadow cells
+ * in its reach and its share of them once the buildings already there share theirs.
+ */
+export function meadowForecast(world: World, x: number, y: number): { cells: number[]; meadow: number } {
+  const cells = meadowCells(world, { x, y });
+  const use = meadowUse(world, world.buildings.filter((b) => usesMeadow(b.type)));
+  return { cells, meadow: cells.reduce((sum, cell) => sum + 1 / ((use.get(cell) ?? 0) + 1), 0) };
 }

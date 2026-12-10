@@ -13,9 +13,10 @@ import {
   costFor,
   houseCapacity,
   productionMs,
+  MEADOW_FULL,
 } from './config.ts';
 import { economy, type Economy } from './economy.ts';
-import { plantLock, reachableWood, woodAt, workArea } from './forest.ts';
+import { meadowFactor, meadowForecast, plantLock, reachableWood, usesMeadow, woodAt, workArea } from './forest.ts';
 import { startCheck, suggestStart, territories, territoryGainCells, territoryLock } from './territory.ts';
 import {
   build,
@@ -233,7 +234,8 @@ const firstWishes = (list: Wish[]) => list.filter((w) => w.kind === 'build' && w
 function capacityOf(world: World, player: Player, type: ProducerType): number {
   return world.buildings
     .filter((b) => b.owner === player.id && b.type === type && !('paused' in b && b.paused))
-    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount, 0);
+    // Orchards and sheep farms only as fast as their meadow allows (#42).
+    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount * ('meadow' in b && b.meadow !== undefined ? meadowFactor(b.meadow) : 1), 0);
 }
 
 const own = (world: World, player: Player, type: BuildingType) =>
@@ -654,6 +656,22 @@ function findSpot(world: World, bot: Bot, type: BuildingType, why = ''): [number
       if (++seen >= 400) break;
     }
     return bestLand >= MIN_LAND_TO_PLANT ? best : undefined;
+  }
+  if (usesMeadow(type)) {
+    // The nearest spot with a full meadow (#42), else the one with the most; none without meadow.
+    let best: [number, number] | undefined;
+    let bestMeadow = 0;
+    let seen = 0;
+    for (const [x, y] of spots) {
+      if (!fits(x, y)) continue;
+      const meadow = Math.min(MEADOW_FULL, meadowForecast(world, x, y).meadow);
+      if (meadow > bestMeadow) {
+        bestMeadow = meadow;
+        best = [x, y];
+      }
+      if (meadow >= MEADOW_FULL || ++seen >= 400) break;
+    }
+    return best;
   }
   if (type === 'market' || type === 'chapel') {
     let best: [number, number] | undefined;

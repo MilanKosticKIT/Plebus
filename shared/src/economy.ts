@@ -2,6 +2,7 @@
 // use per minute of game time, and what holds them back. Read-only; the simulation itself
 // is in rules.ts.
 import { FOOD_PER_RESIDENT, HOUSE_INTERVAL_MS, HOUSE_NEEDS, RECIPES, SLOW_GATHER_MS, productionMs, upkeepPerMinute } from './config.ts';
+import { meadowFactor, usesMeadow } from './forest.ts';
 import { houseTax, population, storageCapacity } from './rules.ts';
 import { BUILDING_TYPES, RESOURCES, type BuildingType, type Resource, type World } from './types.ts';
 
@@ -77,7 +78,9 @@ export function economy(world: World, playerId: string): Economy {
       const recipe = RECIPES[b.type];
       // Without forest in reach a woodcutter only gathers slowly.
       const batchMs = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : productionMs(b.type, b.level);
-      const batches = b.type === 'woodcutter' && b.plantingMs ? 0 : MINUTE_MS / batchMs;
+      // Orchards and sheep farms as fast as their meadow allows (#42).
+      const meadow = usesMeadow(b.type) && b.meadow !== undefined ? meadowFactor(b.meadow) : 1;
+      const batches = b.type === 'woodcutter' && b.plantingMs ? 0 : (MINUTE_MS / batchMs) * meadow;
       flows[recipe.output].produced += batches * recipe.amount;
       for (const [r, n] of Object.entries(recipe.inputs) as [Resource, number][]) flows[r].consumed += batches * n;
     }

@@ -15,6 +15,10 @@ download. Patch releases (`x.y.z`) are for fixes.
 - Territory as an outline (#35): one calm, rounded line in the owner's colour with a soft glow
   instead of a border along every cell edge; no inner edges and no staircases. While placing a
   building, your own territory shows as a see-through carpet and other territories are dimmed.
+- Orchards and sheep farms need meadow (#42): they work the free meadow within 2 cells (grass
+  without buildings, forest or plantings), at full speed with 6 cells or more, proportionally
+  slower with fewer, not at all without. Buildings that reach the same cells share them. Placing
+  one shows its meadow and speed; the panel shows it too. The bot looks for spots with meadow.
 
 ## 1.5.1 – 2026-12-10
 
