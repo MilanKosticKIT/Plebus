@@ -25,7 +25,19 @@ export interface Report {
   images: string[];
   /** When Milan ticked it as read; read reports leave the "new" tab. */
   readAt?: string;
+  /** Milan's comments and Claude's answers, oldest first (#75). */
+  comments?: ReportComment[];
 }
+
+export interface ReportComment {
+  at: string;
+  /** `milan` writes on the page, `claude` answers through the API. */
+  by: 'milan' | 'claude';
+  text: string;
+}
+
+/** A comment at most this long. */
+export const MAX_COMMENT = 4000;
 
 const ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const IMAGE = /^[a-z0-9][a-z0-9_-]{0,62}\.(png|webp|jpg)$/;
@@ -82,6 +94,7 @@ export class Reports {
       mergedAt,
       images: old?.images ?? [],
       ...(old?.readAt ? { readAt: old.readAt } : {}),
+      ...(old?.comments?.length ? { comments: old.comments } : {}),
     };
     this.write(report);
     return report;
@@ -101,6 +114,25 @@ export class Reports {
     const report = this.get(id);
     if (!report || !IMAGE.test(name) || !report.images.includes(name)) return undefined;
     return { data: readFileSync(join(this.dir, id, name)), type: TYPES[name.split('.').pop()!]! };
+  }
+
+  /** Adds a comment; a new one from Milan brings the report back to "new" until it is read again. */
+  comment(id: string, by: unknown, text: unknown): string | undefined {
+    const report = this.get(id);
+    if (!report) return 'Unknown report';
+    if (by !== 'milan' && by !== 'claude') return 'by: milan or claude';
+    if (typeof text !== 'string' || !text.trim()) return 'Write something';
+    if (text.length > MAX_COMMENT) return `At most ${MAX_COMMENT} characters`;
+    (report.comments ??= []).push({ at: new Date().toISOString(), by, text: text.trim() });
+    // An answer from Claude shows as new on the page.
+    if (by === 'claude') delete report.readAt;
+    this.write(report);
+    return undefined;
+  }
+
+  /** Reports whose last comment is Milan's: waiting for an answer from Claude. */
+  unanswered(): Report[] {
+    return this.list().filter((r) => r.comments?.at(-1)?.by === 'milan');
   }
 
   markRead(id: string, read: boolean): string | undefined {
@@ -130,8 +162,9 @@ async function readRaw(req: IncomingMessage, limit: number): Promise<Buffer | un
 }
 
 /**
- * /api/reports: GET the list; GET /<id>; GET /<id>/img/<name>; POST (JSON report) creates or
- * replaces; POST /<id>/img/<name> (the picture as body) adds a picture; POST /<id>/read {read}.
+ * /api/reports: GET the list; GET /unanswered (Milan's comments waiting for an answer); GET /<id>;
+ * GET /<id>/img/<name>; POST (JSON report) creates or replaces; POST /<id>/img/<name> (the
+ * picture as body) adds a picture; POST /<id>/comments {text, by}; POST /<id>/read {read}.
  */
 export async function handleReports(req: IncomingMessage, res: ServerResponse, path: string, reports: Reports, dev: () => boolean): Promise<void> {
   if (!adminAllowed(req)) return send(res, 403, { error: 'The reports are only open in the LAN or VPN' });
@@ -140,6 +173,7 @@ export async function handleReports(req: IncomingMessage, res: ServerResponse, p
   if (method !== 'GET' && req.headers['x-plebus-admin'] !== '1') return send(res, 403, { error: 'Missing X-Plebus-Admin header' });
   const parts = path.split('/').filter(Boolean);
   if (method === 'GET' && parts.length === 0) return send(res, 200, { reports: reports.list() });
+  if (method === 'GET' && parts.length === 1 && parts[0] === 'unanswered') return send(res, 200, { reports: reports.unanswered() });
   if (method === 'GET' && parts.length === 1) {
     const report = reports.get(parts[0]!);
     return report ? send(res, 200, report) : send(res, 404, { error: 'Unknown report' });
@@ -167,6 +201,17 @@ export async function handleReports(req: IncomingMessage, res: ServerResponse, p
     if (!data?.length) return send(res, 400, { error: `Send the picture as the body, at most ${MAX_IMAGE / 1024 / 1024} MB` });
     const error = reports.addImage(parts[0]!, parts[2]!, data);
     return error ? send(res, 400, { error }) : send(res, 200, { ok: true });
+  }
+  if (method === 'POST' && parts.length === 2 && parts[1] === 'comments') {
+    const raw = await readRaw(req, 16 * 1024);
+    let input: { by?: unknown; text?: unknown };
+    try {
+      input = JSON.parse(raw?.toString('utf8') || '{}') as typeof input;
+    } catch {
+      return send(res, 400, { error: 'Send {text, by}' });
+    }
+    const error = reports.comment(parts[0]!, input.by ?? 'milan', input.text);
+    return error ? send(res, 400, { error }) : send(res, 200, reports.get(parts[0]!));
   }
   if (method === 'POST' && parts.length === 2 && parts[1] === 'read') {
     const raw = await readRaw(req, 1024);

@@ -169,6 +169,7 @@ pictures; ticking it as read moves it to "Gelesen". The reports live as files in
 - `POST /api/reports` with `{id, mr, tickets, title, summary, body, mergedAt}` creates or replaces one
 - `POST /api/reports/<id>/img/<name>.png` with the picture as body adds a picture; `![alt](<name>.png)` in the body shows it
 - `GET /api/reports`, `GET /api/reports/<id>`, `POST /api/reports/<id>/read` with `{read}`
+- `POST /api/reports/<id>/comments` with `{text, by}` (`milan` on the page, `claude` for answers); `GET /api/reports/unanswered` lists reports whose last comment is Milan's
 
 ### Versions and releases
 

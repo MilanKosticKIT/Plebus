@@ -43,4 +43,23 @@ describe('merge reports (#74)', () => {
     reports.markRead('mr-82', false);
     expect(reports.get('mr-82')!.readAt).toBeUndefined();
   });
+
+  it("keeps a thread of comments; Milan's last word waits for Claude, Claude's answer shows as new (#75)", () => {
+    const { reports } = store();
+    reports.put(REPORT);
+    reports.markRead('mr-82', true);
+    expect(reports.comment('mr-82', 'milan', '  Warum leicht nur Stufe 2?  ')).toBeUndefined();
+    expect(reports.comment('mr-82', 'milan', '   ')).toBe('Write something');
+    expect(reports.comment('mr-82', 'someone', 'x')).toBe('by: milan or claude');
+    expect(reports.comment('nope', 'milan', 'x')).toBe('Unknown report');
+    expect(reports.unanswered().map((r) => r.id)).toEqual(['mr-82']);
+    expect(reports.comment('mr-82', 'claude', 'Damit er kaum ausbaut.')).toBeUndefined();
+    expect(reports.unanswered()).toEqual([]);
+    const r = reports.get('mr-82')!;
+    expect(r.comments!.map((c) => [c.by, c.text])).toEqual([['milan', 'Warum leicht nur Stufe 2?'], ['claude', 'Damit er kaum ausbaut.']]);
+    expect(r.readAt).toBeUndefined();
+    // Writing the report again keeps the thread.
+    reports.put({ ...REPORT, summary: 'Neu.' });
+    expect(reports.get('mr-82')!.comments).toHaveLength(2);
+  });
 });
