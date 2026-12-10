@@ -48,6 +48,7 @@ import {
   type Player,
   type Resource,
   type Result,
+  type GameInfo,
   type SaveInfo,
   type ServerMessage,
   type Speed,
@@ -110,7 +111,10 @@ const world: World = {
   winner: null,
   forest: {},
 };
+/** The game this tab looks at, if any. */
 let gameId: string | undefined;
+/** Every running game on the server, for the main menu. */
+let games: GameInfo[] = [];
 let receivedAt = performance.now();
 let screen: Screen = 'main';
 /** True while this tab wants to be in the running game (playing, or just started/loaded one). */
@@ -156,6 +160,11 @@ function canPlace(type: BuildingType, x: number, y: number): Result {
 
 const conn = new Connection(onMessage, (online) => {
   $('offline').hidden = online;
+  if (!online) return;
+  // A new connection is in no game: look at this tab's game again, or resume its session.
+  const token = sessions.current();
+  if (gameId !== undefined) conn.send({ t: 'watch', id: gameId });
+  else if (wantGame && token) conn.send({ t: 'resume', token });
 });
 let lastMessageSize = 0;
 conn.onRaw = (bytes) => (lastMessageSize = bytes);
@@ -373,17 +382,28 @@ function showScreen(next: Screen): void {
     showTip(undefined, 0, 0);
     setPlacing(null);
   }
-  if (next === 'main') renderMain();
+  if (next === 'main') {
+    renderMain();
+    conn.send({ t: 'listGames' });
+  }
   if (next === 'login') renderLogin();
   if (next === 'game') render();
 }
 
-/** Joins the running game: with this tab's session if it has one, otherwise via the login. */
+/** Plays in the game this tab looks at: with a session of this browser for it, otherwise via the login. */
 function enterGame(): void {
   wantGame = true;
-  const token = sessions.current();
+  const token = gameId === undefined ? undefined : sessions.forGame(gameId);
   if (token) conn.send({ t: 'resume', token });
   else showScreen('login');
+}
+
+/** Looks at a running game from the list and plays in it. */
+function openGame(id: string): void {
+  wantGame = true;
+  switchedByMe = true;
+  if (id === gameId) enterGame();
+  else conn.send({ t: 'watch', id });
 }
 
 function describeGoals(settings: GameSettings): string {
@@ -416,9 +436,28 @@ $('victory-close').addEventListener('click', () => {
 });
 
 function renderMain(): void {
-  const running = gameId !== undefined;
-  $('main-continue').hidden = !running;
-  setHtml($('main-current'), running ? `Running: ${describeGame(world.settings, world.players)}` : '');
+  // Continue: this tab's own game, if it still runs (sessions from older versions name no game).
+  const tabGame = sessions.currentGame();
+  const own = tabGame ? games.find((g) => g.id === tabGame) : undefined;
+  const canContinue = sessions.current() !== null && (own !== undefined || (!tabGame && games.length > 0));
+  $('main-continue').hidden = !canContinue;
+  setHtml($('main-current'), own ? `Your game: ${describeGame(own.settings, own.players)}` : '');
+  const others = games.filter((g) => g !== own);
+  setHtml(
+    $('game-list'),
+    others.length
+      ? `<h3>Running games</h3>${others
+          .map(
+            (g) => `
+              <button type="button" data-game="${escapeHtml(g.id)}">
+                <b>${g.players.length ? `${g.players.length} player${g.players.length === 1 ? '' : 's'}` : 'No players yet'}</b>
+                <span class="date">played ${formatPlayTime(g.time)}</span>
+                <span class="meta">${describeGame(g.settings, g.players)}</span>
+              </button>`,
+          )
+          .join('')}`
+      : '',
+  );
 }
 
 function build(x: number, y: number): void {
@@ -500,9 +539,7 @@ function render(): void {
 function onMessage(msg: ServerMessage): void {
   switch (msg.t) {
     case 'noGame':
-      if (gameId !== undefined && screen !== 'main' && !switchedByMe) {
-        toast('The game was ended. It is kept as “Autosave” in Load game.', 'info');
-      }
+      if (msg.reason === 'closed' && !switchedByMe) toast('The game was ended. It is kept as “Autosave” in Load game.', 'info');
       gameId = undefined;
       myId = undefined;
       wantGame = false;
@@ -513,7 +550,6 @@ function onMessage(msg: ServerMessage): void {
       const changed = msg.gameId !== gameId;
       territoryKey = '';
       if (changed) {
-        if (gameId !== undefined && screen === 'game' && !switchedByMe) toast('Another game was started or loaded', 'info');
         gameId = msg.gameId;
         myId = undefined;
         select(null);
@@ -557,7 +593,7 @@ function onMessage(msg: ServerMessage): void {
       const isNewSession = myId !== msg.playerId;
       myId = msg.playerId;
       // Right after joining, the state with the new player has not arrived yet.
-      sessions.remember(msg.token, me()?.name ?? $<HTMLInputElement>('name').value.trim());
+      sessions.remember(msg.token, me()?.name ?? $<HTMLInputElement>('name').value.trim(), gameId);
       if (!wantGame) break;
       showScreen('game');
       const own = world.buildings.find((b) => b.owner === myId);
@@ -568,9 +604,18 @@ function onMessage(msg: ServerMessage): void {
       const token = sessions.current();
       if (token) sessions.forget(token);
       myId = undefined;
-      if (wantGame) showScreen('login');
+      if (wantGame && gameId !== undefined) {
+        showScreen('login');
+      } else {
+        wantGame = false;
+        showScreen('main');
+      }
       break;
     }
+    case 'games':
+      games = msg.games;
+      if (screen === 'main') renderMain();
+      break;
     case 'saves':
       renderSaves(msg.saves);
       break;
@@ -588,7 +633,18 @@ function onMessage(msg: ServerMessage): void {
 
 for (const el of document.querySelectorAll('[data-version]')) el.textContent = `Version ${__PLEBUS_VERSION__}`;
 
-$('main-continue').addEventListener('click', enterGame);
+$('main-continue').addEventListener('click', () => {
+  const token = sessions.current();
+  const own = sessions.currentGame();
+  if (own) return openGame(own);
+  // A session from before several games: the server finds its game.
+  wantGame = true;
+  if (token) conn.send({ t: 'resume', token });
+});
+$('game-list').addEventListener('click', (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-game]')?.dataset.game;
+  if (id) openGame(id);
+});
 $('main-new').addEventListener('click', () => {
   newSettings = { ...newSettings, seed: randomSeed() };
   renderConfigurator();
@@ -640,9 +696,6 @@ $('seed-random').addEventListener('click', () => {
 $('newgame-back').addEventListener('click', () => showScreen('main'));
 $('newgame-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  // A new game has new players, so this tab's old session is gone.
-  const token = sessions.current();
-  if (token) sessions.forget(token);
   switchedByMe = true;
   wantGame = true;
   conn.send({ t: 'newGame', settings: newSettings });
@@ -697,7 +750,7 @@ $('load-back').addEventListener('click', () => {
 // --- Login -------------------------------------------------------------------
 
 function renderLogin(): void {
-  setHtml($('login-game'), `Join the running game: ${describeGame(world.settings, world.players)}`);
+  setHtml($('login-game'), `Join this game: ${describeGame(world.settings, world.players)}`);
   const taken = new Set(world.players.map((p) => p.color));
   if (!chosenColor || taken.has(chosenColor)) chosenColor = PLAYER_COLORS.find((c) => !taken.has(c));
   const colors = PLAYER_COLORS.map(
@@ -707,7 +760,7 @@ function renderLogin(): void {
   setHtml($('colors'), colors);
   const continueHtml = sessions
     .known()
-    .filter((s) => world.players.some((p) => p.name === s.name))
+    .filter((s) => (s.gameId ? s.gameId === gameId : true) && world.players.some((p) => p.name === s.name))
     .map((s) => `<button type="button" class="action" data-token="${escapeHtml(s.token)}">Continue as ${escapeHtml(s.name)}</button>`)
     .join('');
   setHtml($('continue'), continueHtml);
@@ -738,7 +791,7 @@ $('login-form').addEventListener('submit', (e) => {
 
 $('login-back').addEventListener('click', () => {
   wantGame = false;
-  showScreen('main');
+  conn.send({ t: 'leaveGame' });
 });
 
 // --- In game: panel, speed, pause menu, keyboard -------------------------------
@@ -945,10 +998,14 @@ window.addEventListener('keydown', (e) => {
 $('menu-close').addEventListener('click', closeMenu);
 $('menu-load').addEventListener('click', () => openLoad('menu'));
 $('menu-main').addEventListener('click', () => {
+  wantGame = false;
+  conn.send({ t: 'leaveGame' });
+});
+$('menu-end').addEventListener('click', () => {
+  if (!confirm('End this game for everyone? It is kept as “Autosave” in Load game.')) return;
   switchedByMe = true;
   wantGame = false;
   conn.send({ t: 'closeGame' });
-  showScreen('main');
 });
 $('save-form').addEventListener('submit', (e) => {
   e.preventDefault();

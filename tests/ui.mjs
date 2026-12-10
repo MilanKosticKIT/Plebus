@@ -42,7 +42,7 @@ function check(device, what, ok) {
   if (!ok) failures.push(`${device}: ${what}`);
 }
 
-/** The running game as the server sends it: the map and the current state. */
+/** The page's game as the server sends it: the map and the current state. */
 function serverGame(page) {
   return page.evaluate(
     () =>
@@ -51,6 +51,11 @@ function serverGame(page) {
         let map;
         ws.onmessage = (e) => {
           const msg = JSON.parse(e.data);
+          // Several games can run: look at this tab's game (or the only one).
+          if (msg.t === 'games' && !map) {
+            const id = sessionStorage.getItem('plebus.game') ?? msg.games[0]?.id;
+            if (id) ws.send(JSON.stringify({ t: 'watch', id }));
+          }
           if (msg.t === 'map') map = msg;
           if (msg.t === 'state') {
             ws.close();
@@ -163,7 +168,7 @@ async function run(device) {
   try {
     await page.goto(BASE);
     await page.waitForSelector('#main:not([hidden])');
-    check(name, 'main menu shows the version', /^Version \d+\.\d+\.\d+$/.test((await page.locator('#main .version').textContent()) ?? ''));
+    check(name, 'main menu shows the version', /^Version \d+\.\d+\.\d+(-dev(\.\d+)?)?$/.test((await page.locator('#main .version').textContent()) ?? ''));
     await shot('1-main');
 
     if (device.newGame) {
@@ -179,7 +184,8 @@ async function run(device) {
       }
       await page.click('#newgame-form button[type=submit]');
     } else {
-      await page.click('#main-continue');
+      // Another device joins the game the first one started, from the list of running games.
+      await page.click('#game-list [data-game]');
     }
 
     await page.waitForSelector('#login:not([hidden])');
@@ -332,7 +338,7 @@ async function run(device) {
     await page.waitForSelector('#menu:not([hidden])');
     check(name, touch ? 'menu shows touch controls' : 'menu shows keyboard controls', await page.locator(touch ? 'dl.for-touch' : 'dl.for-keys').isVisible());
     check(name, 'menu hides the other controls', await page.locator(touch ? 'dl.for-keys' : 'dl.for-touch').isHidden());
-    check(name, 'menu shows the version', /^Version \d+\.\d+\.\d+$/.test((await page.locator('#menu .version').textContent()) ?? ''));
+    check(name, 'menu shows the version', /^Version \d+\.\d+\.\d+(-dev(\.\d+)?)?$/.test((await page.locator('#menu .version').textContent()) ?? ''));
     // The menu opens the encyclopedia, at the page that was open last.
     await page.locator('#menu-help').scrollIntoViewIfNeeded();
     await page.click('#menu-help');

@@ -82,6 +82,7 @@
         <p class="sub">Build a small economy on a shared island.</p>
         <button id="main-continue" type="button" class="primary" hidden>Continue</button>
         <p id="main-current" class="current"></p>
+        <div id="game-list" class="save-list game-list"></div>
         <button id="main-new" type="button" class="action big">New game</button>
         <button id="main-load" type="button" class="action big">Load game</button>
         <button id="main-help" type="button" class="action">Encyclopedia</button>
@@ -213,7 +214,8 @@
           <button id="menu-load" type="button" class="action">Load game</button>
           <button id="menu-main" type="button" class="action">Main menu</button>
         </div>
-        <p class="hint">Main menu ends the game for everyone. It is kept as “Autosave” in Load game.</p>
+        <p class="hint">Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.</p>
+        <button id="menu-end" type="button" class="action danger">End game for everyone</button>
         <button id="menu-close" type="button" class="primary">Back to the game</button>
         <p class="version" data-version></p>
       </div>

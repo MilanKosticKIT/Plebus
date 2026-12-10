@@ -1,4 +1,4 @@
-import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
+import { AlphaFilter, Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
 import oreUrl from './assets/terrain-ore.webp?url';
 import {
   FOOTPRINT,
@@ -21,6 +21,7 @@ import {
   type Terrain,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
+import { PATCH_TINT, drawHaze, drawPatch, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
@@ -79,6 +80,20 @@ export class Scene {
   private readonly oreLayer = new Container();
   private oreKey = '';
   private oreArt: Texture[][] = [];
+  /** Wild wheat, flower meadows and pastures with wild animals on the meadow; drawn only (fields.ts). */
+  private readonly patches = new Container();
+  /** The tints, one per kind; their container is see-through as a whole so blobs merge (drawHaze). */
+  private readonly patchTints = new Container({ filters: [new AlphaFilter({ alpha: 0.38 })] });
+  private readonly patchHaze = Object.fromEntries(
+    Object.entries(PATCH_TINT).map(([kind, color]) => [kind, new Graphics({ tint: color })]),
+  ) as Record<PatchKind, Graphics>;
+  /** Shapes when there is no painted art, otherwise its sprites. */
+  private readonly patchDetails = new Graphics();
+  private readonly patchSprites = new Container();
+  private wildArt: WildArt | undefined;
+  private patchCells = new Map<number, PatchKind>();
+  /** Which patch cells are hidden in the drawing; undefined after a new map. */
+  private patchKey: string | undefined;
   /** The selected woodcutter's reach, or the cells it can plant. */
   private readonly area = new Graphics();
   /** The border of every player's territory, in their colour. */
@@ -121,9 +136,11 @@ export class Scene {
     this.terrainArt = terrainArt;
     this.ghost.addChild(this.ghostBerth, this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
+    this.patchTints.addChild(...Object.values(this.patchHaze));
+    this.patches.addChild(this.patchTints, this.patchDetails, this.patchSprites);
     this.grid.visible = false;
     this.camera.addChild(
-      this.groundLayer, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.grid, this.borders, this.area,
+      this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.grid, this.borders, this.area,
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
@@ -134,9 +151,12 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt, shipArt, ore] = await Promise.all([loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl)]);
+    const [buildingArt, terrainArt, shipArt, ore, wild] = await Promise.all([
+      loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(),
+    ]);
     host.appendChild(app.canvas);
     const scene = new Scene(app, handlers, buildingArt, terrainArt, shipArt);
+    scene.wildArt = wild;
     // terrain-ore.webp: 4 variants of 192 px; row 0 a vein with ore, row 1 the same vein empty.
     scene.oreArt = [0, 1].map((row) => [0, 1, 2, 3].map((col) => new Texture({ source: ore.source, frame: new Rectangle(col * 192, row * 192, 192, 192) })));
     return scene;
@@ -160,6 +180,9 @@ export class Scene {
     this.coveredTrees.clear();
     this.forest = {};
     this.forestMarks.clear();
+    this.patchCells = scatterPatches(width, height, tiles);
+    this.patchKey = undefined;
+    this.drawPatches();
     this.oreKey = '';
     for (const child of this.oreLayer.removeChildren()) child.destroy();
     this.area.clear();
@@ -244,7 +267,30 @@ export class Scene {
       }
     }
     this.syncCoveredTrees(buildings);
+    this.drawPatches();
     this.drawSelection();
+  }
+
+  /** Draws the wild patches, leaving out cells under a building or with trees planted on them. */
+  private drawPatches(): void {
+    const hidden = (cell: number) => this.coveredTrees.has(cell) || this.forest[cell] !== undefined;
+    const key = [...this.patchCells.keys()].filter(hidden).join(',');
+    if (key === this.patchKey) return;
+    this.patchKey = key;
+    const g = this.patchDetails.clear();
+    for (const haze of Object.values(this.patchHaze)) haze.clear();
+    for (const sprite of this.patchSprites.removeChildren()) sprite.destroy();
+    const w = this.width;
+    for (const [cell, kind] of this.patchCells) {
+      if (hidden(cell)) continue;
+      const x = cell % w;
+      const y = Math.floor(cell / w);
+      const same = (n: number, inRow: boolean) => (!inRow || Math.floor(n / w) === y) && this.patchCells.get(n) === kind && !hidden(n);
+      const edge = !same(cell - w, false) || !same(cell + w, false) || !same(cell - 1, true) || !same(cell + 1, true);
+      drawHaze(this.patchHaze[kind], x * TILE, y * TILE, cell, edge);
+      if (this.wildArt) placeWild(this.patchSprites, this.wildArt, kind, x * TILE, y * TILE, cell, edge);
+      else drawPatch(g, kind, x * TILE, y * TILE, cell, edge);
+    }
   }
 
   /** The side of a trade post's berth, where the ship or wagon waits. */
@@ -312,6 +358,7 @@ export class Scene {
     const changed = new Set([...Object.keys(this.forest), ...Object.keys(forest)].map(Number));
     this.forest = forest;
     for (const cell of changed) this.updateTree(cell);
+    this.drawPatches();
     const g = this.forestMarks.clear();
     for (const key of Object.keys(forest)) {
       const cell = Number(key);
