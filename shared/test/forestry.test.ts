@@ -18,6 +18,7 @@ import {
   demolish,
   reachableWood,
   reforest,
+  regrowingCells,
   research,
   setAutoSell,
   setReserve,
@@ -104,6 +105,18 @@ describe('woodcutter and forest', () => {
     expect(woodAt(world, cell(5, 2))).toBe(8);
     advance(world, 10_000);
     expect(woodAt(world, cell(5, 2))).toBe(7);
+  });
+
+  it('counts the cells it thinned to the limit as growing back, though nothing is left to fell', () => {
+    const { world, cell } = setup(['..ff', '....', '....']);
+    build(world, 'p1', 'woodcutter', 0, 1);
+    const woodcutter = world.buildings[0] as Producer;
+    expect(regrowingCells(world, woodcutter)).toBe(0); // full forest does not grow
+    // Both forest cells down to the two wood the sustainable mode leaves.
+    world.forest[cell(2, 0)] = { wood: 2, growMs: 0 };
+    world.forest[cell(3, 0)] = { wood: 2, growMs: 0 };
+    expect(reachableWood(world, woodcutter)).toBe(0);
+    expect(regrowingCells(world, woodcutter)).toBe(1); // (3, 0) is out of reach
   });
 
   it('may clear cells completely in full cut', () => {

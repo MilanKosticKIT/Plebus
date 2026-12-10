@@ -28,6 +28,9 @@ download. Patch releases (`x.y.z`) are for fixes.
   shrunk trees.
 - Fix (#68): the tooltip on the map follows the game: an ore vein's iron, a forest's wood or a
   building's level update while the pointer rests on it, not only after moving away and back.
+- Fix (#71): a woodcutter that has thinned its forest to the sustainable limit no longer says
+  "No forest in reach" while trees still stand around it: it says it fells what grows back and
+  shows how many cells grow back and how much wood per minute that gives.
 - New library level 5 research (costs like the other level 5 research):
   - Three-field rotation (#60): orchards and sheep farms work at full speed with 4 meadow cells in reach instead of 6.
   - Guild law (#64): the workshops (sawmill, mine, smithy, paper mill, brickworks, glassworks, window works) cost 20 % less upkeep.

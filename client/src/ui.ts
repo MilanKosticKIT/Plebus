@@ -27,6 +27,8 @@ import {
   houseCapacity,
   isProducer,
   reachableWood,
+  regrowingCells,
+  FORESTRY_FACTOR,
   tradesIn,
   levelLimit,
   maxLevel,
@@ -543,6 +545,9 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     ];
   }
   if (b.type === 'woodcutter') {
+    // Thinned to the limit, the cells still show trees: the woodcutter waits for them to grow back.
+    const regrowing = regrowingCells(world, b);
+    const regrowth = regrowing * (owner.research.includes('forestry') ? FORESTRY_FACTOR : 1);
     const status = b.paused
       ? 'Paused'
       : b.unpaid
@@ -551,13 +556,23 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
         ? `<span class="status-good">Planting trees, ${Math.ceil(b.plantingMs / 1000)} s</span>`
         : b.blocked
           ? '<span class="status-bad">Storage full</span>'
-          : b.slow
-            ? '<span class="status-bad">No forest in reach: gathers slowly</span>'
-            : '<span class="status-good">Felling</span>';
+          : b.slow && regrowing
+            ? b.fullCut
+              ? 'Forest felled: waits for it to grow back'
+              : `Forest thinned to ${SUSTAINABLE_WOOD_LEFT} ${RESOURCE_ICONS.wood} per cell: fells what grows back`
+            : b.slow
+              ? '<span class="status-bad">No forest in reach: gathers slowly</span>'
+              : '<span class="status-good">Felling</span>';
     const per = b.slow ? SLOW_GATHER_MS : productionMs('woodcutter', b.level);
     return [
-      ['Produces', `<span class="goods">${RESOURCE_ICONS.wood}</span> / ${per / 1000} s`],
+      [
+        'Produces',
+        b.slow && regrowing
+          ? `about ${Math.min(regrowth, 60_000 / productionMs('woodcutter', b.level))} <span class="goods">${RESOURCE_ICONS.wood}</span> / min`
+          : `<span class="goods">${RESOURCE_ICONS.wood}</span> / ${per / 1000} s`,
+      ],
       ['Forest in reach', `${reachableWood(world, b)} ${RESOURCE_ICONS.wood} to fell`],
+      ...(regrowing ? [['Grows back', `${regrowing} cells, +${regrowth} ${RESOURCE_ICONS.wood} / min`] as [string, string]] : []),
       ['Mode', b.fullCut ? 'Full cut: fells cells bare' : `Sustainable: leaves ${SUSTAINABLE_WOOD_LEFT} wood per cell`],
       ...(owner.research.includes('replanting') ? [['Replanting', b.autoPlant ? 'Automatic: plants every bare clearing at once' : 'By hand'] as [string, string]] : []),
       ['Status', status],
