@@ -42,7 +42,7 @@ function check(device, what, ok) {
   if (!ok) failures.push(`${device}: ${what}`);
 }
 
-/** The running game as the server sends it: the map and the current state. */
+/** The page's game as the server sends it: the map and the current state. */
 function serverGame(page) {
   return page.evaluate(
     () =>
@@ -51,6 +51,11 @@ function serverGame(page) {
         let map;
         ws.onmessage = (e) => {
           const msg = JSON.parse(e.data);
+          // Several games can run: look at this tab's game (or the only one).
+          if (msg.t === 'games' && !map) {
+            const id = sessionStorage.getItem('plebus.game') ?? msg.games[0]?.id;
+            if (id) ws.send(JSON.stringify({ t: 'watch', id }));
+          }
           if (msg.t === 'map') map = msg;
           if (msg.t === 'state') {
             ws.close();
@@ -179,7 +184,8 @@ async function run(device) {
       }
       await page.click('#newgame-form button[type=submit]');
     } else {
-      await page.click('#main-continue');
+      // Another device joins the game the first one started, from the list of running games.
+      await page.click('#game-list [data-game]');
     }
 
     await page.waitForSelector('#login:not([hidden])');

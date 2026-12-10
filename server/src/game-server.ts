@@ -296,6 +296,12 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     }
     case 'listSaves':
       return { t: 'listSaves' };
+    case 'listGames':
+      return { t: 'listGames' };
+    case 'leaveGame':
+      return { t: 'leaveGame' };
+    case 'watch':
+      return isString(m.id, 80) && m.id.length > 0 ? { t: 'watch', id: m.id } : undefined;
     case 'closeGame':
       return { t: 'closeGame' };
     default:

@@ -11,7 +11,7 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Die Pipeline baut und testet nur (alle Jobs im k3s-Cluster) und meldet das Image Flux. Was im
   Cluster läuft (Deployment, Ingress, Speicher), steht in **infra/gitops** `apps/plebus/`.
   `compose.yaml` nur für lokal (`npm run up`).
-- Daten: PVC `data` im Namespace `plebus` (`current.json`, `saves/`), Snapshot vor jedem Pod-Start.
+- Daten: PVC `data` im Namespace `plebus` (`running/` je laufendes Spiel, `saves/`; altes `current.json` wird beim Start nach `running/` verschoben), Snapshot vor jedem Pod-Start.
 - `/api/health` muss ohne Login 200 liefern (Healthcheck, Homepage, Kuma).
 - `develop` → dev (https://plebus-dev.milan-kostic.ch, gitops `apps/plebus-dev/`), `main` → prod
   (https://plebus.milan-kostic.ch). Feature-Branch → MR nach `develop` → MR `develop` → `main`.
