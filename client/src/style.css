@@ -2507,3 +2507,20 @@ button.primary-action {
     pointer-events: auto;
   }
 }
+
+/* Running games in the main menu: join any of them. */
+.game-list {
+  max-height: 34vh;
+  margin: 4px 0 10px;
+}
+
+.game-list:empty {
+  display: none;
+}
+
+.game-list h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}

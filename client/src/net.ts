@@ -35,11 +35,14 @@ export class Connection {
 }
 
 const TAB_KEY = 'plebus.token';
+/** The game of this tab's session (sessions from before several games have none). */
+const TAB_GAME_KEY = 'plebus.game';
 const KNOWN_KEY = 'plebus.known';
 
 export interface KnownSession {
   token: string;
   name: string;
+  gameId?: string;
 }
 
 function tryStorage<T>(fn: () => T, fallback: T): T {
@@ -57,17 +60,28 @@ function tryStorage<T>(fn: () => T, fallback: T): T {
  */
 export const sessions = {
   current: (): string | null => tryStorage(() => sessionStorage.getItem(TAB_KEY), null),
+  currentGame: (): string | null => tryStorage(() => sessionStorage.getItem(TAB_GAME_KEY), null),
+  /** A session for the game: this tab's own if it belongs there, else another one of this browser. */
+  forGame(gameId: string): string | undefined {
+    const tab = sessions.current();
+    if (tab && sessions.currentGame() === gameId) return tab;
+    return sessions.known().find((s) => s.gameId === gameId)?.token;
+  },
   known: (): KnownSession[] => tryStorage(() => JSON.parse(localStorage.getItem(KNOWN_KEY) ?? '[]') as KnownSession[], []),
-  remember(token: string, name: string): void {
+  remember(token: string, name: string, gameId: string | undefined): void {
     tryStorage(() => {
       sessionStorage.setItem(TAB_KEY, token);
+      if (gameId) sessionStorage.setItem(TAB_GAME_KEY, gameId);
       const others = sessions.known().filter((s) => s.token !== token);
-      localStorage.setItem(KNOWN_KEY, JSON.stringify([...others, { token, name }]));
+      localStorage.setItem(KNOWN_KEY, JSON.stringify([...others, { token, name, gameId }]));
     }, undefined);
   },
   forget(token: string): void {
     tryStorage(() => {
-      if (sessionStorage.getItem(TAB_KEY) === token) sessionStorage.removeItem(TAB_KEY);
+      if (sessionStorage.getItem(TAB_KEY) === token) {
+        sessionStorage.removeItem(TAB_KEY);
+        sessionStorage.removeItem(TAB_GAME_KEY);
+      }
       localStorage.setItem(KNOWN_KEY, JSON.stringify(sessions.known().filter((s) => s.token !== token)));
     }, undefined);
   },

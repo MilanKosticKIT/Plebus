@@ -1,12 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { buildVersion } from './ci/version.ts';
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const { label } = buildVersion(fileURLToPath(new URL('.', import.meta.url)));
 
 export default defineConfig({
   root: 'client',
-  // The release number from package.json, shown in the main and pause menu.
-  define: { __PLEBUS_VERSION__: JSON.stringify(version) },
+  // The version shown in the main and pause menu: the release on main, x.y.z-dev.N on develop (ci/version.ts).
+  define: { __PLEBUS_VERSION__: JSON.stringify(label) },
   build: { outDir: 'dist', emptyOutDir: true },
   server: {
     port: 5173,

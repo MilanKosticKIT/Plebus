@@ -12,6 +12,15 @@ export interface SaveInfo {
   time: number;
 }
 
+/** What the list of running games shows about one of them. */
+export interface GameInfo {
+  id: string;
+  settings: GameSettings;
+  players: { name: string; color: string }[];
+  /** Game time in milliseconds. */
+  time: number;
+}
+
 /** Messages from a browser to the server. */
 export type ClientMessage =
   | { t: 'join'; name: string; color: string }
@@ -33,23 +42,31 @@ export type ClientMessage =
   | { t: 'autoPlant'; id: number }
   /** The woodcutter `id` plants trees on the cell (x, y). */
   | { t: 'reforest'; id: number; x: number; y: number }
-  /** Replaces the running game for everyone (the running game is autosaved first). */
+  /** Starts a game next to the running ones; this connection then looks at it. */
   | { t: 'newGame'; settings: GameSettings }
+  /** Starts a saved game next to the running ones. */
   | { t: 'loadGame'; id: string }
   | { t: 'saveGame'; name: string }
-  /** Ends the running game for everyone; it is kept as the autosave. */
+  /** Ends this connection's game for everyone in it; it is kept as an autosave. */
   | { t: 'closeGame' }
+  /** Looks at a running game (map and state follow); join or resume to play in it. */
+  | { t: 'watch'; id: string }
+  /** Back to the main menu; the game runs on. */
+  | { t: 'leaveGame' }
+  | { t: 'listGames' }
   | { t: 'listSaves' };
 
 /** Messages from the server to a browser. */
 export type ServerMessage =
   /**
-   * The running game's map; sent on connect and whenever a game is started or loaded.
-   * gameId changes with every started or loaded game. tiles has one character per cell (see TERRAIN_CODES).
+   * The map of the game this connection looks at; sent when it starts looking at one.
+   * gameId differs per game. tiles has one character per cell (see TERRAIN_CODES).
    */
   | { t: 'map'; gameId: string; settings: GameSettings; width: number; height: number; tiles: string }
-  /** No game is running yet. */
-  | { t: 'noGame' }
+  /** This connection looks at no game: it left, or (`closed`) someone ended the game. */
+  | { t: 'noGame'; reason?: 'closed' }
+  /** The running games; sent on connect and whenever a game starts, ends or gets a player. */
+  | { t: 'games'; games: GameInfo[] }
   | {
       t: 'state';
       time: number;
@@ -66,7 +83,7 @@ export type ServerMessage =
   | { t: 'saves'; saves: SaveInfo[] }
   | { t: 'saved'; name: string }
   | { t: 'welcome'; token: string; playerId: string }
-  /** The resume token is unknown, e.g. because another game was started. */
+  /** The resume token is unknown, e.g. because its game was ended. */
   | { t: 'forgotten' }
   | { t: 'error'; message: string };
 

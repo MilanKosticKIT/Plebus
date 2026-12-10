@@ -14,15 +14,18 @@ npm run down    # stops it; the running game and all saves stay in the Docker vo
 
 Open http://127.0.0.1:8080. The main menu offers:
 
-- **Continue** – join the running game (shown when one runs).
+- **Continue** – back to your game in this tab (shown while it runs).
+- **Running games** – every game running on the server; pick one to watch and join it.
 - **New game** – the configurator: starting resources (Little 50, Middle 75, Much 100 wood, stone
   and money), map type (Island, Coast, Lakes, Land), map size (Small 128×80 up to Huge 384×240)
   and seed, with a preview drawn to scale, and the victory goals: people (Off, 500, 1000, 1500)
   and gold (Off, 1000, 2000, 3000). The same seed, type and size always give the same map.
 - **Load game** – a list of saved games.
 
-Starting or loading a game replaces the running game for everyone; the running game is saved
-as "Autosave" first. Each player then picks a name and a colour (up to 4 players) in their own
+Several games run at the same time (up to 8), each on its own: starting or loading a game adds
+one to the list. Main menu leaves a game, which runs on; End game in the menu stops it for everyone
+and keeps it as "Autosave" in Load game. A game without players and without anyone looking at it
+ends after a minute. Each player picks a name and a colour (up to 4 players per game) in their own
 browser window. A tab remembers its player across reloads; the login screen offers "Continue as …"
 for players of this browser who are in the game.
 
@@ -123,7 +126,7 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 | Trigger | Jobs (all in the k3s cluster) |
 | --- | --- |
 | Feature branch, merge request to `develop` | node (typecheck, tests, build, smoke), shellcheck, build; ui-test by hand |
-| Merged into `develop` | plus `release-dev` (tag `develop-<pipeline>-<sha>`, Flux deploys it to dev) |
+| Merged into `develop` | plus `release-dev` (tag `develop-<pipeline>-<sha>`, Flux deploys it to dev), then `version-dev` |
 | Merge request to `main` | node, shellcheck, build, **ui-test** |
 | Merged into `main` | plus `release` (tag `main-<pipeline>-<sha>`, Flux deploys it to prod), then `version` |
 
@@ -142,8 +145,15 @@ portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locall
 `package.json` holds the version (`x.y.z`), `CHANGELOG.md` a section `## x.y.z – date` for it (the node job
 checks that). To release, bump both in the merge request into `develop`; when that reaches `main` and prod
 runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the GitLab release with the
-changelog section. Minor and major releases (`x.y.0`) also get the encyclopedia as a zip (the job's artifact,
-kept for good) and a link to it in the game. A merge into `main` without a new version releases nothing.
+changelog section, the encyclopedia as a zip (the job's artifact, kept for good) and a link to it in the
+game. A merge into `main` without a new version releases nothing.
+
+Every merge into `develop` is a development version `<next>-dev.<pipeline>`, e.g. `1.5.0-dev.412`
+(`ci/version.ts`): `<next>` is the version of the first CHANGELOG section `## x.y.z – unreleased` (or the
+next patch version when there is none), `<pipeline>` the pipeline number. The game and the encyclopedia on
+dev show it, and the `version-dev` job tags it and creates a GitLab release with the unreleased section and
+the encyclopedia of that build. No release merge request is needed for that. Builds on `main` and in MRs
+into `main` show `package.json`'s version; local builds `<next>-dev`.
 
 ### Balancing simulator
 
@@ -227,8 +237,9 @@ npm run typecheck
 ```
 
 - `shared/` – game rules, map generator and protocol (TypeScript, used by server and client)
-- `server/` – Node WebSocket server; owns the running game, runs the simulation 5× per second, keeps the running
-  game in `current.json` (every 10 s) and saves in `saves/`
+- `server/` – Node WebSocket server; owns the running games (`lobby.ts`), runs the simulation 5× per second,
+  keeps each running game in `running/<game id>.json` (every 10 s) and saves in `saves/`; a
+  `current.json` from older versions moves to `running/` on start
 - `client/` – PixiJS map and HTML/CSS interface
 - `manual/` – the encyclopedia generator (`node manual/build.ts [out-dir]`)
 - `ci/release.ts` – tag and GitLab release of a new version

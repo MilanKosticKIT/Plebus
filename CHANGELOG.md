@@ -5,6 +5,19 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.5.0 – unreleased
+
+- Several games at once: starting or loading a game no longer ends the running one. The main menu
+  lists every running game (players, map, play time) and anyone can watch and join any of them.
+  Main menu leaves a game, which runs on; End game in the menu stops it for everyone (kept as
+  "Autosave"). Up to 8 games; a game without players and without viewers ends after a minute.
+  Running games are kept in `running/` (an old `current.json` moves there on start).
+- Development versions: every merge into develop is a version of its own, `<next>-dev.<pipeline>`
+  (e.g. `1.5.0-dev.412`, from this section's title). Dev shows it in the menus and the encyclopedia
+  ("development build on the way to 1.5.0"), and the pipeline tags it and creates a GitLab release
+  with this section and the encyclopedia of that build. Every release on main now gets its
+  encyclopedia as a download too, patch releases included.
+
 ## 1.4.0 – 2026-12-10
 
 Wool, cloth and the chapel for level 4 houses (#33), finite iron in ore veins (#31), a grouped
