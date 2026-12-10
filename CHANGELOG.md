@@ -16,6 +16,11 @@ download. Patch releases (`x.y.z`) are for fixes.
   instead of a border along every cell edge; no inner edges and no staircases. While placing a
   building, your own territory shows as a see-through carpet and other territories are dimmed.
 
+## 1.5.1 – 2026-12-10
+
+- Fix (#47): the research book lists orchards, markets, chapels, sheep farms, weaving mills,
+  joineries and bookbinderies again, under "Needs". Since 1.3 only the bot could research them.
+
 ## 1.5.0 – 2026-12-10
 
 Several games at once (#43), a version of its own for every merge into develop (#44) and wild
