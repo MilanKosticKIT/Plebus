@@ -70,6 +70,8 @@ export const EMPTY_STOCK: Stock = {
   cider: 0,
   furniture: 0,
   books: 0,
+  wool: 0,
+  cloth: 0,
   money: 0,
 };
 
@@ -97,16 +99,20 @@ export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
  * of the highest level whose needs are met. Residents never leave over it.
  * Goods are per resident per meal (cider 1 per 10 residents a minute; books and furniture
  * 0.25 each); fractions are carried to the next meal like food. `market`: a market within
- * MARKET_RADIUS of the house. Level 4 waits for cloth and the chapel (1.4).
+ * MARKET_RADIUS of the house; `chapel` within CHAPEL_RADIUS (level 4, #33).
  */
-export const HOUSE_NEEDS: Record<number, { goods: Partial<Record<Resource, number>>; bothFoods?: boolean; market?: boolean }> = {
+export const HOUSE_NEEDS: Record<number, { goods: Partial<Record<Resource, number>>; bothFoods?: boolean; market?: boolean; chapel?: boolean }> = {
   3: { goods: { cider: 0.05 }, bothFoods: true, market: true },
+  // 1.4 (#33): cloth 0.25 per 10 residents a minute and a chapel in reach.
+  4: { goods: { cloth: 0.0125 }, chapel: true },
   5: { goods: { books: 0.0125, furniture: 0.0125 } },
 };
 /** Money per resident per meal by the level whose needs are met (1, 1.5 with both foods, 2, 2.5, 3.5 a minute). */
 export const TAX_PER_RESIDENT = [0, 0.5, 0.5, 1, 1.25, 1.75];
 /** Cells from a market's centre to a house's centre that it serves. */
 export const MARKET_RADIUS = 6;
+/** Cells a chapel serves: wider than a market, as there are few of them (#33). */
+export const CHAPEL_RADIUS = 9;
 
 /**
  * Territory, like in Anno: a player builds only inside their own area. It starts as a circle
@@ -149,6 +155,9 @@ export const UPKEEP_PER_LEVEL: Record<BuildingType, number> = {
   joinery: 2,
   bookbindery: 2,
   market: 4,
+  sheepfarm: 1,
+  weavery: 2,
+  chapel: 4,
   library: 5,
   harbor: 3,
   caravan: 2,
@@ -201,6 +210,8 @@ export const RECIPES: Record<ProducerType, Recipe> = {
   orchard: { inputs: {}, output: 'cider', amount: 1, seconds: 10 },
   joinery: { inputs: { boards: 2, nails: 1 }, output: 'furniture', amount: 1, seconds: 15 },
   bookbindery: { inputs: { paper: 2 }, output: 'books', amount: 1, seconds: 15 },
+  sheepfarm: { inputs: {}, output: 'wool', amount: 1, seconds: 8 },
+  weavery: { inputs: { wool: 2 }, output: 'cloth', amount: 1, seconds: 15 },
 };
 
 /** Milliseconds per batch at this level. */
@@ -291,6 +302,9 @@ export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' |
     upgrade: { wood: 6, stone: 5, money: 6 },
   },
   market: { build: { wood: 24, stone: 24, money: 40, boards: 6 }, upgrade: { wood: 6, stone: 4, money: 10 } },
+  sheepfarm: { build: { wood: 12, stone: 6, money: 14 }, upgrade: { wood: 5, stone: 3, money: 4 } },
+  weavery: { build: { wood: 18, stone: 14, money: 20, boards: 4, nails: 2 }, upgrade: { wood: 6, stone: 4, money: 5 } },
+  chapel: { build: { wood: 30, stone: 36, money: 60, boards: 8, nails: 4 }, upgrade: { wood: 8, stone: 6, money: 12 } },
 };
 
 /** Building materials an ordinary upgrade needs on top, by target level. */
@@ -326,6 +340,9 @@ export const BUILDING_CAP: Partial<Record<BuildingType, { base: number; perLibra
   joinery: { base: 3, perLibrary: 2 },
   bookbindery: { base: 3, perLibrary: 2 },
   market: { base: 2, perLibrary: 1 },
+  sheepfarm: { base: 3, perLibrary: 2 },
+  weavery: { base: 3, perLibrary: 2 },
+  chapel: { base: 2, perLibrary: 1 },
 };
 
 /** The most buildings of this type a player with this library level may have, or undefined for no cap. */
@@ -420,6 +437,9 @@ export const TECHS: Record<TechId, Tech> = {
   },
   orchard: { library: 2, cost: { wood: 30, stone: 22, money: 400 }, unlocks: { building: 'orchard' } },
   market: { library: 2, cost: { wood: 36, stone: 30, money: 400 }, unlocks: { building: 'market' } },
+  sheepfarm: { library: 3, cost: { wood: 36, stone: 26, money: 700 }, unlocks: { building: 'sheepfarm' } },
+  weavery: { library: 3, requires: 'sheepfarm', cost: { wood: 40, stone: 32, money: 800, paper: 2 }, unlocks: { building: 'weavery' } },
+  chapel: { library: 3, cost: { wood: 44, stone: 40, money: 900 }, unlocks: { building: 'chapel' } },
   joinery: { library: 3, requires: 'smithy', cost: { wood: 42, stone: 34, money: 900, paper: 2 }, unlocks: { building: 'joinery' } },
   bookbindery: {
     library: 4,

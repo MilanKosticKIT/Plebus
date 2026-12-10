@@ -9,6 +9,8 @@ import {
   CARAVAN_LEVELS,
   LIBRARY_RESIDENTS,
   HOUSE_NEEDS,
+  CHAPEL_RADIUS,
+  MARKET_RADIUS,
   ironInReach,
   houseTax,
   SLOW_GATHER_MS,
@@ -93,7 +95,7 @@ export function visibleGoods(player: Player, made: ReadonlySet<Resource> = new S
 export const GOOD_GROUPS: { id: string; name: string; goods: readonly Resource[] }[] = [
   { id: 'food', name: 'Food', goods: ['fish', 'bread'] },
   { id: 'materials', name: 'Building materials', goods: ['wood', 'stone', 'boards', 'iron', 'nails', 'paper', 'tiles', 'glass', 'windows'] },
-  { id: 'luxury', name: 'Luxury goods', goods: ['cider', 'furniture', 'books'] },
+  { id: 'luxury', name: 'Luxury goods', goods: ['cider', 'wool', 'cloth', 'furniture', 'books'] },
 ];
 
 /** Groups opened on a phone; kept across the top bar's redraws. */
@@ -166,7 +168,7 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   {
     id: 'raw',
     name: 'Raw materials',
-    types: ['woodcutter', 'quarry', 'mine'],
+    types: ['woodcutter', 'quarry', 'mine', 'sheepfarm'],
     about: 'Wood and stone build and upgrade everything; iron from ore veins goes into nails and windows. A producer waits while your storage is full.',
   },
   {
@@ -178,7 +180,7 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   {
     id: 'living',
     name: 'Living',
-    types: ['house', 'market'],
+    types: ['house', 'market', 'chapel'],
     about: `Residents pay money at every meal (every ${HOUSE_INTERVAL_MS / 1000} s), and a fed house gains one, up to ${HOUSE_RESIDENTS_PER_LEVEL} per level.`,
   },
   {
@@ -190,7 +192,7 @@ const CATEGORIES: { id: Category; name: string; types: BuildingType[]; about: st
   {
     id: 'workshops',
     name: 'Workshops',
-    types: ['sawmill', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks', 'joinery', 'bookbindery'],
+    types: ['sawmill', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks', 'joinery', 'bookbindery', 'weavery'],
     about: 'Workshops turn goods into building materials. Research each one in the library first; a workshop waits while an ingredient is missing.',
   },
   {
@@ -229,6 +231,7 @@ function chainHtml(type: BuildingType): string {
     return `${RESOURCE_ICONS.wood}${RESOURCE_ICONS.fish}${iconImg(type)}<i class="arrow">⇄</i>${RESOURCE_ICONS.money}`;
   }
   if (type === 'market') return `${iconImg('market')}${arrow}${iconImg('house')} citizens`;
+  if (type === 'chapel') return `${iconImg('chapel')}${arrow}${iconImg('house')} level 4`;
   const recipe = RECIPES[type];
   const r = recipe.output;
   const inputs = Object.keys(recipe.inputs).length ? `${goods(recipe.inputs)}${arrow}` : '';
@@ -242,7 +245,7 @@ function yieldHtml(type: BuildingType): string {
   if (type === 'warehouse') return `+${WAREHOUSE_CAPACITY_PER_LEVEL} storage`;
   if (type === 'library') return 'Research';
   if (type === 'harbor' || type === 'caravan') return 'Trade';
-  if (type === 'market') return 'Service';
+  if (type === 'market' || type === 'chapel') return 'Service';
   return `${RESOURCE_ICONS[RECIPES[type].output]}${formatAmount(perMinute(type, 1))}/min`;
 }
 
@@ -254,6 +257,7 @@ export function needsText(level: number): string {
     if (!need) continue;
     if (need.bothFoods) parts.push('fish and bread');
     if (need.market) parts.push('a market in reach');
+    if (need.chapel) parts.push('a chapel in reach');
     for (const r of Object.keys(need.goods) as Resource[]) parts.push(`${RESOURCE_ICONS[r]} ${RESOURCE_NAMES[r].toLowerCase()}`);
   }
   return parts.join(', ');
@@ -266,7 +270,7 @@ function infoHtml(category: (typeof CATEGORIES)[number]): string {
   const upgrade =
     type === 'house'
       ? `Each level: ${HOUSE_RESIDENTS_PER_LEVEL} more residents.`
-      : type === 'warehouse' || type === 'library' || type === 'market'
+      : type === 'warehouse' || type === 'library' || type === 'market' || type === 'chapel'
         ? ''
         : type === 'harbor' || type === 'caravan'
           ? 'Each level: a bigger budget, more goods per visit.'
@@ -504,7 +508,8 @@ const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
 const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>';
 
 function describe(world: World, b: Building, capacity: number, owner: Player): [string, string][] {
-  if (b.type === 'market') return [['Serves', 'Citizens need a market near their houses (coming with their needs)']];
+  if (b.type === 'market') return [['Serves', `Houses from level 3 within ${MARKET_RADIUS} cells`]];
+  if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${CHAPEL_RADIUS} cells`]];
   if (b.type === 'library') {
     return [
       ['Building levels', `up to ${levelLimit(owner.libraryLevel)}`],
@@ -568,7 +573,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       'both-kinds': `<span class="status-good">${houseTax(b.needsMet ?? 2, true)} money each</span>`,
     }[b.lastMeal];
     const needs = needsText(b.level);
-    const lacking = b.missing?.map((m) => (m in RESOURCE_NAMES ? RESOURCE_NAMES[m as Resource].toLowerCase() : m === 'market' ? 'a market in reach' : m));
+    const lacking = b.missing?.map((m) => (m in RESOURCE_NAMES ? RESOURCE_NAMES[m as Resource].toLowerCase() : m === 'market' || m === 'chapel' ? `a ${m} in reach` : m));
     return [
       ['Residents', `${b.residents} / ${houseCapacity(b.level)}`],
       ['Eats', `${FOOD_PER_RESIDENT} fish or bread each`],

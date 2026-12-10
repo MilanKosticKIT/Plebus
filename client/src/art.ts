@@ -6,6 +6,7 @@ import paperUrl from './assets/goods-paper.webp?url';
 import tilesGlassUrl from './assets/goods-tiles-glass.webp?url';
 import windowsUrl from './assets/goods-windows.webp?url';
 import needsUrl from './assets/medieval-needs.webp?url';
+import woolUrl from './assets/medieval-wool.webp?url';
 import goodsNeedsUrl from './assets/goods-needs.webp?url';
 import buildingAtlasUrl from './assets/medieval-buildings.webp?url';
 import caravanAtlasUrl from './assets/medieval-caravan.webp?url';
@@ -48,6 +49,7 @@ const ATLAS_URLS: Record<AtlasFile, string> = {
   'goods-tiles-glass.webp': tilesGlassUrl,
   'goods-windows.webp': windowsUrl,
   'medieval-needs.webp': needsUrl,
+  'medieval-wool.webp': woolUrl,
   'goods-needs.webp': goodsNeedsUrl,
 };
 

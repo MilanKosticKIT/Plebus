@@ -23,6 +23,7 @@ import {
   BASE_LEVEL_LIMIT,
   BOTH_FOODS_MULTIPLIER,
   HOUSE_NEEDS,
+  CHAPEL_RADIUS,
   MARKET_RADIUS,
   TAX_PER_RESIDENT,
   BUILDING_NAMES,
@@ -173,6 +174,8 @@ const GOOD_COLORS: Record<Resource, string> = {
   cider: '#f59e0b',
   furniture: '#a16207',
   books: '#b91c1c',
+  wool: '#e5e7eb',
+  cloth: '#7c3aed',
   money: '#facc15',
 };
 
@@ -394,6 +397,7 @@ function needsOf(level: number): string {
     if (!need) continue;
     if (need.bothFoods) parts.push('fish and bread');
     if (need.market) parts.push(`a ${buildingLink('market')} in reach`);
+    if (need.chapel) parts.push(`a ${buildingLink('chapel')} in reach`);
     for (const r of Object.keys(need.goods) as Resource[]) parts.push(goodLink(r));
   }
   return parts.join(', ');
@@ -763,7 +767,7 @@ ${table(
   ['Level', 'Needs on top of food', 'Money / resident / min'],
   levels(MAX_LEVEL).map((l) => [String(l), needsOf(l) || 'Fish or bread', l <= 2 ? `${fmt(TAX_PER_RESIDENT[l]! * meals)} (${fmt(TAX_PER_RESIDENT[l]! * meals * BOTH_FOODS_MULTIPLIER)} with both)` : fmt(TAX_PER_RESIDENT[l]! * meals)]),
 )}
-<p>A ${buildingLink('market')} serves the houses within ${MARKET_RADIUS} cells. Goods are per 10 residents and minute: ${needsGoods()}.</p>
+<p>A ${buildingLink('market')} serves the houses within ${MARKET_RADIUS} cells, a ${buildingLink('chapel')} those within ${CHAPEL_RADIUS}. Goods are per 10 residents and minute: ${needsGoods()}.</p>
 ${chart('line', 'Money per minute by residents', residents.map(String), [
   { name: 'Both fish and bread', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals * BOTH_FOODS_MULTIPLIER), color: '#facc15' },
   { name: 'One kind only', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals), color: '#94a3b8' },

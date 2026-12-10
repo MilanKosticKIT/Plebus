@@ -164,6 +164,22 @@ describe('needs buildings (1.3)', () => {
   });
 });
 
+describe('wool, cloth and chapel (#33)', () => {
+  it('researches and builds sheep farm, weaving mill and chapel; wool turns into cloth', () => {
+    const { world, player } = withLibrary(3);
+    Object.assign(player.stock, { wood: 500, stone: 500, money: 5000, boards: 50, nails: 50, paper: 50 });
+    for (const tech of ['sheepfarm', 'weavery', 'chapel'] as const) expect(research(world, 'p1', tech)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'sheepfarm', 6, 3)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'weavery', 8, 4)).toEqual({ ok: true });
+    expect(build(world, 'p1', 'chapel', 4, 3)).toEqual({ ok: true });
+    expect(world.buildings.find((b) => b.type === 'chapel')).not.toHaveProperty('progressMs');
+    // A wool every 8 s: the weaving mill takes two at 16 s, the third waits.
+    advance(world, 24_000);
+    expect(player.stock.cloth).toBe(1);
+    expect(player.stock.wool).toBe(1);
+  });
+});
+
 describe('needs (1.3)', () => {
   /** A house of this level with 20 residents at (4, 3), fed both kinds of food. */
   function houseAt(level: number) {
@@ -196,17 +212,34 @@ describe('needs (1.3)', () => {
     expect(economy(world, 'p1').flows.cider.consumed).toBeCloseTo(21 * 0.05 * 2);
   });
 
-  it('a level 5 house also wants books and furniture', () => {
-    const { world, player, house } = houseAt(5);
+  it('a level 4 house wants cloth and a chapel in reach (#33)', () => {
+    const { world, player, house } = houseAt(4);
     Object.assign(player.stock, { cider: 10 });
     world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'market', x: 0, y: 3, level: 1 } as never);
+    advance(world, 30_000);
+    expect(house.needsMet).toBe(3);
+    expect(house.missing).toEqual(['chapel', 'cloth']);
+    expect(house.residents).toBe(20);
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'chapel', x: 8, y: 4, level: 1 } as never);
+    Object.assign(player.stock, { cloth: 5 });
+    advance(world, 30_000);
+    expect(house.needsMet).toBe(4);
+    expect(house.residents).toBe(21);
+    expect(player.stock.cloth).toBe(5); // 20 × 0.0125 = 0.25: carried to the next meal
+  });
+
+  it('a level 5 house also wants books and furniture', () => {
+    const { world, player, house } = houseAt(5);
+    Object.assign(player.stock, { cider: 10, cloth: 10 });
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'market', x: 0, y: 3, level: 1 } as never);
+    world.buildings.push({ id: world.nextId++, owner: 'p1', type: 'chapel', x: 8, y: 4, level: 1 } as never);
     advance(world, 30_000);
     expect(house.needsMet).toBe(4);
     expect(house.missing).toEqual(['books', 'furniture']);
     Object.assign(player.stock, { books: 5, furniture: 5, money: 0 });
     advance(world, 30_000);
     expect(house.needsMet).toBe(5);
-    expect(player.stock.money).toBe(20 * 1.75 - 2); // minus the market's upkeep
+    expect(player.stock.money).toBe(20 * 1.75 - 4); // minus the market's and the chapel's upkeep
   });
 });
 

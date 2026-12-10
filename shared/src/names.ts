@@ -22,6 +22,9 @@ export const BUILDING_NAMES: Record<BuildingType, string> = {
   joinery: 'Joinery',
   bookbindery: 'Bookbindery',
   market: 'Market',
+  sheepfarm: 'Sheep farm',
+  weavery: 'Weaving mill',
+  chapel: 'Chapel',
 };
 
 export const RESOURCE_NAMES: Record<Resource, string> = {
@@ -39,6 +42,8 @@ export const RESOURCE_NAMES: Record<Resource, string> = {
   cider: 'Cider',
   furniture: 'Furniture',
   books: 'Books',
+  wool: 'Wool',
+  cloth: 'Cloth',
   money: 'Money',
 };
 
@@ -65,6 +70,9 @@ export const TECH_NAMES: Record<TechId, string> = {
   market: 'Market',
   joinery: 'Joinery',
   bookbindery: 'Bookbinding',
+  sheepfarm: 'Sheep farming',
+  weavery: 'Weaving',
+  chapel: 'Chapel',
 };
 
 /** What an improvement does, for the research book and the encyclopedia. */
@@ -95,4 +103,7 @@ export const BUILDING_TEXT: Record<BuildingType, string> = {
   joinery: 'Furniture from boards and nails, for the patricians.',
   bookbindery: 'Books from paper, for the patricians.',
   market: 'A market square: citizens want one within reach of their houses.',
+  sheepfarm: 'Sheep on a pasture: wool for the weaving mill.',
+  weavery: 'Cloth from wool, for level 4 houses.',
+  chapel: 'A chapel: level 4 houses want one within reach.',
 };
