@@ -11,45 +11,128 @@ export type PatchKind = 'wheat' | 'flowers' | 'pasture';
 const KINDS: PatchKind[] = ['wheat', 'flowers', 'pasture'];
 
 /**
- * Optional painted art: `assets/medieval-wilds.webp`, 4 columns x 4 rows of 160 px cells on a
- * transparent background, like medieval-vegetation.webp. Rows: wild wheat, flowers, pasture
- * grass, wild animals. Without the file the patches are drawn with shapes (drawPatch).
+ * Painted art (#45), 160 px cells on a transparent background, each object standing 8 px above
+ * its cell's bottom edge (like medieval-vegetation.webp):
+ *
+ * - `assets/medieval-wilds.webp` and its seasons `-sunny`, `-lush`, `-late-summer`: 4 × 4 cells,
+ *   rows wild wheat, flowers, pasture grass, animals; each patch of the map takes one season.
+ * - `assets/medieval-wilds-animals.webp`: 6 × 7 cells, one animal per row (roe deer, hare, fox,
+ *   wolf, brown bear, red deer, wild boar), three poses in two coats.
+ *
+ * Without the files the patches are drawn with shapes (drawPatch).
  */
-const WILD_ATLAS = Object.values(
-  import.meta.glob<string>('./assets/medieval-wilds.webp', { eager: true, query: '?url', import: 'default' }),
-)[0];
+const ATLASES = import.meta.glob<string>('./assets/medieval-wilds*.webp', { eager: true, query: '?url', import: 'default' });
+const atlasUrl = (name: string) => ATLASES[`./assets/${name}.webp`];
+const SEASONS = ['medieval-wilds', 'medieval-wilds-sunny', 'medieval-wilds-lush', 'medieval-wilds-late-summer'];
 const ATLAS_CELL = 160;
-const WILD_ROWS = { wheat: 0, flowers: 1, pasture: 2, animals: 3 } as const;
+const PLANT_ROWS: Record<PatchKind, number> = { wheat: 0, flowers: 1, pasture: 2 };
 
-export type WildArt = Texture[][];
+/** The animals, from small and common to big and rare; `size` is the drawn size of their cell in px. */
+const SPECIES = [
+  { name: 'roe deer', size: 36, weight: 5 },
+  { name: 'hare', size: 28, weight: 5 },
+  { name: 'fox', size: 32, weight: 3 },
+  { name: 'wolf', size: 36, weight: 1 },
+  { name: 'brown bear', size: 42, weight: 1 },
+  { name: 'red deer', size: 44, weight: 2 },
+  { name: 'wild boar', size: 36, weight: 2 },
+] as const;
+/** The four animals of the main atlas belong to these species (grazing roe, roe buck, hare, fox). */
+const ATLAS_ANIMALS = [0, 0, 1, 2];
+
+export interface WildArt {
+  /** Per season, per kind: the four plant clumps. */
+  plants: Record<PatchKind, Texture[]>[];
+  /** Per species: its poses and coats. */
+  animals: Texture[][];
+}
+
+const frame = (atlas: Texture, col: number, row: number) =>
+  new Texture({ source: atlas.source, frame: new Rectangle(col * ATLAS_CELL, row * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL) });
 
 export async function loadWildArt(): Promise<WildArt | undefined> {
-  if (!WILD_ATLAS) return undefined;
-  const atlas = await Assets.load<Texture>(WILD_ATLAS);
-  return Object.values(WILD_ROWS).map((row) =>
-    [0, 1, 2, 3].map((col) => new Texture({ source: atlas.source, frame: new Rectangle(col * ATLAS_CELL, row * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL) })),
-  );
+  const seasons = SEASONS.map(atlasUrl).filter((url): url is string => url !== undefined);
+  if (!seasons.length) return undefined;
+  const animalsUrl = atlasUrl('medieval-wilds-animals');
+  const [atlases, animalAtlas] = await Promise.all([
+    Promise.all(seasons.map((url) => Assets.load<Texture>(url))),
+    animalsUrl ? Assets.load<Texture>(animalsUrl) : undefined,
+  ]);
+  const animals: Texture[][] = SPECIES.map(() => []);
+  // The main atlas's own animals join their species.
+  ATLAS_ANIMALS.forEach((species, col) => animals[species]!.push(frame(atlases[0]!, col, 3)));
+  if (animalAtlas) SPECIES.forEach((_, row) => animals[row]!.push(...[0, 1, 2, 3, 4, 5].map((col) => frame(animalAtlas, col, row))));
+  return {
+    plants: atlases.map((atlas) =>
+      Object.fromEntries(Object.entries(PLANT_ROWS).map(([kind, row]) => [kind, [0, 1, 2, 3].map((col) => frame(atlas, col, row))])) as Record<PatchKind, Texture[]>,
+    ),
+    animals,
+  };
 }
 
-/** Whether a pasture cell has a wild animal on it. */
-const hasAnimal = (h: number) => h % 9 === 0;
+/**
+ * Painted ground under the patches (#45): `assets/ground-wheat.webp`, `ground-flowers.webp`,
+ * `ground-pasture.webp`, seamless 512 × 512 tiles like medieval-meadow.webp. The scene shows
+ * each one through a soft-edged mask in the shape of its patches. Without them the patches have
+ * no ground of their own (only the plants and animals).
+ */
+const GROUNDS = import.meta.glob<string>('./assets/ground-*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** Puts the painted art of one patch cell into `layer`: a clump of the kind, an animal now and then. */
+export async function loadGroundArt(): Promise<Partial<Record<PatchKind, Texture>>> {
+  const entries = await Promise.all(
+    KINDS.filter((kind) => GROUNDS[`./assets/ground-${kind}.webp`]).map(
+      async (kind) => [kind, await Assets.load<Texture>(GROUNDS[`./assets/ground-${kind}.webp`]!)] as const,
+    ),
+  );
+  return Object.fromEntries(entries);
+}
+
+/** Whether a patch cell has a wild animal on it: often on pastures, rarely elsewhere. */
+const hasAnimal = (h: number, kind: PatchKind = 'pasture') => h % (kind === 'pasture' ? 6 : 37) === 0;
+
+/** A species by weight, from a hash: roe deer and hares often, bears and wolves seldom. */
+function speciesFor(h: number, kind: PatchKind): number {
+  // Away from pastures only the small and shy ones: roe deer, hares, foxes.
+  const pool = kind === 'pasture' ? SPECIES.map((_, i) => i) : [0, 1, 2];
+  const total = pool.reduce((sum, i) => sum + SPECIES[i]!.weight, 0);
+  let pick = h % total;
+  for (const i of pool) {
+    pick -= SPECIES[i]!.weight;
+    if (pick < 0) return i;
+  }
+  return 0;
+}
+
+/** Puts the painted art of one patch cell into `layer`: a clump of its kind, an animal now and then. */
 export function placeWild(layer: Container, art: WildArt, kind: PatchKind, px: number, py: number, cell: number, edge: boolean): void {
   const h = hash(cell);
+  // Neighbouring cells share a season, so a patch looks of one piece.
+  const season = art.plants[hash(Math.floor(px / TILE / 10) * 7919 + Math.floor(py / TILE / 10)) % art.plants.length]!;
   const jitterX = ((h >>> 4) % 9) - 4;
-  const jitterY = ((h >>> 8) % 7) - 3;
-  const size = (edge ? 30 : 40) + ((h >>> 12) % 7);
-  const clump = new Sprite({ texture: art[WILD_ROWS[kind]]![h % 4]!, anchor: { x: 0.5, y: 1 }, width: size, height: size });
-  clump.position.set(px + TILE / 2 + jitterX, py + TILE - 2 + jitterY);
-  if ((h >>> 16) % 2 === 0) clump.scale.x *= -1;
-  layer.addChild(clump);
-  if (kind !== 'pasture' || !hasAnimal(h)) return;
-  const animal = new Sprite({ texture: art[WILD_ROWS.animals]![(h >>> 20) % 4]!, anchor: { x: 0.5, y: 1 }, width: 30, height: 30 });
-  animal.position.set(px + TILE / 2 - jitterX, py + TILE - 4);
-  if ((h >>> 22) % 2 === 0) animal.scale.x *= -1;
+  // Two clumps inside a patch, one at its edge, anywhere in the cell so no rows show; the back
+  // one first, so the front one overlaps it.
+  const spots = Array.from({ length: edge ? 1 : 2 }, (_, i) => hash(h + i * 101))
+    .map((g) => ({ g, fx: 0.1 + ((g >>> 4) % 81) / 100, fy: 0.35 + ((g >>> 11) % 66) / 100 }))
+    .sort((a, b) => a.fy - b.fy);
+  spots.forEach(({ g, fx, fy }) => {
+    const size = (edge ? 32 : 40) + (g % 8);
+    // The art stands 8 of 160 px above its cell's bottom: anchor there.
+    const clump = new Sprite({ texture: season[kind][g % 4]!, anchor: { x: 0.5, y: 152 / 160 }, width: size, height: size });
+    clump.position.set(px + TILE * fx, py + TILE * fy);
+    if ((g >>> 16) % 2 === 0) clump.scale.x *= -1;
+    layer.addChild(clump);
+  });
+  if (!hasAnimal(h, kind)) return;
+  const species = speciesFor(h >>> 5, kind);
+  const poses = art.animals[species]!;
+  if (!poses.length) return;
+  const { size: animalSize } = SPECIES[species]!;
+  const animal = new Sprite({ texture: poses[(h >>> 20) % poses.length]!, anchor: { x: 0.5, y: 152 / 160 }, width: animalSize, height: animalSize });
+  animal.position.set(px + TILE / 2 - jitterX, py + TILE - 3);
+  if ((h >>> 23) % 2 === 0) animal.scale.x *= -1;
   layer.addChild(animal);
 }
+
 /** One patch per this many meadow cells, roughly. */
 const CELLS_PER_PATCH = 160;
 

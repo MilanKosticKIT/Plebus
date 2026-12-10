@@ -21,13 +21,15 @@ import {
   type Terrain,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
-import { PATCH_TINT, drawHaze, drawPatch, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
+import { PATCH_TINT, drawHaze, drawPatch, loadGroundArt, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
 import { calm, contours, inside, signedArea, type Point } from './outline.ts';
 import { createShoreline } from './shoreline.ts';
 import { drawTerrainChunk, loadTerrainArt, type TerrainArt, type TerrainChunk } from './terrain.ts';
 
 const SIZE = TILE * FOOTPRINT;
 const BAR_W = 44;
+/** The painted patch ground: outer, middle and inner layer, each a cell further in (drawGround). */
+const GROUND_FADE = [0.4, 0.45, 0.6];
 /** Terrain is drawn in square chunks of this many tiles; only visible chunks are rendered. */
 const CHUNK = 32;
 const MIN_ZOOM = 0.3;
@@ -92,6 +94,9 @@ export class Scene {
   private readonly patchDetails = new Graphics();
   private readonly patchSprites = new Container();
   private wildArt: WildArt | undefined;
+  /** Painted ground per kind, shown through a soft mask of its patches (#45). */
+  private groundArt: Partial<Record<PatchKind, Texture>> = {};
+  private readonly patchGround = new Graphics();
   private patchCells = new Map<number, PatchKind>();
   /** Which patch cells are hidden in the drawing; undefined after a new map. */
   private patchKey: string | undefined;
@@ -141,7 +146,7 @@ export class Scene {
     this.ghost.addChild(this.ghostBerth, this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
     this.patchTints.addChild(...Object.values(this.patchHaze));
-    this.patches.addChild(this.patchTints, this.patchDetails, this.patchSprites);
+    this.patches.addChild(this.patchGround, this.patchTints, this.patchDetails, this.patchSprites);
     this.grid.visible = false;
     this.camera.addChild(
       this.groundLayer, this.patches, this.ridgeLayer, this.forestMarks, this.terrainFeatures, this.oreLayer, this.carpet, this.grid, this.borders, this.area,
@@ -155,12 +160,15 @@ export class Scene {
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
-    const [buildingArt, terrainArt, shipArt, ore, wild] = await Promise.all([
-      loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(),
+    const [buildingArt, terrainArt, shipArt, ore, wild, ground] = await Promise.all([
+      loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(), loadGroundArt(),
     ]);
     host.appendChild(app.canvas);
     const scene = new Scene(app, handlers, buildingArt, terrainArt, shipArt);
     scene.wildArt = wild;
+    // The ground tiles repeat across the map like the meadow.
+    for (const texture of Object.values(ground)) texture.source.addressMode = 'repeat';
+    scene.groundArt = ground;
     // terrain-ore.webp: 4 variants of 192 px; row 0 a vein with ore, row 1 the same vein empty.
     scene.oreArt = [0, 1].map((row) => [0, 1, 2, 3].map((col) => new Texture({ source: ore.source, frame: new Rectangle(col * 192, row * 192, 192, 192) })));
     return scene;
@@ -293,9 +301,38 @@ export class Scene {
       const y = Math.floor(cell / w);
       const same = (n: number, inRow: boolean) => (!inRow || Math.floor(n / w) === y) && this.patchCells.get(n) === kind && !hidden(n);
       const edge = !same(cell - w, false) || !same(cell + w, false) || !same(cell - 1, true) || !same(cell + 1, true);
-      drawHaze(this.patchHaze[kind], x * TILE, y * TILE, cell, edge);
+      // With painted art there are no tinted blobs: the ground textures (if any) and the plants.
       if (this.wildArt) placeWild(this.patchSprites, this.wildArt, kind, x * TILE, y * TILE, cell, edge);
-      else drawPatch(g, kind, x * TILE, y * TILE, cell, edge);
+      else {
+        drawHaze(this.patchHaze[kind], x * TILE, y * TILE, cell, edge);
+        drawPatch(g, kind, x * TILE, y * TILE, cell, edge);
+      }
+    }
+    this.drawGround(hidden);
+  }
+
+  /**
+   * The painted ground of each kind, filled into the calm outline of its visible patches
+   * (outline.ts). Three layers, each a cell further inside, make the edge fade into the meadow.
+   * Drawn once per change; no masks, so zooming costs nothing.
+   */
+  private drawGround(hidden: (cell: number) => boolean): void {
+    const g = this.patchGround.clear();
+    const w = this.width;
+    for (const [kind, texture] of Object.entries(this.groundArt) as [PatchKind, Texture][]) {
+      let cells = new Set([...this.patchCells].filter(([cell, k]) => k === kind && !hidden(cell)).map(([cell]) => cell));
+      for (const alpha of GROUND_FADE) {
+        if (!cells.size) break;
+        const loops = contours(cells, w).map((loop) => ({ outer: signedArea(loop) > 0, points: calm(loop).map(([x, y]) => [x * TILE, y * TILE] as Point) }));
+        for (const { outer, points } of loops) {
+          if (!outer) continue;
+          g.poly(points.flat(), true).fill({ texture, alpha, textureSpace: 'global' });
+          // Meadow inside a patch (a hole) stays meadow.
+          for (const hole of loops) if (!hole.outer && inside(hole.points[0]!, points)) g.poly(hole.points.flat(), true).cut();
+        }
+        // The next layer one cell further inside.
+        cells = new Set([...cells].filter((c) => cells.has(c - w) && cells.has(c + w) && c % w > 0 && cells.has(c - 1) && c % w < w - 1 && cells.has(c + 1)));
+      }
     }
   }
 
