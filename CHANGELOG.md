@@ -5,9 +5,10 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
-## 1.3.1 – unreleased
+## 1.4.0 – 2026-12-10
 
-Balancing of the wood chain (#36).
+Wool, cloth and the chapel for level 4 houses (#33), finite iron in ore veins (#31), a grouped
+top bar (#32) and balancing of the wood chain (#36).
 
 - Woodcutters: up to 3 + 5 per library level (28 at library 5, was 13). Quarries: 3 + 1 per
   library level (8 at library 5, was 13).
