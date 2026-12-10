@@ -11,7 +11,8 @@ download. Patch releases (`x.y.z`) are for fixes.
   area of the map in one season, and wild animals on pastures (roe deer, hares and foxes often,
   red deer and wild boar sometimes, wolves and bears seldom; roe deer, hares and foxes now and
   then in the other patches too). The tinted blobs under the patches are gone; a painted ground
-  per kind (`ground-wheat/flowers/pasture.webp`) fades in at the edges once it is there.
+  per kind (`ground-wheat/flowers/pasture.webp`) lies under the plants and animals and fades out
+  towards the edges.
 - Territory as an outline (#35): one calm, rounded line in the owner's colour with a soft glow
   instead of a border along every cell edge; no inner edges and no staircases. While placing a
   building, your own territory shows as a see-through carpet and other territories are dimmed.
