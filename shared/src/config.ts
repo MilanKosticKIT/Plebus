@@ -523,12 +523,12 @@ export interface HarborLevel {
 
 export const HARBOR_LEVELS: Record<number, HarborLevel> = {
   1: { cost: { wood: 20, stone: 16, money: 20 }, budget: 120, extraSupply: 0 },
-  2: { cost: { wood: 18, stone: 16, money: 12, boards: 2 }, budget: 150, extraSupply: 2 },
-  3: { cost: { wood: 22, stone: 20, money: 16, boards: 4, nails: 2 }, budget: 180, extraSupply: 4 },
-  4: { cost: { wood: 26, stone: 24, money: 20, boards: 5, nails: 4, tiles: 2 }, budget: 215, extraSupply: 6 },
+  2: { cost: { wood: 18, stone: 16, money: 12, boards: 2 }, budget: 180, extraSupply: 2 },
+  3: { cost: { wood: 22, stone: 20, money: 16, boards: 4, nails: 2 }, budget: 270, extraSupply: 4 },
+  4: { cost: { wood: 26, stone: 24, money: 20, boards: 5, nails: 4, tiles: 2 }, budget: 400, extraSupply: 6 },
   5: {
     cost: { wood: 32, stone: 28, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 },
-    budget: 255,
+    budget: 600,
     extraSupply: 9,
   },
 };
@@ -550,10 +550,10 @@ export interface CaravanLevel {
 /** The caravan post: an inland route to the same trader, smaller than the harbor. */
 export const CARAVAN_LEVELS: Record<number, CaravanLevel> = {
   1: { cost: { wood: 22, stone: 18, money: 15, boards: 2 }, budget: 65, extraSupply: 0 },
-  2: { cost: { wood: 20, stone: 18, money: 12, boards: 3, nails: 2 }, budget: 90, extraSupply: 1 },
-  3: { cost: { wood: 24, stone: 22, money: 16, boards: 4, nails: 3, tiles: 2 }, budget: 115, extraSupply: 2 },
-  4: { cost: { wood: 28, stone: 26, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 }, budget: 140, extraSupply: 3 },
-  5: { cost: { wood: 34, stone: 30, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 }, budget: 165, extraSupply: 4 },
+  2: { cost: { wood: 20, stone: 18, money: 12, boards: 3, nails: 2 }, budget: 100, extraSupply: 1 },
+  3: { cost: { wood: 24, stone: 22, money: 16, boards: 4, nails: 3, tiles: 2 }, budget: 150, extraSupply: 2 },
+  4: { cost: { wood: 28, stone: 26, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 }, budget: 225, extraSupply: 3 },
+  5: { cost: { wood: 34, stone: 30, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 }, budget: 340, extraSupply: 4 },
 };
 export const CARAVAN_MAX_LEVEL = 5;
 

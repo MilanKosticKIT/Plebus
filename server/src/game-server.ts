@@ -22,7 +22,6 @@ import {
   research,
   setAutoSell,
   setReserve,
-  setRoute,
   toggleAutoPlant,
   toggleFullCut,
   togglePause,
@@ -71,7 +70,6 @@ export type GameAction = Extract<
       | 'research'
       | 'trade'
       | 'autoSell'
-      | 'setRoute'
       | 'setReserve'
       | 'priority'
       | 'fullCut'
@@ -163,11 +161,9 @@ export class GameServer {
       case 'research':
         return research(this.world, playerId, msg.tech);
       case 'trade':
-        return trade(this.world, playerId, msg.resource, msg.amount);
+        return trade(this.world, playerId, msg.resource, msg.amount, msg.route);
       case 'autoSell':
         return setAutoSell(this.world, playerId, msg.rules);
-      case 'setRoute':
-        return setRoute(this.world, playerId, msg.route);
       case 'setReserve':
         return setReserve(this.world, playerId, msg.resource, msg.amount);
       case 'priority':
@@ -275,8 +271,6 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
     case 'reforest':
       return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;
-    case 'setRoute':
-      return m.route === 'harbor' || m.route === 'caravan' ? { t: 'setRoute', route: m.route } : undefined;
     case 'setReserve':
       return isKey<Resource>(m.resource, EMPTY_STOCK) && m.resource !== 'money' && isAmount(m.amount)
         ? { t: 'setReserve', resource: m.resource, amount: m.amount }
@@ -290,7 +284,7 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'trade':
       return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0
         && Math.abs(m.amount) <= MAX_AMOUNT
-        ? { t: 'trade', resource: m.resource, amount: m.amount }
+        ? { t: 'trade', resource: m.resource, amount: m.amount, ...(m.route === 'harbor' || m.route === 'caravan' ? { route: m.route } : {}) }
         : undefined;
     case 'autoSell': {
       const rules = parseAutoSell(m.rules);

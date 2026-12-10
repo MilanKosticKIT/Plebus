@@ -16,6 +16,7 @@ import {
   type Building,
   type Player,
   type Resource,
+  type Trader,
   type World,
 } from '../../shared/src/index.ts';
 import { escapeHtml, setHtml } from './ui.ts';
@@ -146,7 +147,7 @@ function gameRows(world: World, player: Player | undefined): string {
   const houses = mine.filter((b) => b.type === 'house');
   const nextMeal = houses.length ? Math.min(...houses.map((h) => HOUSE_INTERVAL_MS - h.timerMs)) : NaN;
   const upkeep = world.upkeepMs === undefined ? NaN : UPKEEP_INTERVAL_MS - world.upkeepMs;
-  const trader = player?.trader;
+  const traders = Object.entries(player?.traders ?? {}) as [string, Trader][];
   return (
     row('Game time', `${clock(world.time)} <span class="dim">at ${world.speed}×</span>`) +
     row('Map', `${world.width}×${world.height}, seed ${world.settings.seed}`) +
@@ -154,7 +155,9 @@ function gameRows(world: World, player: Player | undefined): string {
     row('Forest cells', `${Object.keys(world.forest).length} changed`) +
     row('Next meal', houses.length ? `in ${fmt(nextMeal / 1000, 0)} s` : '–') +
     row('Next upkeep', Number.isFinite(upkeep) ? `in ${fmt(upkeep / 1000, 0)} s` : '–') +
-    row('Trader', trader ? `${trader.docked ? 'docked, leaves' : 'away, arrives'} in ${clock(trader.timerMs)}` : '–')
+    (traders.length
+      ? traders.map(([route, t]) => row(`Trader ${route}`, `${t.docked ? 'docked, leaves' : 'away, arrives'} in ${clock(t.timerMs)}`)).join('')
+      : row('Trader', '–'))
   );
 }
 

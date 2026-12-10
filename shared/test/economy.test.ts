@@ -10,7 +10,7 @@ function world(buildings: Building[]): World {
     tiles: Array(100).fill('grass'),
     time: 0,
     nextId: 1,
-    players: [{ id: 'a', name: 'A', color: '#000', stock: { ...EMPTY_STOCK }, research: [], libraryLevel: 0, libraryOpen: false, autoSell: [], trades: [], reserve: {}, route: 'harbor' }],
+    players: [{ id: 'a', name: 'A', color: '#000', stock: { ...EMPTY_STOCK }, research: [], libraryLevel: 0, libraryOpen: false, autoSell: [], trades: [], reserve: {}, traders: {} }],
     buildings,
     winner: null,
     forest: {},

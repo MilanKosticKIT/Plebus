@@ -1,13 +1,13 @@
-// The market of the harbor or the caravan post: trade with the trader while it is there,
-// choose which post it visits next, and set what is sold by itself on arrival.
+// The market of the harbor or the caravan post: trade with each post's own trader while it is
+// there (#52), switch between the two posts, and set what is sold by itself on arrival.
 import {
   RESOURCES,
   TRADE_GOODS,
   caravanTradesLike,
+  TRADE_ROUTES,
   tradePostOf,
   traderOffer,
   tradesIn,
-  visitRoute,
   type AutoSell,
   type Player,
   type Resource,
@@ -26,6 +26,22 @@ const POST_NAMES: Record<TradeRoute, string> = { harbor: 'Harbor market', carava
 
 /** The goods rows are built once per post and level, so typing in them survives state updates. */
 let builtFor = '';
+/** The post the market shows; the player switches with the chips at the top. */
+let shown: TradeRoute | undefined;
+/** The post whose goods rows are on screen: buy and sell go to its trader. */
+let rendered: TradeRoute | undefined;
+
+/** Shows this post's market next, e.g. when it was opened from that building. */
+export function showPost(route: TradeRoute | undefined): void {
+  shown = route;
+}
+
+/** The post to show: the chosen one if it stands, else one with its trader here, else any. */
+function postToShow(world: World, player: Player): TradeRoute | undefined {
+  const built = TRADE_ROUTES.filter((r) => tradePostOf(world, player.id, r));
+  if (shown && built.includes(shown)) return shown;
+  return built.find((r) => player.traders[r]?.docked) ?? built[0];
+}
 
 function buildRows(key: string): void {
   builtFor = key;
@@ -67,10 +83,10 @@ function logHtml(trades: TradeRecord[]): string {
 
 export function renderMarket(world: World, player: Player, capacity: number): void {
   setHtml($('market-log'), logHtml(player.trades));
-  const trader = player.trader;
-  // The post the trader is at, or the one it visits next.
-  const route = trader?.docked && trader.at ? trader.at : visitRoute(world, player);
+  const route = postToShow(world, player);
+  rendered = route;
   const post = route && tradePostOf(world, player.id, route);
+  const trader = route && player.traders[route];
   if (!route || !post) {
     setHtml($('market-title'), 'Market');
     setHtml($('market-status'), 'Build a harbor market or a caravan post to trade.');
@@ -81,23 +97,25 @@ export function renderMarket(world: World, player: Player, capacity: number): vo
   }
   const key = `${route}-${post.level}`;
   if (builtFor !== key || !$('market-goods').firstElementChild) buildRows(key);
-  const docked = trader?.docked === true && trader.at === route;
+  const docked = trader?.docked === true;
   setHtml($('market-title'), `${POST_NAMES[route]} · Level ${post.level}`);
   setHtml(
     $('market-status'),
     docked
-      ? `<span class="status-good">The trader is here</span>, leaves in <span data-k="trader"></span> s · buys for <b>${trader!.budget}</b> ${RESOURCE_ICONS.money} more`
+      ? `<span class="status-good">The trader is here</span>, leaves in <span data-k="trader-${route}"></span> s · buys for <b>${trader!.budget}</b> ${RESOURCE_ICONS.money} more`
       : trader
-        ? `The trader arrives in <span data-k="trader"></span> s with ${traderOffer(route, post.level).budget} ${RESOURCE_ICONS.money} to spend`
+        ? `The trader arrives in <span data-k="trader-${route}"></span> s with ${traderOffer(route, post.level).budget} ${RESOURCE_ICONS.money} to spend`
         : '',
   );
-  const both = tradePostOf(world, player.id, 'harbor') && tradePostOf(world, player.id, 'caravan');
+  // With both posts: switch between their markets; each chip says whether its trader is there.
+  const both = TRADE_ROUTES.every((r) => tradePostOf(world, player.id, r));
   setHtml(
     $('market-route'),
     both
-      ? `<span>Next visit:</span>${(['harbor', 'caravan'] as TradeRoute[])
-          .map((r) => `<button type="button" class="chip${player.route === r ? ' active' : ''}" data-route="${r}">${POST_NAMES[r]}</button>`)
-          .join('')}<small>A change applies from the next visit; the times stay.</small>`
+      ? TRADE_ROUTES.map((r) => {
+          const here = player.traders[r]?.docked ? ' <i class="tag">here</i>' : '';
+          return `<button type="button" class="chip${route === r ? ' active' : ''}" data-route="${r}">${POST_NAMES[r]}${here}</button>`;
+        }).join('')
       : '',
   );
   for (const row of $('market-goods').querySelectorAll<HTMLElement>('[data-r]')) {
@@ -163,14 +181,16 @@ function rulesFrom(player: Player, changed: Resource, moveUp: boolean): AutoSell
 
 /** Wires the market once: buy and sell buttons, and the auto-sell settings. */
 export function initMarket(
-  onTrade: (resource: Resource, amount: number) => void,
+  onTrade: (resource: Resource, amount: number, route: TradeRoute | undefined) => void,
   onAutoSell: (rules: AutoSell[]) => void,
-  onRoute: (route: TradeRoute) => void,
   player: () => Player | undefined,
+  rerender: () => void,
 ): void {
   $('market-route').addEventListener('click', (e) => {
     const route = (e.target as HTMLElement).closest<HTMLElement>('[data-route]')?.dataset.route as TradeRoute | undefined;
-    if (route) onRoute(route);
+    if (!route) return;
+    shown = route;
+    rerender();
   });
   const goods = $('market-goods');
   goods.addEventListener('click', (e) => {
@@ -178,7 +198,7 @@ export function initMarket(
     const r = target.closest<HTMLElement>('[data-r]')?.dataset.r as Resource | undefined;
     const amount = Number(target.closest<HTMLElement>('[data-trade]')?.dataset.trade);
     const me = player();
-    if (r && amount) onTrade(r, amount);
+    if (r && amount) onTrade(r, amount, rendered);
     else if (r && me && target.closest('[data-auto="up"]')) onAutoSell(rulesFrom(me, r, true));
   });
   goods.addEventListener('change', (e) => {

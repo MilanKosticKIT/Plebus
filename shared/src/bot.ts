@@ -36,6 +36,7 @@ import {
   marketInReach,
   marketReach,
   reforest,
+  TRADE_ROUTES,
   trade,
 } from './rules.ts';
 import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type Producer, type ProducerType, type Resource, type TechId, type World } from './types.ts';
@@ -441,14 +442,16 @@ const MONEY_KEPT = 3000;
  * workshops and upgrades compete for), up to the free storage.
  */
 function buyWithSpareMoney(world: World, player: Player): void {
-  const trader = player.trader;
-  if (!trader) return;
-  for (const resource of ['wood', 'boards', 'paper'] as const) {
-    const price = TRADE_GOODS[resource]?.buy;
-    if (!price) continue;
-    const room = storageCapacity(world, player.id) - player.stock[resource];
-    const amount = Math.min(trader.stock[resource] ?? 0, room, Math.floor((player.stock.money - MONEY_KEPT) / price));
-    if (amount > 0) trade(world, player.id, resource, amount);
+  for (const route of TRADE_ROUTES) {
+    const trader = player.traders[route];
+    if (!trader?.docked) continue;
+    for (const resource of ['wood', 'boards', 'paper'] as const) {
+      const price = TRADE_GOODS[resource]?.buy;
+      if (!price) continue;
+      const room = storageCapacity(world, player.id) - player.stock[resource];
+      const amount = Math.min(trader.stock[resource] ?? 0, room, Math.floor((player.stock.money - MONEY_KEPT) / price));
+      if (amount > 0) trade(world, player.id, resource, amount, route);
+    }
   }
 }
 
