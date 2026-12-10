@@ -1,0 +1,16 @@
+/* Plebus merge reports (#74); theme.css (infra/handbook templates/web-ui) comes first. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.tile { cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.tile:hover { border-color: var(--accent); }
+.tile h2 { font-size: 1.05rem; margin: 0; }
+.tile p { margin: 0; }
+.tile .thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--line); }
+.count { font-size: 0.8rem; }
+.detail { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); padding: 16px; }
+.detail::backdrop { background: rgba(0, 0, 0, 0.55); }
+.detail article { overflow-wrap: anywhere; }
+.detail article img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); margin: 8px 0; }
+.detail article code { font-size: 0.9em; }
+.detail .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.actions button { width: auto; margin: 0; }
