@@ -151,16 +151,24 @@ portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locall
 ### Versions and releases
 
 `package.json` holds the version (`x.y.z`), `CHANGELOG.md` a section `## x.y.z – date` for it (the node job
-checks that). To release, bump both in the merge request into `develop`; when that reaches `main` and prod
-runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the GitLab release with the
+checks that).
+
+Changelog entries are fragments (`ci/changelog.ts`): every merge request adds its own file
+`changelog/unreleased/<ticket>-<topic>.md` with a Markdown list (`- Fix (#71): …`) and leaves
+`CHANGELOG.md` alone, so merges into `develop` do not conflict there. The node job checks them
+(`ci/release.ts --check`). To release `x.y.0`, branch `release/x.y.0` from `develop` and run
+`node ci/changelog.ts release x.y.0`: it sets the version in `package.json` and `package-lock.json`, dates the
+`## x.y.0 – unreleased` section and moves the fragments into it. Merge that into `main`; a second branch
+`release/x.y.0-develop` with `node ci/changelog.ts next x.(y+1).0` on top brings it back to `develop`.
+When that reaches `main` and prod runs it, the `version` job (`ci/release.ts`) creates the tag `vx.y.z` and the GitLab release with the
 changelog section, the encyclopedia as a zip (the job's artifact, kept for good) and a link to it in the
 game. A merge into `main` without a new version releases nothing.
 
 Every merge into `develop` is a development version `<next>-dev.<pipeline>`, e.g. `1.5.0-dev.412`
 (`ci/version.ts`): `<next>` is the version of the first CHANGELOG section `## x.y.z – unreleased` (or the
 next patch version when there is none), `<pipeline>` the pipeline number. The game and the encyclopedia on
-dev show it, and the `version-dev` job tags it and creates a GitLab release with the unreleased section and
-the encyclopedia of that build. No release merge request is needed for that. Builds on `main` and in MRs
+dev show it, and the `version-dev` job tags it and creates a GitLab release with the unreleased section, the
+fragments and the encyclopedia of that build. No release merge request is needed for that. Builds on `main` and in MRs
 into `main` show `package.json`'s version; local builds `<next>-dev`.
 
 ### Balancing simulator

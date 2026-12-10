@@ -11,6 +11,7 @@
 // Every release gets its encyclopedia: copied into encyclopedia/, the job's artifact, and
 // linked from the release. Uses CI_JOB_TOKEN only.
 import { cpSync, readFileSync, rmSync } from 'node:fs';
+import { fragmentProblem, readFragments, sectionText, unreleasedNotes } from './changelog.ts';
 import { buildVersion } from './version.ts';
 
 const dev = process.argv.includes('--dev');
@@ -25,18 +26,18 @@ function fail(message: string): never {
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail(`package.json version ${version} is not x.y.z`);
 
 /** The text under "## <version>" in CHANGELOG.md, up to the next "## ". */
-function changelog(of: string, required: boolean): string {
-  const lines = readFileSync('CHANGELOG.md', 'utf8').split('\n');
-  const start = lines.findIndex((l) => l.startsWith(`## ${of} `) || l === `## ${of}`);
-  if (start < 0) return required ? fail(`CHANGELOG.md has no section "## ${of}"`) : '';
-  const end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
-  const text = lines.slice(start + 1, end < 0 ? undefined : end).join('\n').trim();
-  if (!text && required) fail(`CHANGELOG.md section ${of} is empty`);
+function changelog(of: string): string {
+  const text = sectionText(readFileSync('CHANGELOG.md', 'utf8'), of);
+  if (text === undefined) fail(`CHANGELOG.md has no section "## ${of}"`);
+  if (!text) fail(`CHANGELOG.md section ${of} is empty`);
   return text;
 }
 
 if (process.argv.includes('--check')) {
-  changelog(version, true);
+  changelog(version);
+  // Entries waiting for the next release (changelog/unreleased/, ci/changelog.ts).
+  const problems = readFragments().map(fragmentProblem).filter((p) => p !== undefined);
+  if (problems.length) fail(problems.join('\n'));
   console.log(`version ${version}: CHANGELOG.md ok; this build is ${build.label}`);
   process.exit(0);
 }
@@ -46,9 +47,9 @@ const label = dev ? build.label : version;
 const tag = `v${label}`;
 const notes = dev
   ? `Development build on the way to ${build.next} (after ${version}). Not a release: it shows what dev runs now.\n\n${
-      changelog(build.next, false) || '_No changelog entries yet._'
+      unreleasedNotes('.', build.next) || '_No changelog entries yet._'
     }`
-  : changelog(version, true);
+  : changelog(version);
 
 const env = (name: string) => process.env[name] ?? fail(`${name} is not set (runs in GitLab CI only)`);
 const api = env('CI_API_V4_URL');
