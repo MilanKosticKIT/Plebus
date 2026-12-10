@@ -44,7 +44,24 @@ import {
   type StartLevel,
   type TechId,
   type World,
+  type BotLevel,
+  RESOURCE_NAMES,
 } from '../../shared/src/index.ts';
+import { BOT_PROFILES, botTurn, createBot, type Bot } from '../../shared/src/bot.ts';
+
+/** Names for computer opponents (#19); the game's seed picks one. */
+export const BOT_NAMES: readonly string[] = [
+  'Count Ulrich',
+  'Lady Mathilde',
+  'Abbot Konrad',
+  'Baron Gottfried',
+  'Countess Adelheid',
+  'Margrave Otto',
+  'Lady Hildegard',
+  'Duke Heinrich',
+];
+const BOT_LEVEL_NAMES: Record<BotLevel, string> = { easy: 'easy', medium: 'medium', hard: 'hard' };
+export const BOT_LEVELS = Object.keys(BOT_LEVEL_NAMES) as BotLevel[];
 
 /** A saved game. The terrain is not stored: it is generated again from the settings. */
 export interface SaveData {
@@ -88,6 +105,8 @@ export class GameServer {
   /** Changes with every started or loaded game, so browsers notice the switch. */
   readonly gameId: string;
   private readonly tokens: Map<string, string>;
+  /** Computer opponents (#19): their memory and the game time of their next decision. Not saved: a loaded game makes them anew. */
+  private readonly bots = new Map<string, { bot: Bot; next: number }>();
 
   private constructor(world: World, tokens: Map<string, string>, gameId: string = randomUUID()) {
     this.world = world;
@@ -96,7 +115,49 @@ export class GameServer {
   }
 
   static create(settings: GameSettings): GameServer {
-    return new GameServer(createWorld(settings), new Map());
+    const game = new GameServer(createWorld(settings), new Map());
+    if (settings.bot) game.addBot(settings.bot);
+    return game;
+  }
+
+  /** Adds the computer opponent: a player like any other, with a name, the last free colour and no session. */
+  private addBot(level: BotLevel): void {
+    const { players, settings } = this.world;
+    const taken = new Set(players.map((p) => p.color));
+    const color = [...PLAYER_COLORS].reverse().find((c) => !taken.has(c)) ?? PLAYER_COLORS[0]!;
+    const name = `${BOT_NAMES[settings.seed % BOT_NAMES.length]} (bot, ${BOT_LEVEL_NAMES[level]})`;
+    addPlayer(this.world, `bot-${randomUUID()}`, name, color).bot = level;
+  }
+
+  /** Whether a computer opponent plays in this game. */
+  get hasBot(): boolean {
+    return this.world.players.some((p) => p.bot && !p.kicked);
+  }
+
+  /** Every computer opponent whose time has come decides, as often as game time allows. */
+  private runBots(): void {
+    // A computer opponent settles after the first person did, far from them.
+    const settled = this.world.players.some((p) => !p.bot && p.home);
+    for (const player of this.world.players) {
+      if (!player.bot || player.kicked) continue;
+      let entry = this.bots.get(player.id);
+      if (!entry) {
+        entry = { bot: createBot(player.id, player.bot), next: this.world.time };
+        this.bots.set(player.id, entry);
+      }
+      const { turnMs } = BOT_PROFILES[player.bot];
+      if (!settled && !player.home) {
+        entry.next = this.world.time;
+        player.botPlan = 'waiting for you to place your main base';
+        continue;
+      }
+      while (this.world.time >= entry.next) {
+        const did = botTurn(this.world, entry.bot);
+        const saving = entry.bot.waitingFor;
+        player.botPlan = did ?? (saving ? `saving up for ${RESOURCE_NAMES[saving].toLowerCase()}` : player.botPlan);
+        entry.next += turnMs;
+      }
+    }
   }
 
   /** Pass the saved gameId only to continue the same game; a loaded save is a new game for the browsers. */
@@ -200,6 +261,7 @@ export class GameServer {
   tick(dt: number): void {
     if (this.world.pausedBy !== undefined) return;
     advance(this.world, dt * this.world.speed);
+    this.runBots();
   }
 
   mapMessage(): ServerMessage {
@@ -247,6 +309,7 @@ function parseSettings(v: unknown): GameSettings | undefined {
   if (!isKey<MapType>(s.mapType, MAP_TYPES) || !isKey<MapSize>(s.mapSize, MAP_SIZES)) return undefined;
   if (!isKey<StartLevel>(s.start, START_AMOUNTS)) return undefined;
   if (!PEOPLE_GOALS.includes(s.peopleGoal as number) || !GOLD_GOALS.includes(s.goldGoal as number)) return undefined;
+  if (s.bot !== undefined && !BOT_LEVELS.includes(s.bot as BotLevel)) return undefined;
   return {
     seed: s.seed,
     mapType: s.mapType,
@@ -254,6 +317,7 @@ function parseSettings(v: unknown): GameSettings | undefined {
     start: s.start,
     peopleGoal: s.peopleGoal as number,
     goldGoal: s.goldGoal as number,
+    ...(BOT_LEVELS.includes(s.bot as BotLevel) ? { bot: s.bot as BotLevel } : {}),
   };
 }
 
