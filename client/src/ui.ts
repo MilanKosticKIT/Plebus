@@ -558,7 +558,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       ['Produces', `<span class="goods">${RESOURCE_ICONS.wood}</span> / ${per / 1000} s`],
       ['Forest in reach', `${reachableWood(world, b)} ${RESOURCE_ICONS.wood} to fell`],
       ['Mode', b.fullCut ? 'Full cut: fells cells bare' : `Sustainable: leaves ${SUSTAINABLE_WOOD_LEFT} wood per cell`],
-      ...(owner.research.includes('replanting') ? [['Replanting', b.autoPlant ? 'Automatic: plants clearings when nothing is left' : 'By hand'] as [string, string]] : []),
+      ...(owner.research.includes('replanting') ? [['Replanting', b.autoPlant ? 'Automatic: plants every bare clearing at once' : 'By hand'] as [string, string]] : []),
       ['Status', status],
     ];
   }

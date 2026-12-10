@@ -732,15 +732,18 @@ export function demolish(world: World, playerId: string, buildingId: number): Re
 
 /** The woodcutter fells in its reach, or gathers slowly without forest; it rests while planting. */
 /**
- * Replanting: a woodcutter with nothing left to fell plants the nearest clearing in its
- * reach, as a player would (1 wood, the woodcutter rests meanwhile).
+ * Replanting (#53): a woodcutter plants every cell in its reach that forest stood on and that
+ * it felled bare, as soon as it is bare, as a player would (1 wood, the woodcutter rests
+ * meanwhile). With nothing left to fell at all it also plants open meadow, nearest first.
  */
 function autoPlant(world: World, player: Player, producer: Producer): boolean {
   if (!producer.autoPlant || !player.research.includes('replanting')) return false;
-  if (nextTree(world, producer) !== undefined || !canAfford(player, PLANTING_COST)) return false;
-  const spot = workArea(world, producer)
-    .filter(({ cell }) => plantLock(world, cell) === undefined)
-    .sort((a, b) => a.dist - b.dist || a.cell - b.cell)[0];
+  if (!canAfford(player, PLANTING_COST)) return false;
+  const free = workArea(world, producer).filter(({ cell }) => plantLock(world, cell) === undefined);
+  // A bare clearing: forest stood there (the map's or grown), now without wood.
+  const cleared = free.filter(({ cell }) => world.tiles[cell] === 'forest' || world.forest[cell] !== undefined);
+  const candidates = cleared.length || nextTree(world, producer) !== undefined ? cleared : free;
+  const spot = candidates.sort((a, b) => a.dist - b.dist || a.cell - b.cell)[0];
   if (!spot) return false;
   pay(player, PLANTING_COST);
   plant(world, spot.cell, PLANTING_MS);

@@ -181,7 +181,7 @@ describe('woodcutter and forest', () => {
   });
 });
 
-describe('replanting (library 5)', () => {
+describe('replanting (library 3)', () => {
   it('needs the research', () => {
     const { world, player } = setup();
     build(world, 'p1', 'woodcutter', 2, 2);
@@ -211,6 +211,20 @@ describe('replanting (library 5)', () => {
     expect(planted[0]).not.toBe(cell(2, 0));
     advance(world, PLANTING_MS);
     expect(woodAt(world, planted[0]!)).toBe(4);
+  });
+
+  it('plants a felled cell as soon as it is bare, while other forest is still there (#53)', () => {
+    const { world, player, cell } = setup(['.ff.', '....', '....']);
+    build(world, 'p1', 'woodcutter', 0, 1);
+    player.research.push('replanting');
+    toggleAutoPlant(world, 'p1', 1);
+    toggleFullCut(world, 'p1', 1);
+    player.stock.wood = 0;
+    // Felling the nearer forest cell bare, then it is planted at once, not open meadow.
+    for (let i = 0; i < 200 && !(world.buildings[0] as Producer).plantingMs; i++) advance(world, 500);
+    const planted = Object.keys(world.forest).map(Number).filter((c) => world.forest[c]!.plantMs !== undefined);
+    expect(planted).toEqual([cell(1, 0)]);
+    expect(woodAt(world, cell(2, 0))).toBeGreaterThan(0);
   });
 
   it('does not plant when switched off, or without wood', () => {
