@@ -32,6 +32,13 @@ Balancing of the wood chain (#36).
   long cost rows in the build menu wrap instead of running past the card. The iron mine moved
   to the raw materials.
 
+- Bot fix: a market without a spot near its houses made the bot build another warehouse every
+  time (70+ per game since 1.3), which used up its wood. Now about 10.
+- Bot keeps room: while workshops or needs buildings are still missing, it keeps free spots for
+  them, builds no more copies (upgrades instead) once room runs low, and extends its territory
+  while a warehouse still fits. On a small island it no longer fills up before the glassworks.
+- Simulator: `DEBUG_NEEDS=1` also prints the buildings per type at the end of each game.
+
 
 ## 1.3.0 – 2026-12-08
 
