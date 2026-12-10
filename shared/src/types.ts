@@ -328,6 +328,14 @@ export interface GameSettings {
   bot?: BotLevel;
 }
 
+/** The NPC village (#24): real buildings owned by VILLAGE_ID, an area nobody else builds in. */
+export interface Village {
+  name: string;
+  /** Centre of its area, in cell units. */
+  x: number;
+  y: number;
+}
+
 /** Kinds of messages in the news center (#22); offers and quests cannot be switched off. */
 export type NewsKind = 'warning' | 'trader' | 'milestone' | 'offer' | 'quest';
 
@@ -386,6 +394,8 @@ export interface World {
   forest: Record<number, ForestCell>;
   /** Ore veins (#31): cell → iron left; an empty vein stays with 0. */
   ore?: Record<number, number>;
+  /** The NPC village (#24): where it stands; null when the map had no room for it. */
+  village?: Village | null;
   /** Deep mining (#61): how often each ore vein was dug deeper; veins never dug have no entry. */
   oreDigs?: Record<number, number>;
   /** Time since buildings last cost upkeep. */

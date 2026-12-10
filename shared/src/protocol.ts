@@ -1,4 +1,4 @@
-import type { AutoSell, Building, BuildingType, ForestCell, GameSettings, NewsKind, Player, Resource, Speed, TechId, Terrain, TradeRoute, Winner } from './types.ts';
+import type { AutoSell, Building, BuildingType, ForestCell, GameSettings, NewsKind, Player, Village, Resource, Speed, TechId, Terrain, TradeRoute, Winner } from './types.ts';
 
 /** What the load list shows about a saved game. */
 export interface SaveInfo {
@@ -87,7 +87,7 @@ export type ServerMessage =
    * The map of the game this connection looks at; sent when it starts looking at one.
    * gameId differs per game. tiles has one character per cell (see TERRAIN_CODES).
    */
-  | { t: 'map'; gameId: string; settings: GameSettings; width: number; height: number; tiles: string }
+  | { t: 'map'; gameId: string; settings: GameSettings; width: number; height: number; tiles: string; village?: Village | null }
   /** This connection looks at no game: it left, or (`closed`) someone ended the game. */
   | { t: 'noGame'; reason?: 'closed' }
   /** The running games; sent on connect and whenever a game starts, ends or gets a player. */

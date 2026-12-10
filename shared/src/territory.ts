@@ -11,6 +11,8 @@ import {
   SUSTAINABLE_WOOD_LEFT,
   TERRITORY_START_RADIUS,
   TERRITORY_WAREHOUSE_RADIUS,
+  VILLAGE_ID,
+  VILLAGE_RADIUS,
 } from './config.ts';
 import { woodAt } from './forest.ts';
 import { BUILDING_NAMES } from './names.ts';
@@ -45,7 +47,7 @@ export function territoryRadius(research: readonly TechId[], type: BuildingType)
 }
 
 export function territories(world: World): Map<string, Set<number>> {
-  const key = `${world.nextId}:${world.buildings.length}:${world.players
+  const key = `${world.village ? `${world.village.x},${world.village.y}` : ''}:${world.nextId}:${world.buildings.length}:${world.players
     .map((p) => `${p.id}@${p.home?.x},${p.home?.y}${p.research.includes('landSurvey') ? '+' : ''}`)
     .join('|')}`;
   const hit = cache.get(world);
@@ -63,6 +65,12 @@ export function territories(world: World): Map<string, Set<number>> {
     }
     areas.set(player.id, cells);
   }
+  // The NPC village's area (#24): nobody builds there.
+  if (world.village) {
+    const cells = new Set<number>();
+    circle(world, world.village.x, world.village.y, VILLAGE_RADIUS, cells);
+    areas.set(VILLAGE_ID, cells);
+  }
   cache.set(world, { key, areas });
   return areas;
 }
@@ -79,6 +87,7 @@ export function territoryLock(world: World, playerId: string, x: number, y: numb
       const cell = (y + dy) * world.width + x + dx;
       for (const [id, cells] of areas) {
         if (id === playerId || !cells.has(cell)) continue;
+        if (id === VILLAGE_ID) return `This land belongs to the village of ${world.village?.name ?? ''}`.trimEnd();
         const other = world.players.find((p) => p.id === id);
         return `This land belongs to ${other?.name ?? 'another player'}`;
       }

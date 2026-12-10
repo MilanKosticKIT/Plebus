@@ -21,6 +21,8 @@ import {
   type Result,
   type Terrain,
   meadowFullFor,
+  VILLAGE_COLOR,
+  VILLAGE_ID,
 } from '../../shared/src/index.ts';
 import { TILE, drawPlate, loadBuildingArt, loadTraderArt, type BuildingArt, type TraderArt } from './art.ts';
 import { PATCH_TINT, drawHaze, drawPatch, loadGroundArt, loadWildArt, placeWild, scatterPatches, type PatchKind, type WildArt } from './fields.ts';
@@ -254,7 +256,7 @@ export class Scene {
     const seen = new Set<number>();
     for (const b of buildings) {
       seen.add(b.id);
-      const color = colors.get(b.owner) ?? '#888888';
+      const color = colors.get(b.owner) ?? (b.owner === VILLAGE_ID ? VILLAGE_COLOR : '#888888');
       const key = `${b.type}|${color}`;
       const texture = this.buildingArt(b.type, b.level);
       let view = this.views.get(b.id);
@@ -625,7 +627,8 @@ export class Scene {
       if (!view) continue;
       view.bar.clear();
       view.status.clear();
-      if (b.type === 'warehouse' || b.type === 'library') continue;
+      // The NPC village (#24) stands still: no progress bars.
+      if (b.type === 'warehouse' || b.type === 'library' || b.owner === VILLAGE_ID) continue;
       let fraction: number;
       let color: number;
       if (b.type === 'house') {

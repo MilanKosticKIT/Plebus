@@ -59,6 +59,9 @@ import {
   type Speed,
   type TechId,
   type NewsKind,
+  VILLAGE_COLOR,
+  VILLAGE_ID,
+  isVillage,
   type Terrain,
   type World,
   meadowFullFor,
@@ -236,6 +239,7 @@ function hoverTip(): void {
   const b = buildingAt(world, x, y);
   const owner = b && world.players.find((p) => p.id === b.owner);
   if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
+  if (b && isVillage(b)) return showTip(`${BUILDING_NAMES[b.type]} · village of ${world.village?.name ?? ''}`, clientX, clientY);
   showTip(cellTip(x, y), clientX, clientY);
 }
 
@@ -351,7 +355,11 @@ function showTerritories(): void {
   if (key === territoryKey) return;
   territoryKey = key;
   scene.setTerritories(
-    [...areas].map(([id, cells]) => ({ cells, color: world.players.find((p) => p.id === id)?.color ?? '#ffffff', own: id === myId })),
+    [...areas].map(([id, cells]) => ({
+      cells,
+      color: id === VILLAGE_ID ? VILLAGE_COLOR : (world.players.find((p) => p.id === id)?.color ?? '#ffffff'),
+      own: id === myId,
+    })),
   );
 }
 
@@ -603,6 +611,7 @@ function onMessage(msg: ServerMessage): void {
         world.tiles = [...msg.tiles].map((c) => TERRAIN[c] ?? 'ocean');
         scene.setMap(world.width, world.height, world.tiles);
       }
+      world.village = msg.village;
       switchedByMe = false;
       // Also after a reconnect: the server forgot which player this connection was.
       if (wantGame) enterGame();

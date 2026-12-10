@@ -120,6 +120,9 @@ export const CHAPEL_RADIUS = 9;
  * outwards warehouse by warehouse. Radii in cells, measured from the building's centre.
  */
 export const TERRITORY_START_RADIUS = 12;
+/** The NPC village (#24): the owner of its buildings, and the cells around its centre that belong to it. */
+export const VILLAGE_ID = 'village';
+export const VILLAGE_RADIUS = 7;
 export const TERRITORY_WAREHOUSE_RADIUS = 8;
 /**
  * The main base (the free first warehouse) may only stand where its starting territory has
