@@ -7,6 +7,12 @@ download. Patch releases (`x.y.z`) are for fixes.
 
 ## 1.7.0 – unreleased
 
+- Pause (#49): player 1 pauses and resumes the game for everyone with the new button in the speed
+  bar or the space bar; while player 1 is not online, the next player online may. Game time stands
+  still, everybody can look around but not build, research or trade; the speed can still be set.
+  A band shows who paused, the list of running games marks paused games, and the pause survives a
+  server restart.
+
 ## 1.6.0 – 2026-12-10
 
 Painted wild patches with their own ground (#45), territories as a calm outline (#35) and

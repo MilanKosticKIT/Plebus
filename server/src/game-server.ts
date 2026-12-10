@@ -146,6 +146,8 @@ export class GameServer {
 
   /** Handles a player's in-game action. */
   handle(playerId: string, msg: GameAction): Result {
+    // While paused players may look around but not act; the speed may still be set (#49).
+    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed') return { ok: false, error: 'The game is paused' };
     switch (msg.t) {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
@@ -179,8 +181,15 @@ export class GameServer {
     }
   }
 
-  /** Advances the game by `dt` milliseconds of real time. */
+  /** Pauses the game (`by`: a player id or `admin`) or resumes it (`undefined`). */
+  setPaused(by: string | undefined): void {
+    if (by === undefined) delete this.world.pausedBy;
+    else this.world.pausedBy = by;
+  }
+
+  /** Advances the game by `dt` milliseconds of real time; a paused game stands still. */
   tick(dt: number): void {
+    if (this.world.pausedBy !== undefined) return;
     advance(this.world, dt * this.world.speed);
   }
 
@@ -189,9 +198,10 @@ export class GameServer {
     return { t: 'map', gameId: this.gameId, settings, width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join('') };
   }
 
-  stateMessage(): ServerMessage {
-    const { time, speed, players, buildings, winner, forest, ore, upkeepMs } = this.world;
-    return { t: 'state', time, speed, players, buildings, winner, forest, ore, upkeepMs };
+  /** `host`: the player who may pause and resume (the lobby knows who is online). */
+  stateMessage(host?: string): ServerMessage {
+    const { time, speed, players, buildings, winner, forest, ore, upkeepMs, pausedBy } = this.world;
+    return { t: 'state', time, speed, players, buildings, winner, forest, ore, upkeepMs, pausedBy, host };
   }
 }
 
@@ -271,6 +281,8 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
       return isKey<Resource>(m.resource, EMPTY_STOCK) && m.resource !== 'money' && isAmount(m.amount)
         ? { t: 'setReserve', resource: m.resource, amount: m.amount }
         : undefined;
+    case 'pauseGame':
+      return typeof m.paused === 'boolean' ? { t: 'pauseGame', paused: m.paused } : undefined;
     case 'setSpeed':
       return SPEEDS.includes(m.speed as Speed) ? { t: 'setSpeed', speed: m.speed as Speed } : undefined;
     case 'research':

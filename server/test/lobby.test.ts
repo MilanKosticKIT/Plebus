@@ -174,4 +174,64 @@ describe('Lobby', () => {
     restarted.handle(back, { t: 'resume', token: a.token });
     expect(back.last('welcome')).toBeDefined();
   });
+
+  describe('pause (#49)', () => {
+    function twoPlayers() {
+      const { lobby, running } = setup();
+      const ann = browser(lobby);
+      const { id } = startAndJoin(lobby, ann, 'Ann', RED);
+      const bob = browser(lobby);
+      lobby.handle(bob, { t: 'watch', id });
+      lobby.handle(bob, { t: 'join', name: 'Bob', color: BLUE });
+      return { lobby, running, ann, bob, id, game: lobby.games.get(id)! };
+    }
+
+    it('lets player 1 pause: time stands still, nobody can act, the speed can still change', () => {
+      const { lobby, ann, bob, id, game } = twoPlayers();
+      lobby.tick(1000);
+      const before = game.world.time;
+      lobby.handle(ann, { t: 'pauseGame', paused: true });
+      const state = bob.last('state')!;
+      expect(state.pausedBy).toBe(game.world.players[0]!.id);
+      expect(state.host).toBe(game.world.players[0]!.id);
+      expect(bob.last('games')!.games.find((g) => g.id === id)!.paused).toBe(true);
+      lobby.tick(5000);
+      expect(game.world.time).toBe(before);
+
+      const errors = bob.messages.length;
+      lobby.handle(bob, { t: 'build', type: 'woodcutter', x: 1, y: 1 });
+      expect(bob.messages.slice(errors).find((m) => m.t === 'error')).toEqual({ t: 'error', message: 'The game is paused' });
+      lobby.handle(bob, { t: 'setSpeed', speed: 2 });
+      expect(game.world.speed).toBe(2);
+
+      lobby.handle(ann, { t: 'pauseGame', paused: false });
+      lobby.tick(1000);
+      expect(game.world.pausedBy).toBeUndefined();
+      expect(game.world.time).toBeGreaterThan(before);
+    });
+
+    it('lets only the host pause; while player 1 is away the next player online is host', () => {
+      const { lobby, ann, bob, game } = twoPlayers();
+      lobby.handle(bob, { t: 'pauseGame', paused: true });
+      expect(bob.last('error')!.message).toBe('Only Ann can pause or resume the game');
+      expect(game.world.pausedBy).toBeUndefined();
+
+      lobby.disconnect(ann);
+      expect(lobby.host(game)).toBe(game.world.players[1]!.id);
+      lobby.handle(bob, { t: 'pauseGame', paused: true });
+      expect(game.world.pausedBy).toBe(game.world.players[1]!.id);
+    });
+
+    it('keeps the pause across a restart', () => {
+      const { lobby, running, ann, id } = twoPlayers();
+      lobby.handle(ann, { t: 'pauseGame', paused: true });
+      const restarted = new Lobby(running, setup().saves, () => {});
+      restarted.restore();
+      const game = restarted.games.get(id)!;
+      const time = game.world.time;
+      restarted.tick(5000);
+      expect(game.world.pausedBy).toBeDefined();
+      expect(game.world.time).toBe(time);
+    });
+  });
 });

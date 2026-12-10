@@ -118,6 +118,10 @@ const world: World = {
 };
 /** The game this tab looks at, if any. */
 let gameId: string | undefined;
+/** The player who may pause and resume (#49): player 1, or the next one online. */
+let host: string | undefined;
+/** Game time runs this many times faster than real time; 0 while paused. */
+const pace = () => (world.pausedBy === undefined ? world.speed : 0);
 /** Every running game on the server, for the main menu. */
 let games: GameInfo[] = [];
 let receivedAt = performance.now();
@@ -468,7 +472,7 @@ function renderMain(): void {
             (g) => `
               <button type="button" data-game="${escapeHtml(g.id)}">
                 <b>${g.players.length ? `${g.players.length} player${g.players.length === 1 ? '' : 's'}` : 'No players yet'}</b>
-                <span class="date">played ${formatPlayTime(g.time)}</span>
+                <span class="date">${g.paused ? 'paused · ' : ''}played ${formatPlayTime(g.time)}</span>
                 <span class="meta">${describeGame(g.settings, g.players)}</span>
               </button>`,
           )
@@ -545,6 +549,7 @@ function render(): void {
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
   }
+  renderPause();
   renderStatsView();
   renderBook();
   const b = selected();
@@ -592,13 +597,15 @@ function onMessage(msg: ServerMessage): void {
       world.forest = msg.forest ?? {};
       world.ore = msg.ore ?? {};
       world.upkeepMs = msg.upkeepMs;
+      world.pausedBy = msg.pausedBy;
+      host = msg.host;
       nerdMessage(lastMessageSize);
       scene.setForest(world.forest);
       scene.setOre(world.ore);
       receivedAt = performance.now();
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);
-      scene.setState(world.players, world.buildings, world.speed);
+      scene.setState(world.players, world.buildings, pace());
       showTerritories();
       suggestMainBase();
       scene.refreshGhost();
@@ -959,9 +966,41 @@ $('zoom').addEventListener('click', (e) => {
 });
 
 $('speed').addEventListener('click', (e) => {
-  const speed = Number((e.target as HTMLElement).closest<HTMLElement>('[data-speed]')?.dataset.speed);
+  const target = e.target as HTMLElement;
+  if (target.closest('[data-pause]')) return togglePause();
+  const speed = Number(target.closest<HTMLElement>('[data-speed]')?.dataset.speed);
   if (speed) conn.send({ t: 'setSpeed', speed: speed as Speed });
 });
+
+// --- Pause (#49): the host stops the game for everyone ------------------------------
+
+const nameOf = (id: string | undefined) => world.players.find((p) => p.id === id)?.name;
+
+function togglePause(): void {
+  if (!myId) return;
+  const paused = world.pausedBy !== undefined;
+  if (host !== myId) return toast(`Only ${nameOf(host) ?? 'the host'} can ${paused ? 'resume' : 'pause'} the game`, 'info');
+  conn.send({ t: 'pauseGame', paused: !paused });
+}
+
+function renderPause(): void {
+  const paused = world.pausedBy !== undefined;
+  const isHost = host !== undefined && host === myId;
+  const speed = $('speed');
+  speed.classList.toggle('paused', paused);
+  const button = speed.querySelector<HTMLElement>('[data-pause]')!;
+  const verb = paused ? 'Resume' : 'Pause';
+  button.setAttribute('aria-label', verb);
+  button.setAttribute('aria-disabled', String(!isHost));
+  button.title = isHost ? `${verb} (Space)` : `Only ${nameOf(host) ?? 'the host'} can ${verb.toLowerCase()} the game`;
+  const banner = $('paused');
+  banner.hidden = !paused;
+  if (!paused) return;
+  const by = world.pausedBy === 'admin' ? 'the server admin' : world.pausedBy === myId ? 'you' : nameOf(world.pausedBy) ?? 'the host';
+  const hint = isHost ? 'Space to resume' : 'look around, plan';
+  setHtml(banner, `Paused by ${escapeHtml(by)} <span class="dim">· ${hint}</span>`);
+  banner.style.top = `${$('top').getBoundingClientRect().bottom + 10}px`;
+}
 
 function openMenu(): void {
   setPlacing(null);
@@ -1060,6 +1099,10 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'u' || e.key === 'U') act('upgrade');
   else if (e.key === 'p' || e.key === 'P') act('toggle');
   else if (e.key === 'Delete') act('demolish');
+  else if (e.key === ' ') {
+    e.preventDefault();
+    togglePause();
+  }
   else if (e.key === '+' || e.key === '=') scene.zoomBy(ZOOM_STEP);
   else if (e.key === '-') scene.zoomBy(1 / ZOOM_STEP);
   else if (e.key === 'h' || e.key === 'H') centerOnMine();
@@ -1069,7 +1112,7 @@ $('menu-nerd').addEventListener('click', () => setNerd(!isNerd()));
 setNerd(isNerd());
 
 function frame(): void {
-  tickPanel(selected(), me()?.trader, (performance.now() - receivedAt) * world.speed);
+  tickPanel(selected(), me()?.trader, (performance.now() - receivedAt) * pace());
   nerdFrame();
   if (screen === 'game') renderNerd({ world, player: me(), hover: hoverCell, selected: selected() });
   requestAnimationFrame(frame);

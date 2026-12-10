@@ -335,6 +335,8 @@ export interface World {
   ore?: Record<number, number>;
   /** Time since buildings last cost upkeep. */
   upkeepMs?: number;
+  /** Who paused the game (#49): a player id, or `admin`. Game time stands still while set. */
+  pausedBy?: string;
 }
 
 export type Result = { ok: true } | { ok: false; error: string };

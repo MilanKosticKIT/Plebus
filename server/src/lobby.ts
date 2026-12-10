@@ -66,8 +66,14 @@ export class Lobby {
   list(): GameInfo[] {
     return [...this.games.values()]
       .map((game) => {
-        const { settings, players, time } = game.world;
-        return { id: game.gameId, settings, time, players: players.map(({ name, color }) => ({ name, color })) };
+        const { settings, players, time, pausedBy } = game.world;
+        return {
+          id: game.gameId,
+          settings,
+          time,
+          players: players.map(({ name, color }) => ({ name, color })),
+          paused: pausedBy !== undefined,
+        };
       })
       .sort((a, b) => b.time - a.time);
   }
@@ -91,11 +97,24 @@ export class Lobby {
     for (const [client, seat] of this.seats) if (seat.gameId === gameId) client.send(msg);
   }
 
+  /**
+   * Who may pause and resume the game (#49): player 1, or while they are not connected the
+   * next player in joining order who is, so a game never stays stuck in a pause.
+   */
+  host(game: GameServer): string | undefined {
+    const online = new Set([...this.seats.values()].filter((s) => s.gameId === game.gameId).map((s) => s.playerId));
+    return game.world.players.find((p) => online.has(p.id))?.id;
+  }
+
+  private state(game: GameServer): ServerMessage {
+    return game.stateMessage(this.host(game));
+  }
+
   /** Puts the connection in front of a game: it gets the map and the state, and has no player yet. */
   private watch(client: Client, game: GameServer): void {
     this.seats.set(client, { gameId: game.gameId });
     client.send(game.mapMessage());
-    client.send(game.stateMessage());
+    client.send(this.state(game));
   }
 
   /** Starts a game next to the others; the connection that started it looks at it. */
@@ -181,16 +200,17 @@ export class Lobby {
         if ('error' in joined) return error(joined.error);
         this.seats.set(client, { gameId: game.gameId, playerId: joined.playerId });
         client.send({ t: 'welcome', ...joined });
-        this.toGame(game.gameId, game.stateMessage());
+        this.toGame(game.gameId, this.state(game));
         this.broadcastGames();
         return;
       }
     }
 
     if (!seat.playerId) return error('Join the game first');
+    if (msg.t === 'pauseGame') return this.pause(game, seat.playerId, msg.paused, error);
     const result = game.handle(seat.playerId, msg as GameAction);
     if (!result.ok) return error(result.error);
-    this.toGame(game.gameId, game.stateMessage());
+    this.toGame(game.gameId, this.state(game));
   }
 
   /** Advances every game by `dt` ms of real time and sends each its state; closes games left empty. */
@@ -198,13 +218,26 @@ export class Lobby {
     const watched = new Set([...this.seats.values()].map((s) => s.gameId));
     for (const game of [...this.games.values()]) {
       game.tick(dt);
-      this.toGame(game.gameId, game.stateMessage());
+      this.toGame(game.gameId, this.state(game));
       if (game.world.players.length > 0 || watched.has(game.gameId)) {
         this.emptySince.delete(game.gameId);
       } else if (now - (this.emptySince.get(game.gameId) ?? (this.emptySince.set(game.gameId, now), now)) >= EMPTY_GAME_MS) {
         this.close(game.gameId);
       }
     }
+  }
+
+  /** A player pauses or resumes their game; only the host may (#49). */
+  private pause(game: GameServer, playerId: string, paused: boolean, error: (message: string) => void): void {
+    const host = this.host(game);
+    const name = (id: string | undefined) => game.world.players.find((p) => p.id === id)?.name ?? 'the host';
+    if (playerId !== host) return error(`Only ${name(host)} can pause or resume the game`);
+    if ((game.world.pausedBy !== undefined) === paused) return;
+    game.setPaused(paused ? playerId : undefined);
+    this.log(`Game ${game.gameId} ${paused ? 'paused' : 'resumed'} by ${name(playerId)}`);
+    this.saveGame(game);
+    this.toGame(game.gameId, this.state(game));
+    this.broadcastGames();
   }
 
   private saveGame(game: GameServer): void {
