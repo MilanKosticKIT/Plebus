@@ -112,6 +112,8 @@ export interface Bot {
   noSpotWarehouses?: number;
   /** Game time when noSpot was last cleared. */
   noSpotAt?: number;
+  /** Fewer than KEEP_FREE_SPOTS free spots in the territory: no more copies, upgrades instead. */
+  lowRoom?: boolean;
   /** The good the bot saved up for in its last turn, if it waited. */
   waitingFor?: Resource;
   /** Turns in a row the bot has been saving up for each good. */
@@ -184,11 +186,15 @@ function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: R
     bot.noSpotWarehouses = warehouses;
     bot.noSpotAt = world.time;
   }
+  // Room for every workshop and needs building it has not built yet, researched or not.
+  const keep = Math.max(KEEP_FREE_SPOTS, [...WORKSHOPS, ...Object.values(NEEDS_BUILDINGS).flat()].filter((t) => !own(world, player, t).length).length + 2);
+  bot.lowRoom = freeSpots(world, bot.playerId, keep) < keep;
   const list = wishes(world, player, econ);
   // No room left in the territory for something it wants: a warehouse at the edge, first.
   // A market or chapel without a spot lacks one near the houses, not land: more territory
   // does not help (before, every failed try built another warehouse, 70+ per game).
-  const cramped = [...bot.noSpot].some((t) => !['harbor', 'caravan', 'warehouse', 'market', 'chapel'].includes(t));
+  // Running out of room counts as cramped too: grow the territory while a warehouse still fits.
+  const cramped = bot.lowRoom || [...bot.noSpot].some((t) => !['harbor', 'caravan', 'warehouse', 'market', 'chapel'].includes(t));
   if (cramped && !bot.noSpot.has('warehouse')) list.splice(Math.min(list.length, firstWishes(list)), 0, { kind: 'build', type: 'warehouse', why: 'territory' });
   bot.reserve = libraryReserve(world, player);
   // Saving up for too long: make more of that good, right after the town's basics.
@@ -383,7 +389,9 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
       },
     });
   }
-  if (!buildLock(world, player, wish.type) && !bot.noSpot.has(wish.type)) {
+  // Little room left: copies only as upgrades; the first of a type is still built (#36).
+  const copy = own(world, player, wish.type).length > 0;
+  if (!buildLock(world, player, wish.type) && !bot.noSpot.has(wish.type) && !(copy && bot.lowRoom && wish.type !== 'warehouse')) {
     const cost = costFor(wish.type, 1);
     options.push({
       cost,
@@ -480,6 +488,26 @@ function spotsAround(world: World, bot: Bot): [number, number][] {
   const d = ([x, y]: [number, number]) => Math.hypot(x - hx, y - hy);
   spots.sort((a, b) => d(a) - d(b) || a[1] - b[1] || a[0] - b[0]);
   return (bot.spots = spots);
+}
+
+/** Free spots the bot keeps at least, more while workshops are still missing (a full island, #36). */
+const KEEP_FREE_SPOTS = 4;
+
+/** Free 2 × 2 spots wholly inside the player's territory, not overlapping, counted up to `enough`. */
+function freeSpots(world: World, playerId: string, enough: number): number {
+  const land = territories(world).get(playerId);
+  if (!land) return 0;
+  const taken = new Set<number>();
+  const w = world.width;
+  let n = 0;
+  for (const cell of [...land].sort((a, b) => a - b)) {
+    const cells = [cell, cell + 1, cell + w, cell + w + 1];
+    if (cells.some((c) => taken.has(c) || !land.has(c))) continue;
+    if (!checkPlacement(world, 'house', cell % w, Math.floor(cell / w)).ok) continue;
+    for (const c of cells) taken.add(c);
+    if (++n >= enough) break;
+  }
+  return n;
 }
 
 /** How often the bot looks again for room for buildings it found none for. */
