@@ -5,7 +5,10 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
-## 1.5.0 – unreleased
+## 1.5.0 – 2026-12-10
+
+Several games at once (#43), a version of its own for every merge into develop (#44) and wild
+patches on the meadow (#45).
 
 - Several games at once: starting or loading a game no longer ends the running one. The main menu
   lists every running game (players, map, play time) and anyone can watch and join any of them.
