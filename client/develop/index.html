@@ -22,7 +22,15 @@
       <section data-tab="gelesen" hidden><div id="read" class="tiles"></div></section>
     </main>
     <dialog id="detail" class="detail">
-      <article id="detail-body"></article>
+      <div class="detail-scroll">
+        <article id="detail-body"></article>
+        <section class="comments">
+          <h3>Kommentare</h3>
+          <ol id="comments" class="thread"></ol>
+          <textarea id="comment-text" rows="3" maxlength="4000" placeholder="Dein Kommentar an Claude …"></textarea>
+          <div class="comment-actions"><button type="button" id="comment-send">Senden</button></div>
+        </section>
+      </div>
       <div class="actions">
         <button type="button" id="detail-read">Gelesen</button>
         <button type="button" id="detail-close" class="secondary">Schliessen</button>

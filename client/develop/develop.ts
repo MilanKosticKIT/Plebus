@@ -12,6 +12,7 @@ interface Report {
   mergedAt: string;
   images: string[];
   readAt?: string;
+  comments?: { at: string; by: 'milan' | 'claude'; text: string }[];
 }
 
 const GITLAB = 'https://git.milan-kostic.ch/misc/plebus/-/';
@@ -75,9 +76,13 @@ const date = (iso: string) => new Date(iso).toLocaleString('de-CH', { day: '2-di
 
 function tile(r: Report): string {
   const tickets = (r.tickets ?? []).map((t) => `<span class="badge">#${t}</span>`).join('');
+  const last = r.comments?.at(-1);
+  const talk = last
+    ? `<span class="badge ${last.by === 'claude' ? 'ok' : 'warn'}">💬 ${r.comments!.length}${last.by === 'milan' ? ' · wartet auf Claude' : ' · Antwort da'}</span>`
+    : '';
   const thumb = r.images[0] ? `<img class="thumb" src="${imageUrl(r)(r.images[0])}" alt="" loading="lazy" />` : '';
   return `<section class="card tile${r.readAt ? '' : ' on'}" data-report="${esc(r.id)}" tabindex="0" role="button">
-    <div class="card-head"><h2>${esc(r.title)}</h2><span class="badges">${r.mr ? `<span class="badge info">!${r.mr}</span>` : ''}${tickets}</span></div>
+    <div class="card-head"><h2>${esc(r.title)}</h2><span class="badges">${r.mr ? `<span class="badge info">!${r.mr}</span>` : ''}${tickets}${talk}</span></div>
     ${thumb}
     <p>${inline(r.summary)}</p>
     <span class="muted small">gemergt ${date(r.mergedAt)}${r.readAt ? ` · gelesen ${date(r.readAt)}` : ''}</span>
@@ -117,9 +122,37 @@ function show(r: Report): void {
     <p class="muted small">gemergt ${date(r.mergedAt)}${links ? ` · ${links}` : ''}</p>
     ${markdown(r.body, imageUrl(r))}
     ${rest.length ? `<div class="gallery">${rest.map((i) => `<a href="${imageUrl(r)(i)}" target="_blank" rel="noopener"><img src="${imageUrl(r)(i)}" alt="" loading="lazy" /></a>`).join('')}</div>` : ''}`;
+  renderComments(r);
   $('detail-read').textContent = r.readAt ? 'Wieder als neu' : 'Gelesen';
-  ($('detail') as HTMLDialogElement).showModal();
+  const dialog = $('detail') as HTMLDialogElement;
+  if (!dialog.open) {
+    dialog.showModal();
+    dialog.querySelector('.detail-scroll')!.scrollTop = 0;
+  }
 }
+
+function renderComments(r: Report): void {
+  $('comments').innerHTML = (r.comments ?? [])
+    .map((c) => `<li class="${c.by}"><span class="who">${c.by === 'claude' ? 'Claude' : 'Du'} · ${date(c.at)}</span><p>${esc(c.text)}</p></li>`)
+    .join('');
+}
+
+$('comment-send').addEventListener('click', async () => {
+  const box = $('comment-text') as HTMLTextAreaElement;
+  if (!open || !box.value.trim()) return;
+  const res = await fetch(`/api/reports/${open.id}/comments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Plebus-Admin': '1' },
+    body: JSON.stringify({ text: box.value, by: 'milan' }),
+  });
+  const data = (await res.json().catch(() => ({}))) as Report & { error?: string };
+  if (!res.ok) return problem(data.error ?? `Fehler ${res.status}`);
+  problem(null);
+  box.value = '';
+  open = data;
+  renderComments(data);
+  await load();
+});
 
 document.addEventListener('click', (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>('[data-report]')?.dataset.report;

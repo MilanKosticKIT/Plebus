@@ -6,7 +6,21 @@
 .tile p { margin: 0; }
 .tile .thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--line); }
 .count { font-size: 0.8rem; }
-.detail { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); padding: 16px; }
+/* The open report scrolls by itself; the page behind it stands still (#75). */
+.detail { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); padding: 16px; overflow: hidden; overscroll-behavior: contain; }
+.detail[open] { display: flex; flex-direction: column; }
+.detail-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+body:has(.detail[open]) { overflow: hidden; }
+.comments { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 8px; }
+.comments h3 { font-size: 1rem; margin: 8px 0; }
+.thread { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.thread li { border-radius: 10px; padding: 8px 12px; background: var(--bg); }
+.thread li.claude { border-left: 3px solid var(--accent); }
+.thread li .who { display: block; font-size: 0.8rem; color: var(--muted); }
+.thread li p { margin: 2px 0 0; white-space: pre-wrap; }
+.comments textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; }
+.comment-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.comment-actions button { width: auto; margin: 0; }
 .detail::backdrop { background: rgba(0, 0, 0, 0.55); }
 .detail article { overflow-wrap: anywhere; }
 .detail article img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); margin: 8px 0; }
