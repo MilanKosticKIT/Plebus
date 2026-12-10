@@ -2654,3 +2654,25 @@ button.primary-action {
 body:has(.overlay:not([hidden])) .paused-banner {
   display: none;
 }
+
+/* The NPC village's trader in the market (#24) */
+.village-market {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.rep-bar {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.rep-bar i {
+  display: block;
+  height: 100%;
+  background: #c9b48a;
+}

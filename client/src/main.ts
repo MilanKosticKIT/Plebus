@@ -72,6 +72,7 @@ import { initMarket, renderMarket, showPost } from './market.ts';
 import { Connection, sessions } from './net.ts';
 import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
 import { renderBell, renderNews, resetNewsToasts, toastNew } from './news.ts';
+import { initVillageMarket, renderVillageMarket } from './village-market.ts';
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
 import {
@@ -873,6 +874,7 @@ function act(action: PanelAction): void {
     return;
   }
   demolishArmedUntil = 0;
+  if (action === 'upgradeFree') return conn.send({ t: 'upgrade', id: b.id, free: true });
   conn.send({ t: action, id: b.id });
 }
 
@@ -924,6 +926,7 @@ function renderBook(): void {
   if (book === 'research') return renderResearch(world, player, libraryOf(world, player.id), bookIcons);
   if (!harborOf(world, player.id) && !caravanOf(world, player.id)) return closeBook();
   renderMarket(world, player, storageCapacity(world, player.id));
+  renderVillageMarket(world, player, storageCapacity(world, player.id));
 }
 
 initResearch(
@@ -940,6 +943,7 @@ initMarket(
   me,
   renderBook,
 );
+initVillageMarket((resource, amount) => conn.send({ t: 'villageTrade', resource, amount }));
 $('stats-reserves').addEventListener('change', (e) => {
   const input = (e.target as HTMLElement).closest<HTMLInputElement>('[data-reserve]');
   if (!input) return;
