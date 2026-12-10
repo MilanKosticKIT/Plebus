@@ -16,7 +16,7 @@ import {
   MEADOW_FULL,
 } from './config.ts';
 import { economy, type Economy } from './economy.ts';
-import { meadowForecast, plantLock, reachableWood, usesMeadow, woodAt, workArea } from './forest.ts';
+import { meadowFactor, meadowForecast, plantLock, reachableWood, usesMeadow, woodAt, workArea } from './forest.ts';
 import { startCheck, suggestStart, territories, territoryGainCells, territoryLock } from './territory.ts';
 import {
   build,
@@ -234,7 +234,8 @@ const firstWishes = (list: Wish[]) => list.filter((w) => w.kind === 'build' && w
 function capacityOf(world: World, player: Player, type: ProducerType): number {
   return world.buildings
     .filter((b) => b.owner === player.id && b.type === type && !('paused' in b && b.paused))
-    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount, 0);
+    // Orchards and sheep farms only as fast as their meadow allows (#42).
+    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount * ('meadow' in b && b.meadow !== undefined ? meadowFactor(b.meadow) : 1), 0);
 }
 
 const own = (world: World, player: Player, type: BuildingType) =>
