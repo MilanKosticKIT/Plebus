@@ -135,6 +135,14 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 | Image | `$CI_REGISTRY_IMAGE:<commit>`, built with BuildKit from the node job's `client/dist` |
 | Backups | same volume, `backups/`, before every start of the pod, the last 20 |
 | Health | `/api/health` |
+| Admin | `/admin/` and `/api/admin/…`: LAN and VPN only, refused through Cloudflare; `PLEBUS_ADMIN=off` switches it off |
+
+The admin view (#50) lists every running game with its players (online, offline, removed) and viewers;
+it pauses and resumes games (players cannot resume an admin pause), sets the speed, removes players
+(their session ends, their buildings stay), saves and ends games, and loads and deletes saves. There is
+no password: requests through the Cloudflare tunnel always carry Cloudflare's headers (`CF-Ray`,
+`CF-Connecting-IP`), and the server refuses those (`server/src/admin.ts`). Writes need the header
+`X-Plebus-Admin: 1`. The MCP server (#48) is to use the same API.
 
 `ui-test` drives the built image in real browser engines (`tests/ui.sh`, about 1.5 min): iPhone 17 Pro Max
 portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locally:

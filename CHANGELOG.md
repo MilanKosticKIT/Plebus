@@ -19,6 +19,10 @@ download. Patch releases (`x.y.z`) are for fixes.
   up to 255 and 165). Saves keep their trader at its post; the other post gets one of its own.
 - The trade log says how long ago each trade was, in game time ("5 min ago"), instead of the game
   time since the start (#56).
+- Admin view (#50) at `/admin/`, only from the LAN or VPN (refused through Cloudflare): every
+  running game with players, who is online and who watches; pause and resume (players cannot resume
+  an admin pause), speed, save, end; remove players (session ends, buildings stay); load and delete
+  saves. Behind it a JSON API `/api/admin/…` for the coming MCP server (#48).
 
 ## 1.6.1 – 2026-12-10
 

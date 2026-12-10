@@ -142,6 +142,15 @@ export class GameServer {
     return this.tokens.get(token);
   }
 
+  /** Ends every session of the player (#50); the player and their buildings stay in the game. */
+  kick(playerId: string): boolean {
+    const player = this.world.players.find((p) => p.id === playerId);
+    if (!player) return false;
+    for (const [token, id] of this.tokens) if (id === playerId) this.tokens.delete(token);
+    player.kicked = true;
+    return true;
+  }
+
   /** Handles a player's in-game action. */
   handle(playerId: string, msg: GameAction): Result {
     // While paused players may look around but not act; the speed may still be set (#49).

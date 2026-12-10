@@ -274,6 +274,8 @@ export interface Player {
   research: TechId[];
   /** Highest library level this player ever had; sets the level limit of ordinary buildings. */
   libraryLevel: number;
+  /** The server admin removed the player (#50): no session any more; the buildings stay. */
+  kicked?: boolean;
   /** Set once the player first had enough residents for a library. */
   libraryOpen: boolean;
   /** Goods the harbor sells by itself when the trader arrives, in this order. */
