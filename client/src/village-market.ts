@@ -13,6 +13,7 @@ import {
 } from '../../shared/src/index.ts';
 import { RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 import { setHtml } from './ui.ts';
+import { uiIcon } from './ui-art.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const STEPS = [1, 10];
@@ -41,11 +42,11 @@ export function renderVillageMarket(world: World, player: Player, capacity: numb
   const bonus = Math.round(REPUTATION_PRICE_BONUS * 100 * (Math.min(rep, REPUTATION_MAX) / REPUTATION_MAX));
   const builder =
     player.masterBuilder === 'ready'
-      ? ' · <span class="status-good">master builder ready: “Upgrade free” in a building’s panel</span>'
+      ? ` · <span class="status-good">${uiIcon('masterBuilder')} master builder ready: “Upgrade free” in a building’s panel</span>`
       : player.masterBuilder === 'used'
         ? ' · master builder came'
         : '';
-  setHtml($('village-title'), `Trader of ${world.village.name}`);
+  setHtml($('village-title'), `${uiIcon('village')} Trader of ${world.village.name}`);
   setHtml(
     $('village-status'),
     `${
@@ -54,7 +55,7 @@ export function renderVillageMarket(world: World, player: Player, capacity: numb
         : trader.docked
           ? `<span class="status-good">Here</span>, leaves in ${Math.ceil(trader.timerMs / 1000)} s · buys for <b>${trader.budget}</b> ${RESOURCE_ICONS.money} more`
           : `Arrives in ${Math.ceil(trader.timerMs / 1000)} s`
-    }<br>Reputation <b>${Math.floor(rep)}</b> / ${REPUTATION_MAX}${bonus ? ` · prices ${bonus} % better` : ''}${builder}
+    }<br>${uiIcon('reputation')} Reputation <b>${Math.floor(rep)}</b> / ${REPUTATION_MAX}${bonus ? ` · prices ${bonus} % better` : ''}${builder}
     <span class="rep-bar"><i style="width:${Math.min(100, rep)}%"></i></span>`,
   );
   const docked = trader?.docked === true;

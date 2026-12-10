@@ -10,7 +10,7 @@ puts them into `client/src/assets/` and wires them up.
 1. Start every request with [MASTER_PROMPT.md](MASTER_PROMPT.md): the look of the whole game.
 2. Add the prompt of the area: [buildings](areas/buildings.md), [goods](areas/goods.md),
    [animals and wild patches](areas/animals.md), [ground and terrain](areas/ground.md),
-   [research](areas/research.md).
+   [research](areas/research.md), [interface icons](areas/ui.md).
 3. Add the rows of the requirements table you want painted (file, grid, what is in each cell).
 4. Hand the result back as PNG with real transparency (no checkerboard), named like the table's
    file but ending in `.png`. The repository keeps WebP; converting is part of wiring it up.

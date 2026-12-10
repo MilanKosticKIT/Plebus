@@ -2710,3 +2710,18 @@ body:has(.overlay:not([hidden])) .paused-banner {
   height: 18px;
   vertical-align: -3px;
 }
+
+/* Interface icons (art/areas/ui.md): emoji until the painted atlas is there. */
+.ui-icon {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  line-height: 1.25em;
+  text-align: center;
+  vertical-align: -0.2em;
+}
+
+.ui-icon.painted {
+  background-size: 900% 100%;
+  background-repeat: no-repeat;
+}
