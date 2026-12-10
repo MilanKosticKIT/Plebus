@@ -480,8 +480,8 @@ export const TECHS: Record<TechId, Tech> = {
     unlocks: { caravan: 5 },
   },
   replanting: {
-    library: 5,
-    cost: { wood: 50, stone: 30, money: 3500, paper: 4, windows: 2 },
+    library: 3,
+    cost: { wood: 42, stone: 34, money: 900, paper: 2 },
     unlocks: { improvement: 'replanting' },
   },
 };
