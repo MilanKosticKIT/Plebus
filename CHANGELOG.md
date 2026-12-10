@@ -9,7 +9,16 @@ New entries do not go here: each merge request adds its own file to `changelog/u
 (`<ticket>-<topic>.md`, a Markdown list), and `node ci/changelog.ts release <x.y.z>` moves them
 into the section when the version is released. That keeps merges into develop free of conflicts.
 
-## 1.8.0 – unreleased
+## 1.8.0 – 2026-12-10
+
+Deep mining for empty ore veins (#61) and changelog fragments for development (#72).
+
+- Deep mining (#61, library 5, after the iron mine): an iron mine whose ore veins are empty can
+  dig one deeper with the new button in its panel. The vein gets as much iron as a new one
+  (600–1000) for 1500 money the first time and 1500 more every further time at the same vein,
+  whichever mine digs it. The map tooltip shows how often a vein was dug deeper.
+- Development (#72): changelog entries are files in `changelog/unreleased/`, collected into this
+  file at release (`ci/changelog.ts`), so merges no longer conflict over the changelog.
 
 ## 1.7.0 – 2026-12-10
 
