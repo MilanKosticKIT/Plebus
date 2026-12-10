@@ -26,6 +26,8 @@ download. Patch releases (`x.y.z`) are for fixes.
 - Painted regrowth (#58): freshly planted, saplings, young forest, nearly grown, thinned old forest
   with stumps and clear-cut cells each have four painted variants instead of drawn shapes and
   shrunk trees.
+- Fix (#68): the tooltip on the map follows the game: an ore vein's iron, a forest's wood or a
+  building's level update while the pointer rests on it, not only after moving away and back.
 
 ## 1.6.1 – 2026-12-10
 

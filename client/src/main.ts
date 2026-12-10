@@ -208,22 +208,33 @@ const scene = await Scene.create($('stage'), {
   },
   onHover(x, y, clientX, clientY) {
     hoverCell = x === undefined || y === undefined ? undefined : { x, y };
+    hoverAt = { x, y, clientX, clientY };
     if (placing === 'woodcutter' || placing === 'warehouse' || placing === 'market' || placing === 'chapel' || (placing && usesMeadow(placing))) showArea();
-    if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
-    if (placing) {
-      const check = canPlace(placing, x, y);
-      const player = me();
-      const main = placing === 'warehouse' && player && needsMainBase(player);
-      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' || placing === 'chapel' ? marketText(x, y, placing) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : usesMeadow(placing) ? meadowText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
-      return showTip(check.ok ? forecast : check.error, clientX, clientY);
-    }
-    if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
-    const b = buildingAt(world, x, y);
-    const owner = b && world.players.find((p) => p.id === b.owner);
-    if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
-    showTip(cellTip(x, y), clientX, clientY);
+    hoverTip();
   },
 });
+
+/** Where the pointer was last over the map; the tip is worked out again with every new state (#68). */
+let hoverAt: { x: number | undefined; y: number | undefined; clientX: number; clientY: number } | undefined;
+
+/** The tooltip for the cell under the pointer: building, ore, forest, or the preview while placing. */
+function hoverTip(): void {
+  if (!hoverAt) return;
+  const { x, y, clientX, clientY } = hoverAt;
+  if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
+  if (placing) {
+    const check = canPlace(placing, x, y);
+    const player = me();
+    const main = placing === 'warehouse' && player && needsMainBase(player);
+    const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' || placing === 'chapel' ? marketText(x, y, placing) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : usesMeadow(placing) ? meadowText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
+    return showTip(check.ok ? forecast : check.error, clientX, clientY);
+  }
+  if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
+  const b = buildingAt(world, x, y);
+  const owner = b && world.players.find((p) => p.id === b.owner);
+  if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
+  showTip(cellTip(x, y), clientX, clientY);
+}
 
 const icons = Object.fromEntries(
   await Promise.all(BUILDING_TYPES.map(async (t) => [t, await scene.iconFor(t)] as const)),
@@ -612,6 +623,8 @@ function onMessage(msg: ServerMessage): void {
       if (screen === 'login') renderLogin();
       if (screen === 'main') renderMain();
       render();
+      // The values under the pointer (iron left, wood, levels) change without the pointer moving.
+      hoverTip();
       break;
     case 'welcome': {
       const isNewSession = myId !== msg.playerId;
