@@ -5,6 +5,8 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.8.0 – unreleased
+
 ## 1.7.0 – 2026-12-10
 
 Pause for everyone (#49), an admin page for the LAN (#50), a trader at each trade post (#52),
