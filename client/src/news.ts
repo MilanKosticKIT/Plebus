@@ -2,10 +2,11 @@
 // messages (shared/src/news.ts makes them on the server). Toasts for what is new.
 import { MUTABLE_NEWS, type NewsItem, type NewsKind, type Player } from '../../shared/src/index.ts';
 import { ago } from './ago.ts';
+import { uiEmoji, uiIcon, type UiIcon } from './ui-art.ts';
 import { RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 import { setHtml, toast } from './ui.ts';
 
-const ICONS: Record<NewsKind, string> = { warning: '⚠️', trader: '⛵', milestone: '🏆', offer: '🤝', quest: '📜' };
+const ICONS: Record<NewsKind, UiIcon> = { warning: 'warning', trader: 'trader', milestone: 'milestone', offer: 'offer', quest: 'quest' };
 const KIND_NAMES: Record<NewsKind, string> = { warning: 'Warnings', trader: 'Trader', milestone: 'Milestones', offer: 'Offers', quest: 'Quests' };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -31,7 +32,7 @@ export function toastNew(player: Player | undefined): void {
     toastedUpTo = last;
     return;
   }
-  for (const n of news) if (n.id > toastedUpTo) toast(`${ICONS[n.kind]} ${n.text}`, n.kind === 'warning' ? 'error' : 'info');
+  for (const n of news) if (n.id > toastedUpTo) toast(`${uiEmoji(ICONS[n.kind])} ${n.text}`, n.kind === 'warning' ? 'error' : 'info');
   toastedUpTo = Math.max(toastedUpTo, last);
 }
 
@@ -44,7 +45,7 @@ function item(n: NewsItem, now: number, unreadFrom: number): string {
   const lapses = n.expiresAt !== undefined ? ` · lapses in ${Math.max(0, Math.ceil((n.expiresAt - now) / 60_000))} min` : '';
   const show = n.at ? `<button type="button" class="action" data-news-show="${n.at.x},${n.at.y}">Show</button>` : '';
   return `<li class="news-item news-${n.kind}${n.id > unreadFrom ? ' unread' : ''}">
-    <span class="news-icon" aria-hidden="true">${ICONS[n.kind]}</span>
+    <span class="news-icon">${uiIcon(ICONS[n.kind])}</span>
     <span class="news-text">${esc(n.text)}<small>${ago(now - n.time)}${lapses}</small></span>
     ${show}
   </li>`;
@@ -60,7 +61,7 @@ function renderQuests(player: Player, now: number): void {
         const left = Math.max(0, Math.ceil((q.until - now) / 60_000));
         const what = `${q.amount} ${RESOURCE_ICONS[q.resource]} ${RESOURCE_NAMES[q.resource]}`;
         const reward = `+${q.money} ${RESOURCE_ICONS.money} · +${q.reputation} reputation`;
-        const head = `<span class="news-icon">${q.kind === 'emergency' ? '🚨' : '📜'}</span>`;
+        const head = `<span class="news-icon">${uiIcon(q.kind === 'emergency' ? 'emergency' : 'quest')}</span>`;
         if (q.state === 'offered') {
           return `<div class="quest">${head}<span class="news-text">${q.kind === 'emergency' ? 'Emergency: ' : ''}${what} within ${Math.round(q.durationMs / 60_000)} min<small>${reward} · offer lapses in ${left} min</small></span>
             <span class="quest-btns"><button type="button" class="action primary-action" data-quest="questAccept:${q.id}">Accept</button><button type="button" class="action" data-quest="questDecline:${q.id}">No</button></span></div>`;
@@ -91,7 +92,7 @@ export function renderNews(player: Player, now: number, unreadFrom: number): voi
   setHtml(
     document.getElementById('news-kinds')!,
     MUTABLE_NEWS.map(
-      (k) => `<label class="news-kind"><input type="checkbox" data-news-kind="${k}" ${muted.has(k) ? '' : 'checked'} /> ${ICONS[k]} ${KIND_NAMES[k]}</label>`,
+      (k) => `<label class="news-kind"><input type="checkbox" data-news-kind="${k}" ${muted.has(k) ? '' : 'checked'} /> ${uiIcon(ICONS[k])} ${KIND_NAMES[k]}</label>`,
     ).join(''),
   );
 }

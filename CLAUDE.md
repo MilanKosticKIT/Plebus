@@ -26,6 +26,9 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Browser-Test (Handy + 1080p, Playwright): lokal `APP_IMAGE=<image> sh tests/ui.sh` (Docker), in CI als
   `ui-test` mit der App als Service (`UI_BASE_URL`). Prüft Ergebnisse über den Spielzustand, nicht über Screenshots; Zoom steht in `canvas.dataset.zoom`.
 - Code, Kommentare und README auf Englisch wie bisher; Commits und MRs in GitLab auf Deutsch.
+- Neue UI-Elemente und Grafiken: immer mit selbst gezeichnetem Fallback (Emoji, SVG, CSS, Pixi-Formen), im Code
+  mit `ART-FALLBACK` markiert, und als Auftrag für ChatGPT in `art/areas/…` (Datei, Rastergrösse, Motiv, Fallback).
+  Liegt das gemalte Bild in `client/src/assets/`, nimmt das Spiel es automatisch (z. B. `client/src/ui-art.ts`).
 - Versionen: `package.json` + Abschnitt in `CHANGELOG.md`. Job `version` auf main legt Tag `vX.Y.Z` und
   GitLab-Release an (nur bei neuer Version), immer mit dem Handbuch als Download.
 - Dev-Versionen: jeder Merge nach develop ist automatisch `X.Y.Z-dev.N` (`ci/version.ts`; X.Y.Z aus dem

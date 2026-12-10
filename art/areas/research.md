@@ -51,4 +51,4 @@ order. Status: **missing** (the building pictures are used meanwhile).
 | 28 | Forestry | forester's axe and a young spruce |
 | 29 | Town charter | charter scroll with a town seal and keys |
 | 30 | Land survey | surveyor's chain, pegs and a map |
-| 31 | Deep mining | mine cart on rails into a timbered shaft (planned, #61) |
+| 31 | Deep mining | mine cart on rails into a timbered shaft (#61) |
