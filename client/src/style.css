@@ -2291,7 +2291,7 @@ button.primary-action {
 
 .market-log li {
   display: grid;
-  grid-template-columns: 64px 1fr auto;
+  grid-template-columns: 92px 1fr auto;
   align-items: center;
   gap: 8px;
   padding: 5px 10px;

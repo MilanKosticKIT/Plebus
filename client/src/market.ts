@@ -16,6 +16,7 @@ import {
   type World,
 } from '../../shared/src/index.ts';
 import { RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
+import { ago } from './ago.ts';
 import { setHtml } from './ui.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -54,15 +55,7 @@ function buildRows(key: string): void {
   ).join('');
 }
 
-/** Game time as a clock: 4:05, or 1:04:05 after an hour. */
-function clock(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  const mm = String(Math.floor(s / 60) % 60);
-  const ss = String(s % 60).padStart(2, '0');
-  return s >= 3600 ? `${Math.floor(s / 3600)}:${mm.padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
-}
-
-function logHtml(trades: TradeRecord[]): string {
+function logHtml(trades: TradeRecord[], now: number): string {
   if (!trades.length) return '<p class="empty">No trades yet. Buys, sales and automatic sales show up here.</p>';
   const spent = trades.reduce((sum, t) => sum + Math.max(0, -t.money), 0);
   const earned = trades.reduce((sum, t) => sum + Math.max(0, t.money), 0);
@@ -72,7 +65,7 @@ function logHtml(trades: TradeRecord[]): string {
     .map((t) => {
       const what = t.amount > 0 ? 'Bought' : 'Sold';
       const cls = t.money >= 0 ? 'status-good' : 'status-bad';
-      return `<li><time>${clock(t.time)}</time>
+      return `<li><time>${ago(now - t.time)}</time>
         <span class="what">${what} <b>${Math.abs(t.amount)}</b> ${RESOURCE_ICONS[t.resource]} ${RESOURCE_NAMES[t.resource]}${t.auto ? ' <i class="tag">auto</i>' : ''}</span>
         <span class="money ${cls}">${t.money > 0 ? '+' : '−'}${Math.abs(t.money)} ${RESOURCE_ICONS.money}</span></li>`;
     })
@@ -82,7 +75,7 @@ function logHtml(trades: TradeRecord[]): string {
 }
 
 export function renderMarket(world: World, player: Player, capacity: number): void {
-  setHtml($('market-log'), logHtml(player.trades));
+  setHtml($('market-log'), logHtml(player.trades, world.time));
   const route = postToShow(world, player);
   rendered = route;
   const post = route && tradePostOf(world, player.id, route);
