@@ -17,6 +17,10 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `tests/manual/<ticket>-<thema>.md` an (`# Titel (#ticket)`, darunter `- ` Schritte, auf Deutsch, konkret: was tun, was
   sehen). Haken liegen in `DATA_DIR/manual-tests.json`; ist ein Test 2 min ganz abgehakt, kommentiert der Server das Ticket
   (`GITLAB_TESTS_TOKEN`). Im Release-Branch die fertig getesteten Dateien löschen.
+- Berichtsseite `/develop/` + `/api/reports` (#74), nur dev, nur LAN/VPN: Claude merged nach develop selbst (Pipeline grün)
+  und legt zu jedem Merge einen Bericht an (Kachel: Titel, 1–2 Sätze; Text Markdown, Bilder per
+  `POST /api/reports/<id>/img/<name>`). Gespeichert in `DATA_DIR/reports/`, nicht in GitLab. Releases x.y.0 nur mit
+  Milans Freigabe, Patches darf Claude selbst.
 - Admin-Sicht `/admin/` + `/api/admin/…` (#50): ohne Passwort, nur LAN/VPN; Anfragen über Cloudflare (Header `CF-Ray`/`CF-Connecting-IP`) bekommen 403. Aussehen nach Handbuch `templates/web-ui` (`client/admin/theme.css` unverändert übernommen).
 - `develop` → dev (https://plebus-dev.milan-kostic.ch, gitops `apps/plebus-dev/`), `main` → prod
   (https://plebus.milan-kostic.ch). Feature-Branch → MR nach `develop` → MR `develop` → `main`.

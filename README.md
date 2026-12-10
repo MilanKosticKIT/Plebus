@@ -159,6 +159,17 @@ has stayed ticked for two minutes, the server comments on its ticket, if the pod
 (a GitLab token that may write notes on `misc/plebus`; `GITLAB_API_URL` and `GITLAB_PROJECT` default to
 this GitLab). The release branch deletes the files of fully tested features.
 
+### Merge reports on dev
+
+Dev builds have a report page at `/develop/` (LAN and VPN only): one tile per merge into
+`develop`, written by whoever merged it, with a short summary, the full text (Markdown) and
+pictures; ticking it as read moves it to "Gelesen". The reports live as files in
+`DATA_DIR/reports/<id>/`, not in GitLab. API (writes need `X-Plebus-Admin: 1`):
+
+- `POST /api/reports` with `{id, mr, tickets, title, summary, body, mergedAt}` creates or replaces one
+- `POST /api/reports/<id>/img/<name>.png` with the picture as body adds a picture; `![alt](<name>.png)` in the body shows it
+- `GET /api/reports`, `GET /api/reports/<id>`, `POST /api/reports/<id>/read` with `{read}`
+
 ### Versions and releases
 
 `package.json` holds the version (`x.y.z`), `CHANGELOG.md` a section `## x.y.z – date` for it (the node job

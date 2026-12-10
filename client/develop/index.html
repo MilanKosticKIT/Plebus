@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plebus Develop</title>
+    <link rel="stylesheet" href="../admin/theme.css" />
+    <link rel="stylesheet" href="./develop.css" />
+  </head>
+  <body>
+    <header class="glass">
+      <strong>Plebus Develop</strong>
+      <nav class="glass">
+        <a href="#neu" class="active">Neu <span id="new-count" class="count"></span></a>
+        <a href="#gelesen">Gelesen</a>
+      </nav>
+    </header>
+    <main>
+      <p id="problem" class="error" hidden></p>
+      <p class="muted small" id="note">Wird geladen …</p>
+      <section data-tab="neu"><div id="new" class="tiles"></div></section>
+      <section data-tab="gelesen" hidden><div id="read" class="tiles"></div></section>
+    </main>
+    <dialog id="detail" class="detail">
+      <article id="detail-body"></article>
+      <div class="actions">
+        <button type="button" id="detail-read">Gelesen</button>
+        <button type="button" id="detail-close" class="secondary">Schliessen</button>
+      </div>
+    </dialog>
+    <script type="module" src="./develop.ts"></script>
+  </body>
+</html>
