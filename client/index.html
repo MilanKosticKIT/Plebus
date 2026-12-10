@@ -136,6 +136,13 @@
               <button type="button" data-value="35000">35k</button>
               <button type="button" data-value="125000">125k</button>
             </div>
+            <label>Computer opponent</label>
+            <div class="segmented" data-setting="bot">
+              <button type="button" data-value="none">None</button>
+              <button type="button" data-value="easy">Easy</button>
+              <button type="button" data-value="medium">Medium</button>
+              <button type="button" data-value="hard">Hard</button>
+            </div>
             <label for="seed">Seed</label>
             <div class="seed">
               <input id="seed" inputmode="numeric" maxlength="10" />
@@ -145,7 +152,8 @@
             </div>
             <p class="hint">
               Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a
-              victory goal wins; with both goals off the game is endless. The same seed, type and size always give the
+              victory goal wins; with both goals off the game is endless. A computer opponent races you to the goals
+              by the same rules; the game stands still while no person plays in it. The same seed, type and size always give the
               same map.
             </p>
           </div>

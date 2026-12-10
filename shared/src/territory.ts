@@ -134,10 +134,16 @@ export function startCheck(world: World, x: number, y: number): StartCheck {
  * A good place for a player's main base: enough forest and mountains, some water and much
  * buildable land in the starting territory, outside every other player's area and as far from
  * it as possible. `fits` checks the map (terrain, overlap); returns undefined if nothing fits.
+ * `far`: distance to the other players' homes counts as much as a good area (computer
+ * opponents, #19, so they do not settle next to a person).
  */
-export function suggestStart(world: World, playerId: string, fits: (x: number, y: number) => boolean): { x: number; y: number } | undefined {
+/** Beyond this many cells from the nearest other home, more distance is not worth more. */
+const FAR_ENOUGH = 60;
+
+export function suggestStart(world: World, playerId: string, fits: (x: number, y: number) => boolean, far = false): { x: number; y: number } | undefined {
   const others = [...territories(world)].filter(([id]) => id !== playerId).flatMap(([, cells]) => [...cells]);
   const taken = new Set(others);
+  const homes = far ? world.players.filter((p) => p.id !== playerId && p.home).map((p) => p.home!) : [];
   let best: { x: number; y: number } | undefined;
   let bestScore = -Infinity;
   for (let y = 2; y < world.height - FOOTPRINT - 2; y += 2) {
@@ -148,7 +154,9 @@ export function suggestStart(world: World, playerId: string, fits: (x: number, y
       const check = startCheck(world, x, y);
       if (check.error) continue;
       const land = area.filter((cell) => world.tiles[cell] === 'grass').length;
-      const score = Math.min(check.wood, 400) / 4 + Math.min(check.mountains, 25) * 2 + (check.water > 0 ? 40 : 0) + Math.min(check.water, 30) + land / 2;
+      const distance = homes.length ? Math.min(...homes.map((h) => Math.hypot(h.x - x, h.y - y))) : 0;
+      const score =
+        Math.min(check.wood, 400) / 4 + Math.min(check.mountains, 25) * 2 + (check.water > 0 ? 40 : 0) + Math.min(check.water, 30) + land / 2 + Math.min(distance, FAR_ENOUGH) * 3;
       if (score > bestScore) {
         bestScore = score;
         best = { x, y };

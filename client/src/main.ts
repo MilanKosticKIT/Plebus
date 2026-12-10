@@ -449,7 +449,8 @@ function describeGoals(settings: GameSettings): string {
     settings.peopleGoal ? `${settings.peopleGoal} people` : '',
     settings.goldGoal ? `${settings.goldGoal.toLocaleString('en-US')} gold` : '',
   ].filter(Boolean);
-  return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
+  const opponent = settings.bot ? ` · ${settings.bot} computer opponent` : '';
+  return `${goals.length ? `goal ${goals.join(' or ')}` : 'endless'}${opponent}`;
 }
 
 function describeGame(settings: GameSettings, players: { name: string; color: string }[]): string {
@@ -702,7 +703,7 @@ function renderConfigurator(): void {
   for (const group of document.querySelectorAll<HTMLElement>('#newgame [data-setting]')) {
     const key = group.dataset.setting as keyof GameSettings;
     for (const btn of group.querySelectorAll<HTMLElement>('[data-value]')) {
-      btn.classList.toggle('active', btn.dataset.value === String(newSettings[key]));
+      btn.classList.toggle('active', btn.dataset.value === String(key === 'bot' ? (newSettings.bot ?? 'none') : newSettings[key]));
     }
   }
   const { width, height } = MAP_SIZES[newSettings.mapSize];
@@ -723,7 +724,8 @@ $('newgame-form').addEventListener('click', (e) => {
   const group = btn?.closest<HTMLElement>('[data-setting]');
   if (!btn || !group) return;
   const key = group.dataset.setting as keyof GameSettings;
-  const value = key === 'peopleGoal' || key === 'goldGoal' ? Number(btn.dataset.value) : btn.dataset.value;
+  const value =
+    key === 'peopleGoal' || key === 'goldGoal' ? Number(btn.dataset.value) : key === 'bot' && btn.dataset.value === 'none' ? undefined : btn.dataset.value;
   newSettings = { ...newSettings, [key]: value };
   renderConfigurator();
 });

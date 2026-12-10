@@ -282,6 +282,10 @@ export interface Player {
   libraryLevel: number;
   /** The server admin removed the player (#50): no session any more; the buildings stay. */
   kicked?: boolean;
+  /** A computer opponent (#19): its level. People have none. */
+  bot?: BotLevel;
+  /** What the computer opponent did or saves up for last (nerd mode). */
+  botPlan?: string;
   /** Set once the player first had enough residents for a library. */
   libraryOpen: boolean;
   /** Goods the harbor sells by itself when the trader arrives, in this order. */
@@ -312,7 +316,12 @@ export interface GameSettings {
   peopleGoal: number;
   /** Money needed to win; 0 = no gold goal. Both 0 is an endless game. */
   goldGoal: number;
+  /** A computer opponent and how strong it is (#19); none without. */
+  bot?: BotLevel;
 }
+
+/** How strong a computer opponent plays (#19). */
+export type BotLevel = 'easy' | 'medium' | 'hard';
 
 /** The first player who reached a goal. The game goes on afterwards. */
 export interface Winner {
