@@ -225,7 +225,8 @@ async function run(device) {
     await page.click('#buildbar [data-cat="raw"]');
     await page.waitForSelector('#buildmenu:not([hidden]) .card-btn');
     check(name, 'build menu opens on screen', await inView(page, '#buildmenu'));
-    check(name, 'build menu shows woodcutter and quarry', (await page.locator('#buildmenu .card-btn').count()) === 2);
+    const rawCards = (await page.locator('#buildmenu .card-btn').allTextContents()).join(' ');
+    check(name, 'build menu shows woodcutter and quarry', /Woodcutter/.test(rawCards) && /Quarry/.test(rawCards));
     check(name, 'quarry says it needs mountains', ((await page.textContent('#buildmenu [data-type="quarry"] .needs')) ?? '').includes('mountains'));
     if (!touch) {
       await page.hover('#buildmenu [data-type="woodcutter"]');
