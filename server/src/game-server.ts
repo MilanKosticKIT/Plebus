@@ -19,6 +19,7 @@ import {
   demolish,
   generateTiles,
   reforest,
+  digDeeper,
   research,
   setAutoSell,
   setReserve,
@@ -74,6 +75,7 @@ export type GameAction = Extract<
       | 'priority'
       | 'fullCut'
       | 'autoPlant'
+      | 'digDeeper'
       | 'reforest';
   }
 >;
@@ -181,6 +183,8 @@ export class GameServer {
         return toggleFullCut(this.world, playerId, msg.id);
       case 'autoPlant':
         return toggleAutoPlant(this.world, playerId, msg.id);
+      case 'digDeeper':
+        return digDeeper(this.world, playerId, msg.id);
       case 'reforest':
         return reforest(this.world, playerId, msg.id, msg.x, msg.y);
     }
@@ -205,8 +209,8 @@ export class GameServer {
 
   /** `host`: the player who may pause and resume (the lobby knows who is online). */
   stateMessage(host?: string): ServerMessage {
-    const { time, speed, players, buildings, winner, forest, ore, upkeepMs, pausedBy } = this.world;
-    return { t: 'state', time, speed, players, buildings, winner, forest, ore, upkeepMs, pausedBy, host };
+    const { time, speed, players, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy } = this.world;
+    return { t: 'state', time, speed, players, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy, host };
   }
 }
 
@@ -277,6 +281,7 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'priority':
     case 'fullCut':
     case 'autoPlant':
+    case 'digDeeper':
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
     case 'reforest':
       return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;

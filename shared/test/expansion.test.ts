@@ -29,6 +29,10 @@ import {
   levelLimit,
   upgradeSavedWorld,
   libraryFor,
+  ORE_PER_VEIN,
+  deepMiningOffer,
+  deepVeinIron,
+  digDeeper,
 } from '../src/index.ts';
 
 /** '.' grass, '~' ocean, '=' shallow, '^' mountain. */
@@ -278,6 +282,71 @@ describe('workshops', () => {
     expect(world.ore[world.width]).toBe(0); // empty, still a vein
     expect(mine.noOre).toBe(true);
     expect(economy(world, 'p1').flows.iron.produced).toBe(0);
+  });
+
+  describe('deep mining (#61)', () => {
+    /** A mine at (0, 2) whose one vein at (0, 1) is empty; library 5. */
+    function emptyMine() {
+      const setupResult = withLibrary(5);
+      const { world, player } = setupResult;
+      research(world, 'p1', 'mine');
+      world.ore = { [world.width]: 1 };
+      expect(build(world, 'p1', 'mine', 0, 2)).toEqual({ ok: true });
+      const mine = world.buildings.find((b) => b.type === 'mine') as Producer;
+      advance(world, 12_000 * 2);
+      expect(mine.noOre).toBe(true);
+      player.stock.money = 10_000;
+      return { ...setupResult, mine, vein: world.width };
+    }
+
+    it('needs the research', () => {
+      const { world, mine } = emptyMine();
+      expect(digDeeper(world, 'p1', mine.id)).toEqual({ ok: false, error: 'Research Deep mining in the library' });
+    });
+
+    it('fills an empty vein like a new one, for 1500 money more every time at the same vein', () => {
+      const { world, player, mine, vein } = emptyMine();
+      player.research.push('deepMining');
+      expect(deepMiningOffer(world, player, mine)).toEqual({ cell: vein, digs: 0, cost: 1500 });
+      expect(digDeeper(world, 'p1', mine.id)).toEqual({ ok: true });
+      expect(player.stock.money).toBe(10_000 - 1500);
+      const iron = world.ore![vein]!;
+      expect(iron).toBeGreaterThanOrEqual(ORE_PER_VEIN[0]);
+      expect(iron).toBeLessThanOrEqual(ORE_PER_VEIN[1]);
+      expect(iron % 10).toBe(0);
+      expect(mine.noOre).toBeUndefined();
+      expect(world.oreDigs).toEqual({ [vein]: 1 });
+      // Not while the vein has iron; once it is empty again, the second time costs 3000.
+      expect(digDeeper(world, 'p1', mine.id)).toEqual({ ok: false, error: 'Its ore veins still have iron' });
+      world.ore![vein] = 0;
+      expect(deepMiningOffer(world, player, mine)).toMatchObject({ digs: 1, cost: 3000 });
+      expect(digDeeper(world, 'p1', mine.id)).toEqual({ ok: true });
+      expect(player.stock.money).toBe(10_000 - 1500 - 3000);
+      expect(deepVeinIron(world.settings.seed, vein, 1)).toBe(world.ore![vein]);
+    });
+
+    it('needs the money', () => {
+      const { world, player, mine } = emptyMine();
+      player.research.push('deepMining');
+      player.stock.money = 1499;
+      expect(digDeeper(world, 'p1', mine.id)).toEqual({ ok: false, error: 'Digging deeper costs 1500 money' });
+      expect(world.ore![world.width]).toBe(0);
+    });
+
+    it('counts per vein, not per mine: a mine at the same spot later pays the next price', () => {
+      const { world, player, mine, vein } = emptyMine();
+      player.research.push('deepMining');
+      digDeeper(world, 'p1', mine.id);
+      world.ore![vein] = 0;
+      world.buildings = world.buildings.filter((b) => b !== mine);
+      expect(deepMiningOffer(world, player, { x: mine.x, y: mine.y })).toMatchObject({ cell: vein, cost: 3000 });
+    });
+
+    it('gives a different amount per vein and time, the same again for the same', () => {
+      const amounts = new Set([0, 1, 2, 3, 4, 5].map((digs) => deepVeinIron(7, 123, digs)));
+      expect(amounts.size).toBeGreaterThan(1);
+      expect(deepVeinIron(7, 123, 2)).toBe(deepVeinIron(7, 123, 2));
+    });
   });
 
   it('gives old saves their ore veins and a vein next to every mine', () => {
