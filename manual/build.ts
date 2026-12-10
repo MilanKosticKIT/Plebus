@@ -991,7 +991,7 @@ const forestryPage: Page = {
 <li>A cell with 1 to ${FOREST_WOOD - 1} wood regains 1 wood every ${sec(FOREST_REGROWTH_MS)} s. A cell cut to 0 stays a clearing.</li>
 <li>Without forest in reach a woodcutter gathers 1 wood every ${sec(SLOW_GATHER_MS)} s.</li>
 <li><b>Plant trees</b> (woodcutter panel) costs ${costHtml(PLANTING_COST)}: the woodcutter rests ${sec(PLANTING_MS)} s, then the cell is young forest with ${YOUNG_FOREST_WOOD} wood.</li>
-<li>After the ${techLink('replanting')} research (library 5) a woodcutter can replant by itself: with nothing left to fell it plants the nearest clearing in its reach.</li>
+<li>After the ${techLink('replanting')} research (library ${TECHS.replanting.library}) a woodcutter can replant by itself: it plants every cell in its reach that it felled bare, as soon as it is bare; with nothing left to fell at all it also plants open meadow, nearest first.</li>
 <li>Selected, a woodcutter shows its reach on the map.</li>
 </ul></div>
 <h2>Does the forest last?</h2>
@@ -1062,11 +1062,11 @@ ${table(
 <h2>Stage 3 · Nails, paper and roof tiles</h2>
 <ul>
 <li>Library level 2: ${buildingLink('mine')} → ${buildingLink('smithy')} for nails, and the ${buildingLink('papermill')}: paper pays for the later research.</li>
-<li>Library level 3: the ${buildingLink('brickworks')} for roof tiles.</li>
+<li>Library level 3: the ${buildingLink('brickworks')} for roof tiles, and ${techLink('replanting')}: woodcutters plant their clearings again by themselves.</li>
 <li>Use <b>priority</b> on the workshop that matters most, so it gets shared ingredients first, and set <b>reserves</b> so auto-sell does not sell what you need for the next upgrade.</li>
 </ul>
 <h2>Stage 4 · Glass and windows</h2>
-<p>Library level 4 opens the ${buildingLink('glassworks')} and the ${buildingLink('windowworks')}: windows for level ${upgradeLevelsUsing('windows')[0]}, the top trade post levels and the improvements of library level 5, such as ${techLink('replanting')} for woodcutters. Windows are the longest chain: ${[...chainNeeds('windowworks', 1)].map(([p, n]) => `${fmt(n)} × ${buildingLink(p)}`).join(', ')} per level 1 window workshop.</p>
+<p>Library level 4 opens the ${buildingLink('glassworks')} and the ${buildingLink('windowworks')}: windows for level ${upgradeLevelsUsing('windows')[0]}, and the top trade post levels. Windows are the longest chain: ${[...chainNeeds('windowworks', 1)].map(([p, n]) => `${fmt(n)} × ${buildingLink(p)}`).join(', ')} per level 1 window workshop.</p>
 <h2>Trade for profit</h2>
 <p>Selling what a workshop makes earns more than selling its inputs. Value added per minute of one level 1 workshop when you sell its output instead of its inputs:</p>
 ${table(['Building', 'Output sells for (per batch)', 'Inputs would sell for', 'Gain / min'], valueAdded())}

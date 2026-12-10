@@ -1,10 +1,23 @@
 import type { ClientMessage, ServerMessage } from '../../shared/src/index.ts';
+import { reconnectDelay } from './backoff.ts';
 
-/** WebSocket to the game server that reconnects on its own. */
+/** Close code "Service Restart": the server is being replaced, e.g. by a deploy. */
+const SERVICE_RESTART = 1012;
+
+/**
+ * WebSocket to the game server that reconnects on its own, with growing pauses between tries
+ * (reconnectDelay). A tab in the background does not try at all; it tries at once when it
+ * comes back (#51).
+ */
 export class Connection {
   private ws: WebSocket | undefined;
   private readonly onMessage: (msg: ServerMessage) => void;
   private readonly onStatus: (online: boolean) => void;
+  /** Failed tries since the last successful connection. */
+  private attempt = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Waiting to reconnect: by timer, or for the tab to come back. */
+  private waiting = false;
   /** Size of every message in characters (nerd mode), and every lost connection. */
   onRaw: (bytes: number) => void = () => {};
   onLost: () => void = () => {};
@@ -12,21 +25,37 @@ export class Connection {
   constructor(onMessage: (msg: ServerMessage) => void, onStatus: (online: boolean) => void) {
     this.onMessage = onMessage;
     this.onStatus = onStatus;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.waiting) this.connect();
+    });
   }
 
   connect(): void {
+    clearTimeout(this.timer);
+    this.waiting = false;
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     this.ws = ws;
-    ws.onopen = () => this.onStatus(true);
+    ws.onopen = () => {
+      this.attempt = 0;
+      this.onStatus(true);
+    };
     ws.onmessage = (e) => {
       this.onRaw((e.data as string).length);
       this.onMessage(JSON.parse(e.data as string) as ServerMessage);
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
+      if (ws !== this.ws) return;
       this.onLost();
       this.onStatus(false);
-      setTimeout(() => this.connect(), 1000);
+      this.retry(e.code === SERVICE_RESTART);
     };
+  }
+
+  private retry(restart: boolean): void {
+    this.waiting = true;
+    // In the background: no tries until the tab is seen again (visibilitychange).
+    if (document.hidden) return;
+    this.timer = setTimeout(() => this.connect(), reconnectDelay(this.attempt++, restart));
   }
 
   send(msg: ClientMessage): void {

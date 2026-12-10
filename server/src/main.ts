@@ -102,11 +102,18 @@ setInterval(() => {
 }, TICK_MS);
 setInterval(() => lobby.saveAll(), SAVE_EVERY_MS);
 
+/** WebSocket close code "Service Restart": browsers wait a moment before they reconnect (#51). */
+const SERVICE_RESTART = 1012;
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     lobby.saveAll();
+    // Tell every browser the server restarts, so it waits instead of knocking every second.
+    for (const ws of wss.clients) ws.close(SERVICE_RESTART, 'Service restart');
+    http.close();
     console.log('Saved the running games, bye');
-    process.exit(0);
+    // A moment for the close frames to go out.
+    setTimeout(() => process.exit(0), 300).unref();
   });
 }
 
