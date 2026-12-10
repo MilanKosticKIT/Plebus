@@ -50,6 +50,8 @@ import {
   MUTABLE_NEWS,
   collectNews,
   placeVillage,
+  runVillageTraders,
+  villageTrade,
   muteNews,
   readNews,
 } from '../../shared/src/index.ts';
@@ -99,6 +101,7 @@ export type GameAction = Extract<
       | 'fullCut'
       | 'autoPlant'
       | 'digDeeper'
+      | 'villageTrade'
       | 'newsRead'
       | 'newsMute'
       | 'reforest';
@@ -234,7 +237,9 @@ export class GameServer {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
       case 'upgrade':
-        return upgrade(this.world, playerId, msg.id);
+        return upgrade(this.world, playerId, msg.id, msg.free === true);
+      case 'villageTrade':
+        return villageTrade(this.world, playerId, msg.resource, msg.amount);
       case 'toggle':
         return togglePause(this.world, playerId, msg.id);
       case 'demolish':
@@ -278,6 +283,7 @@ export class GameServer {
     if (this.world.pausedBy !== undefined) return;
     advance(this.world, dt * this.world.speed);
     this.runBots();
+    runVillageTraders(this.world, dt * this.world.speed);
     collectNews(this.world);
   }
 
@@ -359,6 +365,7 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
         ? { t: 'build', type: m.type as BuildingType, x: m.x, y: m.y }
         : undefined;
     case 'upgrade':
+      return isInt(m.id) ? { t: 'upgrade', id: m.id, ...(m.free === true ? { free: true } : {}) } : undefined;
     case 'toggle':
     case 'demolish':
     case 'priority':
@@ -386,6 +393,10 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
       return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0
         && Math.abs(m.amount) <= MAX_AMOUNT
         ? { t: 'trade', resource: m.resource, amount: m.amount, ...(m.route === 'harbor' || m.route === 'caravan' ? { route: m.route } : {}) }
+        : undefined;
+    case 'villageTrade':
+      return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0 && Math.abs(m.amount) <= MAX_AMOUNT
+        ? { t: 'villageTrade', resource: m.resource, amount: m.amount }
         : undefined;
     case 'autoSell': {
       const rules = parseAutoSell(m.rules);

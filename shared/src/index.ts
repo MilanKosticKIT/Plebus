@@ -10,3 +10,4 @@ export * from './footprint.ts';
 export * from './territory.ts';
 export * from './news.ts';
 export * from './village.ts';
+export * from './village-trade.ts';

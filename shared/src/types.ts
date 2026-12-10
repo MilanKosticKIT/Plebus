@@ -286,6 +286,12 @@ export interface Player {
   bot?: BotLevel;
   /** What the computer opponent did or saves up for last (nerd mode). */
   botPlan?: string;
+  /** Standing with the NPC village, 0 to 100 (#24): better prices and quests. */
+  reputation?: number;
+  /** The village's trader, visiting the player's trade post (#24). */
+  villageTrader?: Trader;
+  /** Full reputation sends the master builder once: one upgrade for free (#24). */
+  masterBuilder?: 'ready' | 'used';
   /** The news center (#22): the latest messages, newest last. People only. */
   news?: NewsItem[];
   /** The highest news id the player has seen. */
@@ -359,8 +365,8 @@ export interface NewsMemo {
   since: Record<string, number>;
   /** Milestones told already. */
   reached: string[];
-  /** Whether each trader was docked at the last look. */
-  docked: Partial<Record<TradeRoute, boolean>>;
+  /** Whether each trader (and the village's, key `village`) was docked at the last look. */
+  docked: Partial<Record<TradeRoute | 'village', boolean>>;
 }
 
 /** How strong a computer opponent plays (#19). */

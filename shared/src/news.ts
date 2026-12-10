@@ -7,6 +7,7 @@ import { RECIPES } from './config.ts';
 import { regrowingCells } from './forest.ts';
 import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
 import { population } from './rules.ts';
+import { villageNeeds } from './village-trade.ts';
 import type { Building, House, NewsItem, NewsKind, NewsMemo, Player, Producer, Resource, Result, TradeRoute, World } from './types.ts';
 
 /** Messages kept per person. */
@@ -132,6 +133,16 @@ function collectWarnings(world: World, player: Player, memo: NewsMemo): void {
 
 /** The trader arrives at or leaves one of the person's trade posts; on leaving, what auto-sell sold. */
 function collectTrader(world: World, player: Player, memo: NewsMemo): void {
+  // The village's trader (#24): it says what the village needs.
+  const village = player.villageTrader;
+  if (village && world.village) {
+    const was = memo.docked.village ?? false;
+    memo.docked.village = village.docked;
+    if (village.docked && !was) {
+      const needs = villageNeeds(world).map((r) => RESOURCE_NAMES[r].toLowerCase()).join(' and ');
+      postNews(world, player, 'trader', `The trader of ${world.village.name} is at your trade post for ${Math.ceil(village.timerMs / 1000)} s: the village needs ${needs}`);
+    }
+  }
   for (const route of ['harbor', 'caravan'] as const) {
     const trader = player.traders[route];
     const docked = trader?.docked ?? false;

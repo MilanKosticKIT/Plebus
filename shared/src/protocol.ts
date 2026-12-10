@@ -45,7 +45,10 @@ export type ClientMessage =
   | { t: 'join'; name: string; color: string }
   | { t: 'resume'; token: string }
   | { t: 'build'; type: BuildingType; x: number; y: number }
-  | { t: 'upgrade'; id: number }
+  /** `free`: the village's master builder does it (#24). */
+  | { t: 'upgrade'; id: number; free?: boolean }
+  /** Buy from (amount > 0) or sell to (amount < 0) the NPC village's trader at the own trade post (#24). */
+  | { t: 'villageTrade'; resource: Resource; amount: number }
   | { t: 'toggle'; id: number }
   | { t: 'demolish'; id: number }
   | { t: 'setSpeed'; speed: Speed }
