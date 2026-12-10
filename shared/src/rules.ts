@@ -42,7 +42,7 @@ import {
   warehouseCapacity,
 } from './config.ts';
 import { DIRS, DIR_STEP, berthOrigin, footprintCells, hasBerth } from './footprint.ts';
-import { clearForest, fell, growForest, nextTree, plant, plantLock, workArea } from './forest.ts';
+import { clearForest, fell, growForest, meadowFactor, meadowShares, nextTree, plant, plantLock, usesMeadow, workArea } from './forest.ts';
 import { generateMap, placeOre } from './mapgen.ts';
 import { centreOf, startCheck, territoryLock } from './territory.ts';
 import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
@@ -775,13 +775,17 @@ function runWoodcutter(world: World, player: Player, producer: Producer, dt: num
   producer.blocked = false;
 }
 
-function runProducer(world: World, player: Player, producer: Producer, dt: number): void {
+function runProducer(world: World, player: Player, producer: Producer, dt: number, meadow: Map<number, number>): void {
+  // The meadow in reach is kept up to date even while paused, for the panel (#42).
+  const share = meadow.get(producer.id);
+  if (share !== undefined) producer.meadow = Math.round(share * 10) / 10;
   if (producer.paused || producer.unpaid) return;
   if (producer.type === 'woodcutter') return runWoodcutter(world, player, producer, dt);
   const recipe = RECIPES[producer.type];
   const duration = productionMs(producer.type, producer.level);
   const capacity = storageCapacity(world, player.id);
-  producer.progressMs += dt;
+  // Orchards and sheep farms work as fast as their share of meadow allows.
+  producer.progressMs += share === undefined ? dt : dt * meadowFactor(share);
   while (producer.progressMs >= duration) {
     // A finished batch waits at the end until there is room and the ingredients are there.
     if (player.stock[recipe.output] + recipe.amount > capacity) {
@@ -1007,9 +1011,10 @@ export function advance(world: World, dt: number): void {
   const first = producers.filter((p) => p.priority);
   const rest = producers.filter((p) => !p.priority);
   const turn = rest.length ? Math.floor(world.time / 1000) % rest.length : 0;
+  const meadow = producers.some((p) => usesMeadow(p.type)) ? meadowShares(world) : new Map<number, number>();
   for (const p of [...first, ...rest.slice(turn), ...rest.slice(0, turn)]) {
     const player = players.get(p.owner);
-    if (player) runProducer(world, player, p, dt);
+    if (player) runProducer(world, player, p, dt, meadow);
   }
   for (const player of world.players) runTrader(world, player, dt);
   for (const player of world.players) {

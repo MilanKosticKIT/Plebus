@@ -11,6 +11,7 @@ import {
   footprintCells,
   hasBerth,
   isProducer,
+  meadowFactor,
   productionMs,
   type Building,
   type Dir,
@@ -598,10 +599,13 @@ export class Scene {
         const duration = productionMs(b.type, b.level);
         const running = !b.paused && !b.unpaid && !b.blocked && !b.starved && !b.plantingMs;
         const batch = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : duration;
-        fraction = Math.min(1, (b.progressMs + (running ? elapsed : 0)) / batch);
-        color = b.blocked || b.starved || b.unpaid ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
+        // Orchards and sheep farms run as fast as their meadow allows (#42).
+        const pace = b.meadow !== undefined ? meadowFactor(b.meadow) : 1;
+        fraction = Math.min(1, (b.progressMs + (running ? elapsed * pace : 0)) / batch);
+        const stuck = b.blocked || b.starved || b.unpaid || b.noOre || b.meadow === 0;
+        color = stuck ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
         if (b.paused) drawPause(view.status);
-        else if (b.blocked || b.starved || b.unpaid) drawWarning(view.status);
+        else if (stuck) drawWarning(view.status);
       } else {
         continue;
       }

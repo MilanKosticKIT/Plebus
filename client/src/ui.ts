@@ -14,6 +14,9 @@ import {
   ironInReach,
   houseTax,
   SLOW_GATHER_MS,
+  MEADOW_FULL,
+  meadowFactor,
+  usesMeadow,
   SUSTAINABLE_WOOD_LEFT,
   RECIPES,
   REQUIRED_NEIGHBOR,
@@ -595,6 +598,8 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       ? '<span class="status-bad">Storage full</span>'
       : b.noOre
       ? '<span class="status-bad">Ore veins empty: build a mine at another vein</span>'
+      : usesMeadow(b.type) && b.meadow === 0
+      ? '<span class="status-bad">No free meadow in reach: stands still</span>'
       : b.starved
         ? `<span class="status-bad">Waiting for ${missing.join(' and ') || 'ingredients'}</span>`
         : '<span class="status-good">Working</span>';
@@ -604,6 +609,13 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     ['Status', status],
   ];
   if (b.type === 'mine') rows.splice(1, 0, ['Ore in reach', `${ironInReach(world, b.x, b.y)} ${RESOURCE_ICONS.iron} left in its veins`]);
+  if (usesMeadow(b.type) && b.meadow !== undefined) {
+    const speed = Math.round(meadowFactor(b.meadow) * 100);
+    rows.splice(1, 0, [
+      'Meadow in reach',
+      `${b.meadow} cells (${MEADOW_FULL} for full speed): <span class="${speed < 100 ? 'status-bad' : 'status-good'}">${speed} % speed</span>`,
+    ]);
+  }
   if (inputs) rows.push(['Priority', b.priority ? '<span class="status-good">First for its ingredients</span>' : 'Takes turns with the others']);
   return rows;
 }

@@ -84,6 +84,8 @@ import {
   type TechId,
   WAREHOUSE_CAPACITY_PER_LEVEL,
   WOODCUTTER_RANGE,
+  MEADOW_FULL,
+  usesMeadow,
   YOUNG_FOREST_WOOD,
   caravanTradesLike,
   costFor,
@@ -379,7 +381,9 @@ function producerSection(type: ProducerType): string {
   const wood =
     type === 'woodcutter'
       ? `<p class="note">The woodcutter fells trees within ${WOODCUTTER_RANGE} cells. Without forest in reach it gathers only 1 wood every ${sec(SLOW_GATHER_MS)} s, at any level. See <a href="forestry.html">Forestry</a>.</p>`
-      : '';
+      : usesMeadow(type)
+        ? `<p class="note">Works the free meadow within ${WOODCUTTER_RANGE} cells of its footprint: grass without buildings, forest or plantings. With ${MEADOW_FULL} cells or more it works at full speed, with fewer proportionally slower, without any it stands still. Orchards and sheep farms share the cells they both reach. Placing one shows its meadow and speed.</p>`
+        : '';
   const users = consumersOf(recipe.output);
   const ups = upgradeLevelsUsing(recipe.output);
   const uses: string[] = [];
