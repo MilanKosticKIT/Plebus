@@ -5,7 +5,12 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
-## 1.6.0 – unreleased
+## 1.7.0 – unreleased
+
+## 1.6.0 – 2026-12-10
+
+Painted wild patches with their own ground (#45), territories as a calm outline (#35) and
+meadow for orchards and sheep farms (#42).
 
 - Painted wild patches (#45): wild wheat, flowers and pasture grass from four seasonal sets, each
   area of the map in one season, and wild animals on pastures (roe deer, hares and foxes often,
