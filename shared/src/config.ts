@@ -99,7 +99,7 @@ export const WAREHOUSE_CAPACITY_PER_LEVEL = 10;
  * of the highest level whose needs are met. Residents never leave over it.
  * Goods are per resident per meal (cider 1 per 10 residents a minute; books and furniture
  * 0.25 each); fractions are carried to the next meal like food. `market`: a market within
- * MARKET_RADIUS of the house; `chapel` likewise (level 4, #33).
+ * MARKET_RADIUS of the house; `chapel` within CHAPEL_RADIUS (level 4, #33).
  */
 export const HOUSE_NEEDS: Record<number, { goods: Partial<Record<Resource, number>>; bothFoods?: boolean; market?: boolean; chapel?: boolean }> = {
   3: { goods: { cider: 0.05 }, bothFoods: true, market: true },
@@ -111,6 +111,8 @@ export const HOUSE_NEEDS: Record<number, { goods: Partial<Record<Resource, numbe
 export const TAX_PER_RESIDENT = [0, 0.5, 0.5, 1, 1.25, 1.75];
 /** Cells from a market's centre to a house's centre that it serves. */
 export const MARKET_RADIUS = 6;
+/** Cells a chapel serves: wider than a market, as there are few of them (#33). */
+export const CHAPEL_RADIUS = 9;
 
 /**
  * Territory, like in Anno: a player builds only inside their own area. It starts as a circle

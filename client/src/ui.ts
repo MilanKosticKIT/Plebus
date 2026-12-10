@@ -9,6 +9,7 @@ import {
   CARAVAN_LEVELS,
   LIBRARY_RESIDENTS,
   HOUSE_NEEDS,
+  CHAPEL_RADIUS,
   MARKET_RADIUS,
   ironInReach,
   houseTax,
@@ -508,7 +509,7 @@ const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>'
 
 function describe(world: World, b: Building, capacity: number, owner: Player): [string, string][] {
   if (b.type === 'market') return [['Serves', `Houses from level 3 within ${MARKET_RADIUS} cells`]];
-  if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${MARKET_RADIUS} cells`]];
+  if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${CHAPEL_RADIUS} cells`]];
   if (b.type === 'library') {
     return [
       ['Building levels', `up to ${levelLimit(owner.libraryLevel)}`],

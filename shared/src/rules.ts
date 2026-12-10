@@ -1,6 +1,7 @@
 import {
   BOTH_FOODS_MULTIPLIER,
   HOUSE_NEEDS,
+  CHAPEL_RADIUS,
   MARKET_RADIUS,
   ORE_PER_VEIN,
   TAX_PER_RESIDENT,
@@ -857,21 +858,24 @@ function runTrader(world: World, player: Player, dt: number): void {
 /** Services with a reach: houses want one near them (market from level 3, chapel from level 4). */
 export type Service = 'market' | 'chapel';
 
+/** Cells a market or chapel serves. */
+export const reachOf = (service: Service): number => (service === 'chapel' ? CHAPEL_RADIUS : MARKET_RADIUS);
+
 /** Whether one of the owner's markets (or chapels) serves a house at (x, y). */
 export function marketInReach(world: World, owner: string, x: number, y: number, service: Service = 'market'): boolean {
-  return world.buildings.some((b) => b.type === service && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= MARKET_RADIUS);
+  return world.buildings.some((b) => b.type === service && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reachOf(service));
 }
 
 /** What a market at (x, y) would serve: the cells of its reach and the owner's houses in it. */
 export function marketReach(world: World, owner: string, x: number, y: number, service: Service = 'market'): { cells: number[]; houses: House[] } {
   const cells: number[] = [];
-  const r = Math.floor(MARKET_RADIUS);
+  const r = Math.floor(reachOf(service));
   for (let cy = y - r; cy <= y + r + 1; cy++) {
     for (let cx = x - r; cx <= x + r + 1; cx++) {
-      if (cx >= 0 && cy >= 0 && cx < world.width && cy < world.height && Math.hypot(cx - x - 0.5, cy - y - 0.5) <= MARKET_RADIUS) cells.push(cy * world.width + cx);
+      if (cx >= 0 && cy >= 0 && cx < world.width && cy < world.height && Math.hypot(cx - x - 0.5, cy - y - 0.5) <= reachOf(service)) cells.push(cy * world.width + cx);
     }
   }
-  const houses = world.buildings.filter((b): b is House => b.type === 'house' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= MARKET_RADIUS);
+  const houses = world.buildings.filter((b): b is House => b.type === 'house' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reachOf(service));
   return { cells, houses };
 }
 
