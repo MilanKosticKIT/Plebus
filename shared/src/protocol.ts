@@ -19,6 +19,8 @@ export interface GameInfo {
   players: { name: string; color: string }[];
   /** Game time in milliseconds. */
   time: number;
+  /** Someone paused it (#49). */
+  paused?: boolean;
 }
 
 /** Messages from a browser to the server. */
@@ -30,6 +32,8 @@ export type ClientMessage =
   | { t: 'toggle'; id: number }
   | { t: 'demolish'; id: number }
   | { t: 'setSpeed'; speed: Speed }
+  /** Pauses or resumes the game; only its host may (player 1, or the next one online; #49). */
+  | { t: 'pauseGame'; paused: boolean }
   | { t: 'research'; tech: TechId }
   /** Buy from (amount > 0) or sell to (amount < 0) the trader at the own harbor. */
   | { t: 'trade'; resource: Resource; amount: number }
@@ -79,6 +83,10 @@ export type ServerMessage =
       ore?: Record<number, number>;
       /** Time since the last upkeep payment (nerd mode shows when the next is due). */
       upkeepMs?: number;
+      /** Who paused the game: a player id, or `admin` (#49). */
+      pausedBy?: string;
+      /** The player who may pause and resume: player 1, or the first one online after them. */
+      host?: string;
     }
   | { t: 'saves'; saves: SaveInfo[] }
   | { t: 'saved'; name: string }
