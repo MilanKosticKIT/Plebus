@@ -235,6 +235,12 @@ GitLab; it merges after the full run. The mirror then brings both branches to Gi
 Fetching from GitHub needs a login while the repository is private: a token as password, or an SSH
 key. Never put a token into the remote URL, it would end up in `.git/config`.
 
+### Art
+
+The painted art lives in `client/src/assets/` as WebP atlases. What exists, what is missing and
+the prompts to paint it are in [`art/`](art/README.md): a master prompt for the look of the
+game and one file per area (buildings, goods, animals, ground, research).
+
 ## Develop
 
 ```bash
