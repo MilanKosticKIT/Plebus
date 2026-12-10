@@ -5,6 +5,16 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.6.1 – 2026-12-10
+
+- Replanting (#53) comes with library level 3 (was 5) and costs like the other research of that
+  level. With it on, a woodcutter plants every cell in its reach it felled bare, as soon as it is
+  bare, not only once nothing is left; with nothing left at all it also plants open meadow.
+- Reconnecting after a lost connection waits 1, 2, 4 … at most 30 seconds (± 20 %) instead of
+  trying every second, and a tab in the background waits until it is seen again (#51). When the
+  server stops (a deploy), it tells every browser it restarts (close code 1012); they wait 3
+  seconds before the first try. Many tabs behind one address no longer get it blocked.
+
 ## 1.6.0 – 2026-12-10
 
 Painted wild patches with their own ground (#45), territories as a calm outline (#35) and
