@@ -28,6 +28,12 @@ download. Patch releases (`x.y.z`) are for fixes.
   shrunk trees.
 - Fix (#68): the tooltip on the map follows the game: an ore vein's iron, a forest's wood or a
   building's level update while the pointer rests on it, not only after moving away and back.
+- New library level 5 research (costs like the other level 5 research):
+  - Three-field rotation (#60): orchards and sheep farms work at full speed with 4 meadow cells in reach instead of 6.
+  - Guild law (#64): the workshops (sawmill, mine, smithy, paper mill, brickworks, glassworks, window works) cost 20 % less upkeep.
+  - Forestry (#62, after replanting): forest in your woodcutters' reach grows back twice as fast, plantings take half the time.
+  - Town charter (#59): markets and chapels serve houses 2 cells further away (market 8, chapel 11).
+  - Land survey (#69): warehouses extend the territory 11 cells around them instead of 8, harbor markets and caravan posts 8.
 
 ## 1.6.1 – 2026-12-10
 

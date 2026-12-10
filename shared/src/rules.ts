@@ -15,8 +15,10 @@ import {
   MAP_SIZES,
   PLANTING_COST,
   UPKEEP_INTERVAL_MS,
-  upkeepPerMinute,
-  PLANTING_MS,
+  FORESTRY_FACTOR,
+  TOWN_CHARTER_BONUS,
+  plantingMsFor,
+  upkeepFor,
   RECIPES,
   REQUIRED_NEIGHBOR,
   SLOW_GATHER_MS,
@@ -42,7 +44,7 @@ import {
   warehouseCapacity,
 } from './config.ts';
 import { DIRS, DIR_STEP, berthOrigin, footprintCells, hasBerth } from './footprint.ts';
-import { clearForest, fell, growForest, meadowFactor, meadowShares, nextTree, plant, plantLock, usesMeadow, workArea } from './forest.ts';
+import { clearForest, fell, growForest, meadowFactor, meadowFullFor, meadowShares, nextTree, plant, plantLock, usesMeadow, workArea } from './forest.ts';
 import { generateMap, placeOre } from './mapgen.ts';
 import { centreOf, startCheck, territoryLock } from './territory.ts';
 import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
@@ -709,8 +711,8 @@ export function reforest(world: World, playerId: string, buildingId: number, x: 
   const lock = reforestLock(world, player, building, x, y);
   if (lock) return fail(lock);
   pay(player, PLANTING_COST);
-  plant(world, y * world.width + x, PLANTING_MS);
-  (building as Producer).plantingMs = PLANTING_MS;
+  plant(world, y * world.width + x, plantingMsFor(player.research));
+  (building as Producer).plantingMs = plantingMsFor(player.research);
   return OK;
 }
 
@@ -753,8 +755,8 @@ function autoPlant(world: World, player: Player, producer: Producer): boolean {
   const spot = candidates.sort((a, b) => a.dist - b.dist || a.cell - b.cell)[0];
   if (!spot) return false;
   pay(player, PLANTING_COST);
-  plant(world, spot.cell, PLANTING_MS);
-  producer.plantingMs = PLANTING_MS;
+  plant(world, spot.cell, plantingMsFor(player.research));
+  producer.plantingMs = plantingMsFor(player.research);
   producer.progressMs = 0;
   return true;
 }
@@ -795,7 +797,7 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
   const duration = productionMs(producer.type, producer.level);
   const capacity = storageCapacity(world, player.id);
   // Orchards and sheep farms work as fast as their share of meadow allows.
-  producer.progressMs += share === undefined ? dt : dt * meadowFactor(share);
+  producer.progressMs += share === undefined ? dt : dt * meadowFactor(share, meadowFullFor(player.research));
   while (producer.progressMs >= duration) {
     // A finished batch waits at the end until there is room and the ingredients are there.
     if (player.stock[recipe.output] + recipe.amount > capacity) {
@@ -873,23 +875,29 @@ function runTrader(world: World, player: Player, dt: number): void {
 export type Service = 'market' | 'chapel';
 
 /** Cells a market or chapel serves. */
-export const reachOf = (service: Service): number => (service === 'chapel' ? CHAPEL_RADIUS : MARKET_RADIUS);
+/** Cells a market or chapel serves; town charter (#59) adds TOWN_CHARTER_BONUS. */
+export const reachOf = (service: Service, research: readonly TechId[] = []): number =>
+  (service === 'chapel' ? CHAPEL_RADIUS : MARKET_RADIUS) + (research.includes('townCharter') ? TOWN_CHARTER_BONUS : 0);
+
+const researchOf = (world: World, playerId: string): readonly TechId[] => world.players.find((p) => p.id === playerId)?.research ?? [];
 
 /** Whether one of the owner's markets (or chapels) serves a house at (x, y). */
 export function marketInReach(world: World, owner: string, x: number, y: number, service: Service = 'market'): boolean {
-  return world.buildings.some((b) => b.type === service && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reachOf(service));
+  const reach = reachOf(service, researchOf(world, owner));
+  return world.buildings.some((b) => b.type === service && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reach);
 }
 
 /** What a market at (x, y) would serve: the cells of its reach and the owner's houses in it. */
 export function marketReach(world: World, owner: string, x: number, y: number, service: Service = 'market'): { cells: number[]; houses: House[] } {
   const cells: number[] = [];
-  const r = Math.floor(reachOf(service));
+  const reach = reachOf(service, researchOf(world, owner));
+  const r = Math.floor(reach);
   for (let cy = y - r; cy <= y + r + 1; cy++) {
     for (let cx = x - r; cx <= x + r + 1; cx++) {
-      if (cx >= 0 && cy >= 0 && cx < world.width && cy < world.height && Math.hypot(cx - x - 0.5, cy - y - 0.5) <= reachOf(service)) cells.push(cy * world.width + cx);
+      if (cx >= 0 && cy >= 0 && cx < world.width && cy < world.height && Math.hypot(cx - x - 0.5, cy - y - 0.5) <= reach) cells.push(cy * world.width + cx);
     }
   }
-  const houses = world.buildings.filter((b): b is House => b.type === 'house' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reachOf(service));
+  const houses = world.buildings.filter((b): b is House => b.type === 'house' && b.owner === owner && Math.hypot(b.x - x, b.y - y) <= reach);
   return { cells, houses };
 }
 
@@ -991,7 +999,7 @@ function payUpkeep(world: World, players: Map<string, Player>): void {
   for (const b of world.buildings) {
     const player = players.get(b.owner);
     if (!player) continue;
-    const cost = isProducer(b) && b.paused ? 0 : upkeepPerMinute(b.type, b.level) * share;
+    const cost = isProducer(b) && b.paused ? 0 : upkeepFor(player.research, b.type, b.level) * share;
     if (player.stock.money >= cost) {
       player.stock.money -= cost;
       delete b.unpaid;
@@ -1001,11 +1009,21 @@ function payUpkeep(world: World, players: Map<string, Player>): void {
   }
 }
 
+/** Forest cells in reach of a woodcutter whose owner researched forestry (#62). */
+function forestryCells(world: World, players: Map<string, Player>): Set<number> {
+  const cells = new Set<number>();
+  for (const b of world.buildings) {
+    if (b.type !== 'woodcutter' || !players.get(b.owner)?.research.includes('forestry')) continue;
+    for (const { cell } of workArea(world, b)) if (world.forest[cell]) cells.add(cell);
+  }
+  return cells;
+}
+
 /** Advances the simulation by `dt` milliseconds of game time. */
 export function advance(world: World, dt: number): void {
   world.time += dt;
-  growForest(world, dt);
   const players = new Map(world.players.map((p) => [p.id, p]));
+  growForest(world, dt, forestryCells(world, players), FORESTRY_FACTOR);
   // Feeding the residents comes first.
   for (const b of world.buildings) {
     const player = players.get(b.owner);

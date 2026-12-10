@@ -16,7 +16,7 @@ import {
   MEADOW_FULL,
 } from './config.ts';
 import { economy, type Economy } from './economy.ts';
-import { meadowFactor, meadowForecast, plantLock, reachableWood, usesMeadow, woodAt, workArea } from './forest.ts';
+import { meadowFactor, meadowForecast, meadowFullFor, plantLock, reachableWood, usesMeadow, woodAt, workArea } from './forest.ts';
 import { startCheck, suggestStart, territories, territoryGainCells, territoryLock } from './territory.ts';
 import {
   build,
@@ -66,6 +66,11 @@ const RESEARCH_PLAN: readonly TechId[] = [
   'tradingPost',
   'tradeLeague',
   'replanting',
+  'townCharter',
+  'threeFieldRotation',
+  'guildLaw',
+  'landSurvey',
+  'forestry',
   'merchantGuild',
   'caravanGuild',
 ];
@@ -236,7 +241,7 @@ function capacityOf(world: World, player: Player, type: ProducerType): number {
   return world.buildings
     .filter((b) => b.owner === player.id && b.type === type && !('paused' in b && b.paused))
     // Orchards and sheep farms only as fast as their meadow allows (#42).
-    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount * ('meadow' in b && b.meadow !== undefined ? meadowFactor(b.meadow) : 1), 0);
+    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount * ('meadow' in b && b.meadow !== undefined ? meadowFactor(b.meadow, meadowFullFor(player.research)) : 1), 0);
 }
 
 const own = (world: World, player: Player, type: BuildingType) =>

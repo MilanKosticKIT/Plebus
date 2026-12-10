@@ -484,10 +484,67 @@ export const TECHS: Record<TechId, Tech> = {
     cost: { wood: 42, stone: 34, money: 900, paper: 2 },
     unlocks: { improvement: 'replanting' },
   },
+  // Library 5 improvements (#60, #64, #62): costs like the other library 5 research.
+  threeFieldRotation: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'threeFieldRotation' },
+  },
+  guildLaw: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'guildLaw' },
+  },
+  forestry: {
+    library: 5,
+    requires: 'replanting',
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'forestry' },
+  },
+  townCharter: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'townCharter' },
+  },
+  landSurvey: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'landSurvey' },
+  },
 };
 
 /** The building each improvement is for (research book, encyclopedia). */
-export const IMPROVEMENT_BUILDING: Record<Improvement, BuildingType> = { replanting: 'woodcutter' };
+export const IMPROVEMENT_BUILDING: Record<Improvement, BuildingType> = {
+  replanting: 'woodcutter',
+  threeFieldRotation: 'orchard',
+  guildLaw: 'sawmill',
+  forestry: 'woodcutter',
+  townCharter: 'market',
+  landSurvey: 'warehouse',
+};
+
+/** Town charter (#59): cells markets and chapels reach further. */
+export const TOWN_CHARTER_BONUS = 2;
+/** Land survey (#69): territory around warehouses, and around trade posts, which add none without it. */
+export const LAND_SURVEY_WAREHOUSE_RADIUS = 11;
+export const LAND_SURVEY_POST_RADIUS = 8;
+
+/** Three-field rotation (#60): meadow cells for full speed with the research (else MEADOW_FULL). */
+export const MEADOW_FULL_ROTATION = 4;
+/** Guild law (#64): the workshops it makes cheaper, and their share of the usual upkeep. */
+export const GUILD_WORKSHOPS: readonly BuildingType[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
+export const GUILD_UPKEEP_FACTOR = 0.8;
+/** Forestry (#62): regrowth and planting this many times as fast in a player's woodcutters' reach. */
+export const FORESTRY_FACTOR = 2;
+
+/** Money per minute a building costs its owner, after the owner's research (guild law). */
+export function upkeepFor(research: readonly TechId[], type: BuildingType, level: number): number {
+  const base = upkeepPerMinute(type, level);
+  return research.includes('guildLaw') && GUILD_WORKSHOPS.includes(type) ? base * GUILD_UPKEEP_FACTOR : base;
+}
+
+/** How long a planting of this player takes to become young forest. */
+export const plantingMsFor = (research: readonly TechId[]) => (research.includes('forestry') ? PLANTING_MS / FORESTRY_FACTOR : PLANTING_MS);
 
 /** The research that allows building this type, if it needs one. */
 export function techForBuilding(type: BuildingType): TechId | undefined {

@@ -48,6 +48,9 @@ import {
   TECHS,
   BUILDING_TEXT,
   upkeepPerMinute,
+  meadowFullFor,
+  upkeepFor,
+  reachOf,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
@@ -511,8 +514,8 @@ const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
 const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>';
 
 function describe(world: World, b: Building, capacity: number, owner: Player): [string, string][] {
-  if (b.type === 'market') return [['Serves', `Houses from level 3 within ${MARKET_RADIUS} cells`]];
-  if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${CHAPEL_RADIUS} cells`]];
+  if (b.type === 'market') return [['Serves', `Houses from level 3 within ${reachOf('market', owner.research)} cells`]];
+  if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${reachOf('chapel', owner.research)} cells`]];
   if (b.type === 'library') {
     return [
       ['Building levels', `up to ${levelLimit(owner.libraryLevel)}`],
@@ -608,10 +611,11 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
   ];
   if (b.type === 'mine') rows.splice(1, 0, ['Ore in reach', `${ironInReach(world, b.x, b.y)} ${RESOURCE_ICONS.iron} left in its veins`]);
   if (usesMeadow(b.type) && b.meadow !== undefined) {
-    const speed = Math.round(meadowFactor(b.meadow) * 100);
+    const full = meadowFullFor(owner.research);
+    const speed = Math.round(meadowFactor(b.meadow, full) * 100);
     rows.splice(1, 0, [
       'Meadow in reach',
-      `${b.meadow} cells (${MEADOW_FULL} for full speed): <span class="${speed < 100 ? 'status-bad' : 'status-good'}">${speed} % speed</span>`,
+      `${b.meadow} cells (${full} for full speed): <span class="${speed < 100 ? 'status-bad' : 'status-good'}">${speed} % speed</span>`,
     ]);
   }
   if (inputs) rows.push(['Priority', b.priority ? '<span class="status-good">First for its ingredients</span>' : 'Takes turns with the others']);
@@ -634,7 +638,7 @@ export function renderPanel(
   }
   panel.hidden = false;
   const mine = me?.id === owner.id;
-  const upkeep = upkeepPerMinute(b.type, b.level);
+  const upkeep = upkeepFor(owner.research, b.type, b.level);
   const upkeepRow: [string, string][] = upkeep
     ? [['Upkeep', `${formatAmount(upkeep)} ${RESOURCE_ICONS.money} / min${isProducer(b) && b.paused ? ' (none while paused)' : ''}`]]
     : [];
