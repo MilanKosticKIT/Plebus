@@ -1,0 +1,205 @@
+/* Homelab web UI theme (templates/web-ui): light and dark from the system setting, a glass
+   bar on top with tabs, solid cards below. Taken from the robots control centre; copy this
+   file into a project and add the project's own rules after it, without changing these. */
+
+/* --- tokens: every colour comes from here, so dark mode only redefines them ------------- */
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --fg: #1c1f24;
+  --muted: #646b75;
+  --line: #dde1e6;
+  --accent: #2f6bff;
+  --ok: #1f9d55;
+  --warn: #c98a12;
+  --bad: #d6342c;
+  --track: rgba(118, 118, 128, 0.24);          /* empty part of bars and segments */
+  /* glass (as iOS): translucent, blurred backdrop, a bright edge and a soft shadow */
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-bar: rgba(255, 255, 255, 0.8);       /* the bar on top: text scrolls under it, so denser */
+  --glass-strong: rgba(255, 255, 255, 0.92);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-line: rgba(28, 31, 36, 0.08);
+  --glass-shadow: 0 6px 24px rgba(20, 24, 33, 0.10), 0 1px 2px rgba(20, 24, 33, 0.06);
+  --radius: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b;
+    --card: #1d2025;
+    --fg: #e7e9ec;
+    --muted: #9aa1aa;
+    --line: #2d3138;
+    --accent: #6b95ff;
+    --ok: #3fc27a;
+    --warn: #e2a93a;
+    --bad: #ff6b63;
+    --glass: rgba(42, 46, 54, 0.55);
+    --glass-bar: rgba(29, 32, 37, 0.8);
+    --glass-strong: rgba(78, 84, 96, 0.75);
+    --glass-edge: rgba(255, 255, 255, 0.14);
+    --glass-line: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 6px 24px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+}
+
+/* --- base ---------------------------------------------------------------------------- */
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); font: 15px/1.5 system-ui, sans-serif; background: var(--bg);
+  /* a faint wash of colour behind everything, so the glass has something to show through */
+  background-image: radial-gradient(1200px 500px at 10% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    radial-gradient(900px 500px at 100% 0%, color-mix(in srgb, var(--ok) 7%, transparent), transparent 70%);
+  background-attachment: fixed; }
+a { color: var(--accent); text-decoration: none; }       /* links as on iOS */
+a:active { opacity: 0.6; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { margin: 0 0 4px; font-size: 1.5rem; }
+h2 { margin: 0 0 8px; font-size: 1.05rem; }
+h3 { margin: 14px 0 4px; font-size: 0.95rem; }
+.section-title { font-size: 1.1rem; margin: 22px 0 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }
+.error { color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* --- glass: only the bar on top, the tabs, the back button (and pressing a .row-link) -- */
+.glass { background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--glass-shadow),
+  inset 0 1px 0 var(--glass-edge); -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--card); }
+}
+/* the bar on top: glass over the page as it scrolls by; the app name left, tabs right */
+header.glass { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px;
+  position: sticky; top: 0; z-index: 10; border-width: 0 0 1px; border-radius: 0; box-shadow: 0 1px 0 var(--glass-line);
+  background: var(--glass-bar); }
+header strong { font-size: 1.05rem; letter-spacing: -0.01em; }
+/* tabs: a segmented glass pill, the open one a brighter lens (class "active", e.g. NavLink) */
+nav { display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
+nav a { color: var(--muted); padding: 6px 14px; border-radius: 999px; font-weight: 500; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent; transition: background 0.2s ease, color 0.2s ease; }
+nav a:hover { color: var(--fg); }
+nav a.active, nav a[aria-current="page"] { color: var(--fg); font-weight: 600; background: var(--glass-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), inset 0 1px 0 var(--glass-edge); }
+@media (max-width: 420px) {
+  header.glass { padding: 8px 12px; gap: 8px; }
+  nav a { padding: 6px 10px; font-size: 0.92rem; }
+}
+/* back button as on iOS: chevron and the previous page's title in a glass pill */
+.back-button { display: inline-flex; width: auto; font-family: inherit; cursor: pointer; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 18px 0 12px; margin: 4px 0 12px; border-radius: 999px; color: var(--fg);
+  font-weight: 600; font-size: 1rem; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, background 0.15s ease; }
+.back-button svg { width: 10px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4;
+  stroke-linecap: round; stroke-linejoin: round; }
+.back-button:hover, .back-button:active { background: var(--glass-strong); }
+.back-button:active { transform: scale(0.96); }
+/* a heading that opens a page of its own, as a row on iOS (Settings, Health): the whole row is
+   the button, title left, grey chevron right, 44 px tall. No glass at rest; pressing shows a
+   glass lens and squeezes it a little, like the back button. Only the heading row, not the
+   whole card: a chart or list inside keeps its own taps.
+   <h2><a class="row-link" href="…">Titel</a></h2> */
+h2:has(> .row-link), h3:has(> .row-link) { margin: -6px -10px 4px; }
+.row-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
+  padding: 0 10px; border: 1px solid transparent; border-radius: 12px; color: var(--fg); text-decoration: none;
+  -webkit-tap-highlight-color: transparent; transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+.row-link::after { content: ""; flex: none; width: 8px; height: 14px; background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M2 2l8 8-8 8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M2 2l8 8-8 8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+@media (hover: hover) { .row-link:hover { background: var(--glass); border-color: var(--glass-line); } }
+.row-link:active { opacity: 1; background: var(--glass-strong); border-color: var(--glass-line);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge); transform: scale(0.98); }
+.row-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) { .row-link::after { background: LinkText; } }
+
+/* --- cards: solid, not glass --------------------------------------------------------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
+  margin: 12px 0; scroll-margin-top: 72px; }   /* scrolled to: lands below the sticky bar */
+.card.on { border-color: var(--ok); }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.grid-2 { display: grid; grid-template-columns: minmax(260px, 1fr) 2.4fr; gap: 0 16px; align-items: start; }
+@media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* --- badges: a pill with a coloured outline for a state ------------------------------- */
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { display: inline-block; font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: var(--bg);
+  color: var(--muted); border: 1px solid var(--line); font-weight: 500; white-space: nowrap; }
+.badge.info { color: var(--accent); border-color: var(--accent); }
+.badge.ok { color: var(--ok); border-color: var(--ok); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.badge.bad { color: var(--bad); border-color: var(--bad); }
+
+/* --- buttons: full width by default (phone first), pills for small actions ----------- */
+button, .button { font: inherit; font-weight: 600; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--accent);
+  color: #fff; cursor: pointer; width: 100%; margin-top: 8px; display: inline-block; text-align: center; }
+button:disabled { opacity: 0.55; cursor: default; }
+/* white text: the colour classes .warn/.ok also colour text and would hide it */
+button.warn { background: var(--warn); color: #fff; }
+button.danger { background: var(--bad); color: #fff; }
+button.inline { width: auto; margin: 0; padding: 6px 14px; }
+button.pill { width: auto; margin: 0; padding: 6px 14px; font-size: 0.85rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+button.pill.secondary { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+
+/* --- forms --------------------------------------------------------------------------- */
+label { display: block; margin: 8px 0; color: var(--muted); font-size: 0.85rem; }
+input, select, textarea { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 8px; font: inherit;
+  color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+input[type="time"], input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 2.4em; } /* iOS */
+input[type="checkbox"], input[type="radio"] { display: inline; width: auto; margin: 0; }
+label.check { display: flex; align-items: center; gap: 8px; color: var(--fg); }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+/* --- key/value lists, tables, lists --------------------------------------------------- */
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0 0; }
+dl > div { display: contents; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 6px 4px; }
+td { border-bottom: 1px solid var(--line); padding: 6px 4px; font-variant-numeric: tabular-nums; }
+tr.selected { background: var(--bg); }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }   /* wide tables on a phone */
+@media (max-width: 600px) { .hide-phone { display: none; } }
+.list { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
+.list li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.list li:last-child { border-bottom: 0; }
+/* a row with text left and a value (or segments) right */
+.list li.split { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.list li.split > :last-child { text-align: right; flex: none; }
+
+/* --- collapsible section: <details class="fold"><summary><h2>…</h2></summary>…</details> -- */
+.fold > summary { cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { display: inline; }
+.fold > summary .small { display: block; }
+.fold > summary h2::after { content: " ▸"; color: var(--muted); font-weight: 400; }
+.fold[open] > summary h2::after { content: " ▾"; }
+
+/* --- long lists start short: a few, then "10 mehr", "Alle n", "Weniger" --------------- */
+.show-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+
+/* --- numbers: tiles, progress, segments ---------------------------------------------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.stats div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.stats span { display: block; font-size: 0.75rem; color: var(--muted); }
+.stats strong { font-variant-numeric: tabular-nums; }
+.progress { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin: 8px 0 12px; border: 1px solid var(--line); }
+.progress > div { height: 100%; background: var(--accent); transition: width 0.5s; }
+/* segments, like the F1 dashboard's mini sectors: thin bars sharing a fixed width, one per
+   step (level, sector, stage); <span class="segments"><i class="ok"></i><i></i>…</span> */
+.segments { display: inline-flex; gap: 3px; width: 104px; vertical-align: middle; }
+.segments > i { flex: 1; height: 4px; border-radius: 1px; background: var(--track); }
+.segments > i.ok { background: var(--ok); }
+.segments > i.info { background: var(--accent); }
+.segments > i.warn { background: var(--warn); }
+.segments > i.bad { background: var(--bad); }
+.segments > i.now { animation: seg-pulse 1.6s ease-in-out infinite; }   /* the step in work */
+.segments > i.gap { margin-right: 4px; }                                 /* e.g. after the goal */
+@keyframes seg-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .segments > i.now { animation: none; } }

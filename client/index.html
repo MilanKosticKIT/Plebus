@@ -19,6 +19,10 @@
       <div id="resources" class="resources"></div>
       <div id="players" class="players"></div>
       <div id="speed" class="segmented small" title="Game speed">
+        <button type="button" data-pause title="Pause (Space)" aria-label="Pause">
+          <svg viewBox="0 0 24 24" class="when-running"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
+          <svg viewBox="0 0 24 24" class="when-paused"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" /></svg>
+        </button>
         <button type="button" data-speed="1">1×</button>
         <button type="button" data-speed="2">2×</button>
         <button type="button" data-speed="5">5×</button>
@@ -32,6 +36,8 @@
         Menu
       </button>
     </header>
+
+    <div id="paused" class="glass paused-banner" role="status" hidden></div>
 
     <aside id="panel" class="glass panel" hidden></aside>
     <aside id="nerd" class="glass nerd" hidden></aside>
@@ -193,6 +199,7 @@
           <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Open a category of the build bar, then pick its building by number (<kbd>1</kbd> <kbd>1</kbd> = woodcutter)</dd>
           <dt>Right click, <kbd>Esc</kbd></dt><dd>Stop placing / deselect</dd>
           <dt><kbd>U</kbd> <kbd>P</kbd> <kbd>Del</kbd></dt><dd>Upgrade, pause, demolish the selected building</dd>
+          <dt><kbd>Space</kbd></dt><dd>Pause or resume the game for everyone (player 1, or the next player online)</dd>
           <dt>Drag, wheel</dt><dd>Move and zoom the map</dd>
           <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>H</kbd></dt><dd>Zoom, centre on your buildings</dd>
           <dt><kbd>S</kbd></dt><dd>Statistics: production and use per resource, every player</dd>
@@ -265,7 +272,7 @@
         <h3>Trade log</h3>
         <div id="market-log" class="market-log"></div>
         <p class="hint">
-          Prices are fixed; selling pays less than buying. Auto-sell runs when the trader arrives, from #1 down,
+          Prices are fixed; selling pays less than buying. Auto-sell runs whenever a trader arrives, from #1 down,
           keeps the amount you set and sells at most “max” per visit. Changes apply from the next visit.
         </p>
         <button id="market-close" type="button" class="primary">Back to the game</button>

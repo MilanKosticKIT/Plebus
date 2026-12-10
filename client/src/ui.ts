@@ -27,8 +27,9 @@ import {
   houseCapacity,
   isProducer,
   reachableWood,
+  regrowingCells,
+  FORESTRY_FACTOR,
   tradesIn,
-  visitRoute,
   levelLimit,
   maxLevel,
   productionMs,
@@ -43,11 +44,15 @@ import {
   type ProducerType,
   type Resource,
   type Stock,
+  type TradeRoute,
   type Trader,
   type World,
   TECHS,
   BUILDING_TEXT,
   upkeepPerMinute,
+  meadowFullFor,
+  upkeepFor,
+  reachOf,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
@@ -511,8 +516,8 @@ const seconds = (ms: number) => `${Math.max(0, Math.ceil(ms / 1000))}`;
 const UNPAID = '<span class="status-bad">Unpaid: no money for its upkeep</span>';
 
 function describe(world: World, b: Building, capacity: number, owner: Player): [string, string][] {
-  if (b.type === 'market') return [['Serves', `Houses from level 3 within ${MARKET_RADIUS} cells`]];
-  if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${CHAPEL_RADIUS} cells`]];
+  if (b.type === 'market') return [['Serves', `Houses from level 3 within ${reachOf('market', owner.research)} cells`]];
+  if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${reachOf('chapel', owner.research)} cells`]];
   if (b.type === 'library') {
     return [
       ['Building levels', `up to ${levelLimit(owner.libraryLevel)}`],
@@ -520,28 +525,29 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
     ];
   }
   if (b.type === 'harbor' || b.type === 'caravan') {
-    const trader = owner.trader;
+    // Every trade post has its own trader (#52).
     const route = b.type;
+    const trader = owner.traders[route];
     const goodsHere = (Object.keys(TRADE_GOODS) as Resource[])
       .filter((r) => tradesIn(route, b.level, r))
       .map((r) => RESOURCE_ICONS[r])
       .join('');
-    const here = trader?.docked ? trader.at === route : visitRoute(world, owner) === route;
     const budget = (route === 'harbor' ? HARBOR_LEVELS : CARAVAN_LEVELS)[b.level]!.budget;
     const status = !trader
       ? 'Not yet'
-      : !here
-        ? `<span class="muted">Visits your ${route === 'harbor' ? 'caravan post' : 'harbor'}; switch the route in the market</span>`
-        : trader.docked
-          ? `<span class="status-good">Here</span>, leaves in <span data-k="trader"></span> s`
-          : `Arrives in <span data-k="trader"></span> s`;
+      : trader.docked
+        ? `<span class="status-good">Here</span>, leaves in <span data-k="trader-${route}"></span> s`
+        : `Arrives in <span data-k="trader-${route}"></span> s`;
     return [
       ['Trader', status],
-      ['Budget', here && trader?.docked ? `${trader.budget} ${RESOURCE_ICONS.money} left` : `${budget} ${RESOURCE_ICONS.money} per visit`],
+      ['Budget', trader?.docked ? `${trader.budget} ${RESOURCE_ICONS.money} left` : `${budget} ${RESOURCE_ICONS.money} per visit`],
       ['Trades', `<span class="goods">${goodsHere}</span>`],
     ];
   }
   if (b.type === 'woodcutter') {
+    // Thinned to the limit, the cells still show trees: the woodcutter waits for them to grow back.
+    const regrowing = regrowingCells(world, b);
+    const regrowth = regrowing * (owner.research.includes('forestry') ? FORESTRY_FACTOR : 1);
     const status = b.paused
       ? 'Paused'
       : b.unpaid
@@ -550,13 +556,23 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
         ? `<span class="status-good">Planting trees, ${Math.ceil(b.plantingMs / 1000)} s</span>`
         : b.blocked
           ? '<span class="status-bad">Storage full</span>'
-          : b.slow
-            ? '<span class="status-bad">No forest in reach: gathers slowly</span>'
-            : '<span class="status-good">Felling</span>';
+          : b.slow && regrowing
+            ? b.fullCut
+              ? 'Forest felled: waits for it to grow back'
+              : `Forest thinned to ${SUSTAINABLE_WOOD_LEFT} ${RESOURCE_ICONS.wood} per cell: fells what grows back`
+            : b.slow
+              ? '<span class="status-bad">No forest in reach: gathers slowly</span>'
+              : '<span class="status-good">Felling</span>';
     const per = b.slow ? SLOW_GATHER_MS : productionMs('woodcutter', b.level);
     return [
-      ['Produces', `<span class="goods">${RESOURCE_ICONS.wood}</span> / ${per / 1000} s`],
+      [
+        'Produces',
+        b.slow && regrowing
+          ? `about ${Math.min(regrowth, 60_000 / productionMs('woodcutter', b.level))} <span class="goods">${RESOURCE_ICONS.wood}</span> / min`
+          : `<span class="goods">${RESOURCE_ICONS.wood}</span> / ${per / 1000} s`,
+      ],
       ['Forest in reach', `${reachableWood(world, b)} ${RESOURCE_ICONS.wood} to fell`],
+      ...(regrowing ? [['Grows back', `${regrowing} cells, +${regrowth} ${RESOURCE_ICONS.wood} / min`] as [string, string]] : []),
       ['Mode', b.fullCut ? 'Full cut: fells cells bare' : `Sustainable: leaves ${SUSTAINABLE_WOOD_LEFT} wood per cell`],
       ...(owner.research.includes('replanting') ? [['Replanting', b.autoPlant ? 'Automatic: plants every bare clearing at once' : 'By hand'] as [string, string]] : []),
       ['Status', status],
@@ -610,10 +626,11 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
   ];
   if (b.type === 'mine') rows.splice(1, 0, ['Ore in reach', `${ironInReach(world, b.x, b.y)} ${RESOURCE_ICONS.iron} left in its veins`]);
   if (usesMeadow(b.type) && b.meadow !== undefined) {
-    const speed = Math.round(meadowFactor(b.meadow) * 100);
+    const full = meadowFullFor(owner.research);
+    const speed = Math.round(meadowFactor(b.meadow, full) * 100);
     rows.splice(1, 0, [
       'Meadow in reach',
-      `${b.meadow} cells (${MEADOW_FULL} for full speed): <span class="${speed < 100 ? 'status-bad' : 'status-good'}">${speed} % speed</span>`,
+      `${b.meadow} cells (${full} for full speed): <span class="${speed < 100 ? 'status-bad' : 'status-good'}">${speed} % speed</span>`,
     ]);
   }
   if (inputs) rows.push(['Priority', b.priority ? '<span class="status-good">First for its ingredients</span>' : 'Takes turns with the others']);
@@ -636,7 +653,7 @@ export function renderPanel(
   }
   panel.hidden = false;
   const mine = me?.id === owner.id;
-  const upkeep = upkeepPerMinute(b.type, b.level);
+  const upkeep = upkeepFor(owner.research, b.type, b.level);
   const upkeepRow: [string, string][] = upkeep
     ? [['Upkeep', `${formatAmount(upkeep)} ${RESOURCE_ICONS.money} / min${isProducer(b) && b.paused ? ' (none while paused)' : ''}`]]
     : [];
@@ -692,11 +709,12 @@ export function renderPanel(
 }
 
 /** Updates the per-frame parts of the panel and the market (house and trader countdowns). */
-export function tickPanel(b: Building | undefined, trader: Trader | undefined, elapsedMs: number): void {
+export function tickPanel(b: Building | undefined, traders: Partial<Record<TradeRoute, Trader>>, elapsedMs: number): void {
   const el = $('panel').querySelector('[data-k="countdown"]');
   if (el && b?.type === 'house') el.textContent = seconds(HOUSE_INTERVAL_MS - b.timerMs - elapsedMs);
-  if (!trader) return;
-  for (const t of document.querySelectorAll('[data-k="trader"]')) t.textContent = seconds(trader.timerMs - elapsedMs);
+  for (const [route, trader] of Object.entries(traders) as [TradeRoute, Trader][]) {
+    for (const t of document.querySelectorAll(`[data-k="trader-${route}"]`)) t.textContent = seconds(trader.timerMs - elapsedMs);
+  }
 }
 
 export function toast(message: string, kind: 'error' | 'info' = 'error'): void {

@@ -16,7 +16,7 @@ import {
   MEADOW_FULL,
 } from './config.ts';
 import { economy, type Economy } from './economy.ts';
-import { meadowFactor, meadowForecast, plantLock, reachableWood, usesMeadow, woodAt, workArea } from './forest.ts';
+import { meadowFactor, meadowForecast, meadowFullFor, plantLock, reachableWood, usesMeadow, woodAt, workArea } from './forest.ts';
 import { startCheck, suggestStart, territories, territoryGainCells, territoryLock } from './territory.ts';
 import {
   build,
@@ -36,6 +36,7 @@ import {
   marketInReach,
   marketReach,
   reforest,
+  TRADE_ROUTES,
   trade,
 } from './rules.ts';
 import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type Producer, type ProducerType, type Resource, type TechId, type World } from './types.ts';
@@ -65,6 +66,11 @@ const RESEARCH_PLAN: readonly TechId[] = [
   'tradingPost',
   'tradeLeague',
   'replanting',
+  'townCharter',
+  'threeFieldRotation',
+  'guildLaw',
+  'landSurvey',
+  'forestry',
   'merchantGuild',
   'caravanGuild',
 ];
@@ -235,7 +241,7 @@ function capacityOf(world: World, player: Player, type: ProducerType): number {
   return world.buildings
     .filter((b) => b.owner === player.id && b.type === type && !('paused' in b && b.paused))
     // Orchards and sheep farms only as fast as their meadow allows (#42).
-    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount * ('meadow' in b && b.meadow !== undefined ? meadowFactor(b.meadow) : 1), 0);
+    .reduce((sum, b) => sum + (60_000 / productionMs(type, b.level)) * RECIPES[type].amount * ('meadow' in b && b.meadow !== undefined ? meadowFactor(b.meadow, meadowFullFor(player.research)) : 1), 0);
 }
 
 const own = (world: World, player: Player, type: BuildingType) =>
@@ -441,14 +447,16 @@ const MONEY_KEPT = 3000;
  * workshops and upgrades compete for), up to the free storage.
  */
 function buyWithSpareMoney(world: World, player: Player): void {
-  const trader = player.trader;
-  if (!trader) return;
-  for (const resource of ['wood', 'boards', 'paper'] as const) {
-    const price = TRADE_GOODS[resource]?.buy;
-    if (!price) continue;
-    const room = storageCapacity(world, player.id) - player.stock[resource];
-    const amount = Math.min(trader.stock[resource] ?? 0, room, Math.floor((player.stock.money - MONEY_KEPT) / price));
-    if (amount > 0) trade(world, player.id, resource, amount);
+  for (const route of TRADE_ROUTES) {
+    const trader = player.traders[route];
+    if (!trader?.docked) continue;
+    for (const resource of ['wood', 'boards', 'paper'] as const) {
+      const price = TRADE_GOODS[resource]?.buy;
+      if (!price) continue;
+      const room = storageCapacity(world, player.id) - player.stock[resource];
+      const amount = Math.min(trader.stock[resource] ?? 0, room, Math.floor((player.stock.money - MONEY_KEPT) / price));
+      if (amount > 0) trade(world, player.id, resource, amount, route);
+    }
   }
 }
 

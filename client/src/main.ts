@@ -60,10 +60,11 @@ import {
   type TechId,
   type Terrain,
   type World,
+  meadowFullFor,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES } from './art.ts';
 import { initResearch, renderResearch, type BookIcons } from './library.ts';
-import { initMarket, renderMarket } from './market.ts';
+import { initMarket, renderMarket, showPost } from './market.ts';
 import { Connection, sessions } from './net.ts';
 import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
 import { drawPreview } from './preview.ts';
@@ -118,6 +119,10 @@ const world: World = {
 };
 /** The game this tab looks at, if any. */
 let gameId: string | undefined;
+/** The player who may pause and resume (#49): player 1, or the next one online. */
+let host: string | undefined;
+/** Game time runs this many times faster than real time; 0 while paused. */
+const pace = () => (world.pausedBy === undefined ? world.speed : 0);
 /** Every running game on the server, for the main menu. */
 let games: GameInfo[] = [];
 let receivedAt = performance.now();
@@ -204,22 +209,33 @@ const scene = await Scene.create($('stage'), {
   },
   onHover(x, y, clientX, clientY) {
     hoverCell = x === undefined || y === undefined ? undefined : { x, y };
+    hoverAt = { x, y, clientX, clientY };
     if (placing === 'woodcutter' || placing === 'warehouse' || placing === 'market' || placing === 'chapel' || (placing && usesMeadow(placing))) showArea();
-    if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
-    if (placing) {
-      const check = canPlace(placing, x, y);
-      const player = me();
-      const main = placing === 'warehouse' && player && needsMainBase(player);
-      const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' || placing === 'chapel' ? marketText(x, y, placing) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : usesMeadow(placing) ? meadowText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
-      return showTip(check.ok ? forecast : check.error, clientX, clientY);
-    }
-    if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
-    const b = buildingAt(world, x, y);
-    const owner = b && world.players.find((p) => p.id === b.owner);
-    if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
-    showTip(cellTip(x, y), clientX, clientY);
+    hoverTip();
   },
 });
+
+/** Where the pointer was last over the map; the tip is worked out again with every new state (#68). */
+let hoverAt: { x: number | undefined; y: number | undefined; clientX: number; clientY: number } | undefined;
+
+/** The tooltip for the cell under the pointer: building, ore, forest, or the preview while placing. */
+function hoverTip(): void {
+  if (!hoverAt) return;
+  const { x, y, clientX, clientY } = hoverAt;
+  if (x === undefined || y === undefined || screen !== 'game') return showTip(undefined, 0, 0);
+  if (placing) {
+    const check = canPlace(placing, x, y);
+    const player = me();
+    const main = placing === 'warehouse' && player && needsMainBase(player);
+    const forecast = placing === 'woodcutter' ? forecastText(x, y) : placing === 'market' || placing === 'chapel' ? marketText(x, y, placing) : placing === 'mine' ? `${ironInReach(world, x, y)} iron in reach` : usesMeadow(placing) ? meadowText(x, y) : placing === 'warehouse' ? `${main ? 'Main base: ' : ''}${warehouseText(x, y)}` : undefined;
+    return showTip(check.ok ? forecast : check.error, clientX, clientY);
+  }
+  if (plantFor !== null) return showTip(plantTip(x, y), clientX, clientY);
+  const b = buildingAt(world, x, y);
+  const owner = b && world.players.find((p) => p.id === b.owner);
+  if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
+  showTip(cellTip(x, y), clientX, clientY);
+}
 
 const icons = Object.fromEntries(
   await Promise.all(BUILDING_TYPES.map(async (t) => [t, await scene.iconFor(t)] as const)),
@@ -368,7 +384,8 @@ function meadowText(x: number, y: number): string {
   const { meadow } = meadowForecast(world, x, y);
   if (meadow <= 0) return 'No free meadow in reach: it would stand still.';
   const cells = Math.round(meadow * 10) / 10;
-  return `${cells} meadow cells in reach (${MEADOW_FULL} for full speed): ${Math.round(meadowFactor(meadow) * 100)} % speed.`;
+  const full = meadowFullFor(me()?.research ?? []);
+  return `${cells} meadow cells in reach (${full} for full speed): ${Math.round(meadowFactor(meadow, full) * 100)} % speed.`;
 }
 
 function marketText(x: number, y: number, service: 'market' | 'chapel' = 'market'): string {
@@ -468,7 +485,7 @@ function renderMain(): void {
             (g) => `
               <button type="button" data-game="${escapeHtml(g.id)}">
                 <b>${g.players.length ? `${g.players.length} player${g.players.length === 1 ? '' : 's'}` : 'No players yet'}</b>
-                <span class="date">played ${formatPlayTime(g.time)}</span>
+                <span class="date">${g.paused ? 'paused · ' : ''}played ${formatPlayTime(g.time)}</span>
                 <span class="meta">${describeGame(g.settings, g.players)}</span>
               </button>`,
           )
@@ -545,6 +562,7 @@ function render(): void {
   for (const btn of $('speed').querySelectorAll<HTMLElement>('[data-speed]')) {
     btn.classList.toggle('active', Number(btn.dataset.speed) === world.speed);
   }
+  renderPause();
   renderStatsView();
   renderBook();
   const b = selected();
@@ -592,19 +610,23 @@ function onMessage(msg: ServerMessage): void {
       world.forest = msg.forest ?? {};
       world.ore = msg.ore ?? {};
       world.upkeepMs = msg.upkeepMs;
+      world.pausedBy = msg.pausedBy;
+      host = msg.host;
       nerdMessage(lastMessageSize);
       scene.setForest(world.forest);
       scene.setOre(world.ore);
       receivedAt = performance.now();
       if (world.winner && myId && screen === 'game' && victoryShownFor !== gameId) showVictory();
       if (selectedId !== null && !selected()) select(null);
-      scene.setState(world.players, world.buildings, world.speed);
+      scene.setState(world.players, world.buildings, pace());
       showTerritories();
       suggestMainBase();
       scene.refreshGhost();
       if (screen === 'login') renderLogin();
       if (screen === 'main') renderMain();
       render();
+      // The values under the pointer (iron left, wood, levels) change without the pointer moving.
+      hoverTip();
       break;
     case 'welcome': {
       const isNewSession = myId !== msg.playerId;
@@ -858,6 +880,9 @@ function openBook(which: 'research' | 'market'): void {
   setPlacing(null);
   closeBuildMenu();
   closeStats();
+  // From a harbor market or caravan post: that post's market; else whichever has its trader here.
+  const from = selected()?.type;
+  if (which === 'market') showPost(from === 'harbor' || from === 'caravan' ? from : undefined);
   book = which;
   $('research').hidden = which !== 'research';
   $('market').hidden = which !== 'market';
@@ -887,10 +912,10 @@ initResearch(
   renderBook,
 );
 initMarket(
-  (resource, amount) => conn.send({ t: 'trade', resource, amount }),
+  (resource, amount, route) => conn.send({ t: 'trade', resource, amount, route }),
   (rules) => conn.send({ t: 'autoSell', rules }),
-  (route) => conn.send({ t: 'setRoute', route }),
   me,
+  renderBook,
 );
 $('stats-reserves').addEventListener('change', (e) => {
   const input = (e.target as HTMLElement).closest<HTMLInputElement>('[data-reserve]');
@@ -959,9 +984,41 @@ $('zoom').addEventListener('click', (e) => {
 });
 
 $('speed').addEventListener('click', (e) => {
-  const speed = Number((e.target as HTMLElement).closest<HTMLElement>('[data-speed]')?.dataset.speed);
+  const target = e.target as HTMLElement;
+  if (target.closest('[data-pause]')) return togglePause();
+  const speed = Number(target.closest<HTMLElement>('[data-speed]')?.dataset.speed);
   if (speed) conn.send({ t: 'setSpeed', speed: speed as Speed });
 });
+
+// --- Pause (#49): the host stops the game for everyone ------------------------------
+
+const nameOf = (id: string | undefined) => world.players.find((p) => p.id === id)?.name;
+
+function togglePause(): void {
+  if (!myId) return;
+  const paused = world.pausedBy !== undefined;
+  if (host !== myId) return toast(`Only ${nameOf(host) ?? 'the host'} can ${paused ? 'resume' : 'pause'} the game`, 'info');
+  conn.send({ t: 'pauseGame', paused: !paused });
+}
+
+function renderPause(): void {
+  const paused = world.pausedBy !== undefined;
+  const isHost = host !== undefined && host === myId;
+  const speed = $('speed');
+  speed.classList.toggle('paused', paused);
+  const button = speed.querySelector<HTMLElement>('[data-pause]')!;
+  const verb = paused ? 'Resume' : 'Pause';
+  button.setAttribute('aria-label', verb);
+  button.setAttribute('aria-disabled', String(!isHost));
+  button.title = isHost ? `${verb} (Space)` : `Only ${nameOf(host) ?? 'the host'} can ${verb.toLowerCase()} the game`;
+  const banner = $('paused');
+  banner.hidden = !paused;
+  if (!paused) return;
+  const by = world.pausedBy === 'admin' ? 'the server admin' : world.pausedBy === myId ? 'you' : nameOf(world.pausedBy) ?? 'the host';
+  const hint = isHost ? 'Space to resume' : 'look around, plan';
+  setHtml(banner, `Paused by ${escapeHtml(by)} <span class="dim">· ${hint}</span>`);
+  banner.style.top = `${$('top').getBoundingClientRect().bottom + 10}px`;
+}
 
 function openMenu(): void {
   setPlacing(null);
@@ -1060,6 +1117,10 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'u' || e.key === 'U') act('upgrade');
   else if (e.key === 'p' || e.key === 'P') act('toggle');
   else if (e.key === 'Delete') act('demolish');
+  else if (e.key === ' ') {
+    e.preventDefault();
+    togglePause();
+  }
   else if (e.key === '+' || e.key === '=') scene.zoomBy(ZOOM_STEP);
   else if (e.key === '-') scene.zoomBy(1 / ZOOM_STEP);
   else if (e.key === 'h' || e.key === 'H') centerOnMine();
@@ -1069,7 +1130,7 @@ $('menu-nerd').addEventListener('click', () => setNerd(!isNerd()));
 setNerd(isNerd());
 
 function frame(): void {
-  tickPanel(selected(), me()?.trader, (performance.now() - receivedAt) * world.speed);
+  tickPanel(selected(), me()?.traders ?? {}, (performance.now() - receivedAt) * pace());
   nerdFrame();
   if (screen === 'game') renderNerd({ world, player: me(), hover: hoverCell, selected: selected() });
   requestAnimationFrame(frame);

@@ -924,6 +924,55 @@ button.action.big {
   font-size: 12px;
 }
 
+/* Pause (#49): the icon shows what a click does; only the host's button is live. */
+#speed [data-pause] {
+  justify-content: center;
+}
+
+#speed [data-pause] svg {
+  width: 14px;
+  height: 14px;
+}
+
+#speed [data-pause] .when-paused,
+#speed.paused [data-pause] .when-running {
+  display: none;
+}
+
+#speed.paused [data-pause] .when-paused {
+  display: block;
+}
+
+#speed.paused [data-pause] {
+  background: rgba(251, 191, 36, 0.22);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px #fbbf24;
+}
+
+#speed [data-pause][aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.paused-banner {
+  position: fixed;
+  left: 50%;
+  top: 96px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  border-color: rgba(251, 191, 36, 0.6);
+  font-weight: 600;
+  white-space: nowrap;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.paused-banner .dim {
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .seed {
   display: flex;
   gap: 6px;
@@ -2242,7 +2291,7 @@ button.primary-action {
 
 .market-log li {
   display: grid;
-  grid-template-columns: 64px 1fr auto;
+  grid-template-columns: 92px 1fr auto;
   align-items: center;
   gap: 8px;
   padding: 5px 10px;

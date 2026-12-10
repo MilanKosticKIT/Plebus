@@ -22,7 +22,6 @@ import {
   research,
   setAutoSell,
   setReserve,
-  setRoute,
   toggleAutoPlant,
   toggleFullCut,
   togglePause,
@@ -71,7 +70,6 @@ export type GameAction = Extract<
       | 'research'
       | 'trade'
       | 'autoSell'
-      | 'setRoute'
       | 'setReserve'
       | 'priority'
       | 'fullCut'
@@ -144,8 +142,19 @@ export class GameServer {
     return this.tokens.get(token);
   }
 
+  /** Ends every session of the player (#50); the player and their buildings stay in the game. */
+  kick(playerId: string): boolean {
+    const player = this.world.players.find((p) => p.id === playerId);
+    if (!player) return false;
+    for (const [token, id] of this.tokens) if (id === playerId) this.tokens.delete(token);
+    player.kicked = true;
+    return true;
+  }
+
   /** Handles a player's in-game action. */
   handle(playerId: string, msg: GameAction): Result {
+    // While paused players may look around but not act; the speed may still be set (#49).
+    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed') return { ok: false, error: 'The game is paused' };
     switch (msg.t) {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
@@ -161,11 +170,9 @@ export class GameServer {
       case 'research':
         return research(this.world, playerId, msg.tech);
       case 'trade':
-        return trade(this.world, playerId, msg.resource, msg.amount);
+        return trade(this.world, playerId, msg.resource, msg.amount, msg.route);
       case 'autoSell':
         return setAutoSell(this.world, playerId, msg.rules);
-      case 'setRoute':
-        return setRoute(this.world, playerId, msg.route);
       case 'setReserve':
         return setReserve(this.world, playerId, msg.resource, msg.amount);
       case 'priority':
@@ -179,8 +186,15 @@ export class GameServer {
     }
   }
 
-  /** Advances the game by `dt` milliseconds of real time. */
+  /** Pauses the game (`by`: a player id or `admin`) or resumes it (`undefined`). */
+  setPaused(by: string | undefined): void {
+    if (by === undefined) delete this.world.pausedBy;
+    else this.world.pausedBy = by;
+  }
+
+  /** Advances the game by `dt` milliseconds of real time; a paused game stands still. */
   tick(dt: number): void {
+    if (this.world.pausedBy !== undefined) return;
     advance(this.world, dt * this.world.speed);
   }
 
@@ -189,9 +203,10 @@ export class GameServer {
     return { t: 'map', gameId: this.gameId, settings, width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join('') };
   }
 
-  stateMessage(): ServerMessage {
-    const { time, speed, players, buildings, winner, forest, ore, upkeepMs } = this.world;
-    return { t: 'state', time, speed, players, buildings, winner, forest, ore, upkeepMs };
+  /** `host`: the player who may pause and resume (the lobby knows who is online). */
+  stateMessage(host?: string): ServerMessage {
+    const { time, speed, players, buildings, winner, forest, ore, upkeepMs, pausedBy } = this.world;
+    return { t: 'state', time, speed, players, buildings, winner, forest, ore, upkeepMs, pausedBy, host };
   }
 }
 
@@ -265,12 +280,12 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
     case 'reforest':
       return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;
-    case 'setRoute':
-      return m.route === 'harbor' || m.route === 'caravan' ? { t: 'setRoute', route: m.route } : undefined;
     case 'setReserve':
       return isKey<Resource>(m.resource, EMPTY_STOCK) && m.resource !== 'money' && isAmount(m.amount)
         ? { t: 'setReserve', resource: m.resource, amount: m.amount }
         : undefined;
+    case 'pauseGame':
+      return typeof m.paused === 'boolean' ? { t: 'pauseGame', paused: m.paused } : undefined;
     case 'setSpeed':
       return SPEEDS.includes(m.speed as Speed) ? { t: 'setSpeed', speed: m.speed as Speed } : undefined;
     case 'research':
@@ -278,7 +293,7 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'trade':
       return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0
         && Math.abs(m.amount) <= MAX_AMOUNT
-        ? { t: 'trade', resource: m.resource, amount: m.amount }
+        ? { t: 'trade', resource: m.resource, amount: m.amount, ...(m.route === 'harbor' || m.route === 'caravan' ? { route: m.route } : {}) }
         : undefined;
     case 'autoSell': {
       const rules = parseAutoSell(m.rules);

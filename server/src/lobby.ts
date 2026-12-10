@@ -1,4 +1,4 @@
-import type { ClientMessage, GameInfo, ServerMessage } from '../../shared/src/index.ts';
+import { SPEEDS, population, type AdminGame, type ClientMessage, type GameInfo, type SaveInfo, type ServerMessage, type Speed } from '../../shared/src/index.ts';
 import { GameServer, type GameAction } from './game-server.ts';
 import { newSaveId, type SaveStore } from './saves.ts';
 
@@ -66,8 +66,14 @@ export class Lobby {
   list(): GameInfo[] {
     return [...this.games.values()]
       .map((game) => {
-        const { settings, players, time } = game.world;
-        return { id: game.gameId, settings, time, players: players.map(({ name, color }) => ({ name, color })) };
+        const { settings, players, time, pausedBy } = game.world;
+        return {
+          id: game.gameId,
+          settings,
+          time,
+          players: players.map(({ name, color }) => ({ name, color })),
+          paused: pausedBy !== undefined,
+        };
       })
       .sort((a, b) => b.time - a.time);
   }
@@ -91,19 +97,32 @@ export class Lobby {
     for (const [client, seat] of this.seats) if (seat.gameId === gameId) client.send(msg);
   }
 
+  /**
+   * Who may pause and resume the game (#49): player 1, or while they are not connected the
+   * next player in joining order who is, so a game never stays stuck in a pause.
+   */
+  host(game: GameServer): string | undefined {
+    const online = new Set([...this.seats.values()].filter((s) => s.gameId === game.gameId).map((s) => s.playerId));
+    return game.world.players.find((p) => online.has(p.id))?.id;
+  }
+
+  private state(game: GameServer): ServerMessage {
+    return game.stateMessage(this.host(game));
+  }
+
   /** Puts the connection in front of a game: it gets the map and the state, and has no player yet. */
   private watch(client: Client, game: GameServer): void {
     this.seats.set(client, { gameId: game.gameId });
     client.send(game.mapMessage());
-    client.send(game.stateMessage());
+    client.send(this.state(game));
   }
 
-  /** Starts a game next to the others; the connection that started it looks at it. */
-  private start(client: Client, game: GameServer, reason: string): void {
+  /** Starts a game next to the others; the connection that started it (if any) looks at it. */
+  private start(client: Client | undefined, game: GameServer, reason: string): void {
     this.games.set(game.gameId, game);
     this.log(reason);
     this.saveGame(game);
-    this.watch(client, game);
+    if (client) this.watch(client, game);
     this.broadcastGames();
   }
 
@@ -181,16 +200,17 @@ export class Lobby {
         if ('error' in joined) return error(joined.error);
         this.seats.set(client, { gameId: game.gameId, playerId: joined.playerId });
         client.send({ t: 'welcome', ...joined });
-        this.toGame(game.gameId, game.stateMessage());
+        this.toGame(game.gameId, this.state(game));
         this.broadcastGames();
         return;
       }
     }
 
     if (!seat.playerId) return error('Join the game first');
+    if (msg.t === 'pauseGame') return this.pause(game, seat.playerId, msg.paused, error);
     const result = game.handle(seat.playerId, msg as GameAction);
     if (!result.ok) return error(result.error);
-    this.toGame(game.gameId, game.stateMessage());
+    this.toGame(game.gameId, this.state(game));
   }
 
   /** Advances every game by `dt` ms of real time and sends each its state; closes games left empty. */
@@ -198,13 +218,138 @@ export class Lobby {
     const watched = new Set([...this.seats.values()].map((s) => s.gameId));
     for (const game of [...this.games.values()]) {
       game.tick(dt);
-      this.toGame(game.gameId, game.stateMessage());
+      this.toGame(game.gameId, this.state(game));
       if (game.world.players.length > 0 || watched.has(game.gameId)) {
         this.emptySince.delete(game.gameId);
       } else if (now - (this.emptySince.get(game.gameId) ?? (this.emptySince.set(game.gameId, now), now)) >= EMPTY_GAME_MS) {
         this.close(game.gameId);
       }
     }
+  }
+
+  /** A player pauses or resumes their game; only the host may (#49), and not a pause of the admin. */
+  private pause(game: GameServer, playerId: string, paused: boolean, error: (message: string) => void): void {
+    const host = this.host(game);
+    const name = (id: string | undefined) => game.world.players.find((p) => p.id === id)?.name ?? 'the host';
+    if (playerId !== host) return error(`Only ${name(host)} can pause or resume the game`);
+    if (!paused && game.world.pausedBy === 'admin') return error('The server admin paused the game; only they can resume it');
+    if ((game.world.pausedBy !== undefined) === paused) return;
+    game.setPaused(paused ? playerId : undefined);
+    this.log(`Game ${game.gameId} ${paused ? 'paused' : 'resumed'} by ${name(playerId)}`);
+    this.saveGame(game);
+    this.toGame(game.gameId, this.state(game));
+    this.broadcastGames();
+  }
+
+  // --- Admin (#50): the same for the admin page and, later, the MCP server (#48) --------------
+
+  /** Every running game with its players, who is online, and who only looks. */
+  adminList(): AdminGame[] {
+    return [...this.games.values()].map((game) => {
+      const seats = [...this.seats.values()].filter((s) => s.gameId === game.gameId);
+      const online = new Set(seats.map((s) => s.playerId).filter(Boolean));
+      const { world } = game;
+      const name = (id: string | undefined) => (id === 'admin' ? 'admin' : world.players.find((p) => p.id === id)?.name ?? null);
+      return {
+        id: game.gameId,
+        settings: world.settings,
+        time: world.time,
+        speed: world.speed,
+        pausedBy: world.pausedBy === undefined ? null : name(world.pausedBy),
+        host: name(this.host(game)),
+        winner: world.winner?.name ?? null,
+        players: world.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          color: p.color,
+          online: online.has(p.id),
+          kicked: p.kicked === true,
+          residents: population(world, p.id),
+          money: Math.floor(p.stock.money),
+          buildings: world.buildings.filter((b) => b.owner === p.id).length,
+        })),
+        viewers: seats.filter((s) => !s.playerId).length,
+      };
+    }).sort((a, b) => b.time - a.time);
+  }
+
+  /** Runs an admin action on a running game; returns an error text or undefined. */
+  private adminGame(gameId: string, action: (game: GameServer) => string | void): string | undefined {
+    const game = this.games.get(gameId);
+    if (!game) return 'This game is not running';
+    const error = action(game);
+    if (error) return error;
+    this.saveGame(game);
+    this.toGame(game.gameId, this.state(game));
+    this.broadcastGames();
+    return undefined;
+  }
+
+  adminPause(gameId: string, paused: boolean): string | undefined {
+    return this.adminGame(gameId, (game) => {
+      game.setPaused(paused ? 'admin' : undefined);
+      this.log(`Admin ${paused ? 'paused' : 'resumed'} game ${gameId}`);
+    });
+  }
+
+  adminSpeed(gameId: string, speed: number): string | undefined {
+    if (!SPEEDS.includes(speed as Speed)) return `Speed must be one of ${SPEEDS.join(', ')}`;
+    return this.adminGame(gameId, (game) => {
+      game.world.speed = speed as Speed;
+      this.log(`Admin set game ${gameId} to ${speed}×`);
+    });
+  }
+
+  /** Removes a player: their sessions end, their buildings stay; open tabs fall back to watching. */
+  adminKick(gameId: string, playerId: string): string | undefined {
+    return this.adminGame(gameId, (game) => {
+      const player = game.world.players.find((p) => p.id === playerId);
+      if (!player || !game.kick(playerId)) return 'No such player';
+      for (const [client, seat] of this.seats) {
+        if (seat.gameId !== gameId || seat.playerId !== playerId) continue;
+        this.seats.set(client, { gameId });
+        client.send({ t: 'error', message: 'The server admin removed you from this game' });
+        client.send({ t: 'forgotten' });
+      }
+      this.log(`Admin removed ${player.name} from game ${gameId}`);
+    });
+  }
+
+  /** Ends a game for everyone; it is kept as an autosave like any ended game. */
+  adminEnd(gameId: string): string | undefined {
+    if (!this.games.has(gameId)) return 'This game is not running';
+    this.log(`Admin ends game ${gameId}`);
+    this.close(gameId);
+    return undefined;
+  }
+
+  adminSave(gameId: string, name: string): string | undefined {
+    const game = this.games.get(gameId);
+    if (!game) return 'This game is not running';
+    this.saves.write(newSaveId(name), game.toSave(name));
+    this.log(`Admin saved game ${gameId} as "${name}"`);
+    return undefined;
+  }
+
+  adminSaves(): SaveInfo[] {
+    return this.saves.list();
+  }
+
+  /** Starts a saved game next to the running ones; returns its id, or an error. */
+  adminLoad(saveId: string): { id: string } | { error: string } {
+    if (this.games.size >= MAX_GAMES) return { error: `${MAX_GAMES} games are running already; end one first` };
+    const data = this.saves.read(saveId);
+    if (!data) return { error: 'This save no longer exists' };
+    const game = GameServer.fromSave(data);
+    this.start(undefined, game, `Admin loaded "${data.name}"`);
+    return { id: game.gameId };
+  }
+
+  adminDeleteSave(saveId: string): string | undefined {
+    if (!this.saves.read(saveId)) return 'This save no longer exists';
+    this.saves.delete(saveId);
+    this.log(`Admin deleted save ${saveId}`);
+    return undefined;
   }
 
   private saveGame(game: GameServer): void {

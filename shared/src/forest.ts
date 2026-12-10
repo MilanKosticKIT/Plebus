@@ -5,13 +5,14 @@ import {
   FOOTPRINT,
   FOREST_REGROWTH_MS,
   MEADOW_FULL,
+  MEADOW_FULL_ROTATION,
   FOREST_WOOD,
   SUSTAINABLE_WOOD_LEFT,
   WOODCUTTER_RANGE,
   YOUNG_FOREST_WOOD,
 } from './config.ts';
 import { footprintCells } from './footprint.ts';
-import type { Building, BuildingType, Producer, Terrain, World } from './types.ts';
+import type { Building, BuildingType, Producer, TechId, Terrain, World } from './types.ts';
 
 /** Grass and forest can be walked across and planted; water and mountains cannot. */
 const isLand = (t: Terrain | undefined) => t === 'grass' || t === 'forest';
@@ -94,6 +95,18 @@ export function reachableWood(world: World, woodcutter: Producer): number {
 }
 
 /**
+ * Cells in the woodcutter's area that grow back on their own (1 to 7 wood, or planted): each
+ * brings 1 wood per FOREST_REGROWTH_MS. A woodcutter that fells faster than this has thinned its
+ * forest to the limit and waits for regrowth, though the cells still show trees.
+ */
+export function regrowingCells(world: World, woodcutter: Producer): number {
+  return workArea(world, woodcutter).filter(({ cell }) => {
+    const wood = woodAt(world, cell);
+    return isPlanting(world, cell) || (wood >= 1 && wood < FOREST_WOOD);
+  }).length;
+}
+
+/**
  * What a woodcutter at (x, y) would reach, before it is built: its cells, the wood it could
  * fell there in sustainable mode, and how much of that the player's other woodcutters
  * already reach (they share those trees).
@@ -146,7 +159,11 @@ export function plant(world: World, cell: number, ms: number): void {
 }
 
 /** Plantings turn into young forest; forest with 1 to 7 wood gains 1 every FOREST_REGROWTH_MS. */
-export function growForest(world: World, dt: number): void {
+/**
+ * `fast`: cells that grow back FORESTRY_FACTOR times as fast (in reach of a woodcutter whose
+ * owner researched forestry, #62); plantings have their own, shorter time already.
+ */
+export function growForest(world: World, dt: number, fast: ReadonlySet<number> = new Set(), factor = 1): void {
   for (const key in world.forest) {
     const cell = Number(key);
     const entry = world.forest[cell]!;
@@ -156,7 +173,7 @@ export function growForest(world: World, dt: number): void {
       continue;
     }
     if (entry.wood < 1 || entry.wood >= FOREST_WOOD) continue;
-    entry.growMs += dt;
+    entry.growMs += fast.has(cell) ? dt * factor : dt;
     while (entry.growMs >= FOREST_REGROWTH_MS && entry.wood < FOREST_WOOD) {
       entry.growMs -= FOREST_REGROWTH_MS;
       entry.wood++;
@@ -200,8 +217,11 @@ export function meadowShares(world: World): Map<number, number> {
   return new Map(users.map((b) => [b.id, meadowCells(world, b).reduce((sum, cell) => sum + 1 / use.get(cell)!, 0)]));
 }
 
-/** Production speed for a meadow share: 1 at MEADOW_FULL cells or more, 0 without meadow. */
-export const meadowFactor = (meadow: number) => Math.min(1, meadow / MEADOW_FULL);
+/** Meadow cells a player's orchards and sheep farms need for full speed (three-field rotation, #60). */
+export const meadowFullFor = (research: readonly TechId[]) => (research.includes('threeFieldRotation') ? MEADOW_FULL_ROTATION : MEADOW_FULL);
+
+/** Production speed for a meadow share: 1 at `full` cells or more, 0 without meadow. */
+export const meadowFactor = (meadow: number, full: number = MEADOW_FULL) => Math.min(1, meadow / full);
 
 /**
  * What an orchard or sheep farm at (x, y) would get, before it is built: the free meadow cells

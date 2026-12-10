@@ -13,6 +13,7 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `compose.yaml` nur für lokal (`npm run up`).
 - Daten: PVC `data` im Namespace `plebus` (`running/` je laufendes Spiel, `saves/`; altes `current.json` wird beim Start nach `running/` verschoben), Snapshot vor jedem Pod-Start.
 - `/api/health` muss ohne Login 200 liefern (Healthcheck, Homepage, Kuma).
+- Admin-Sicht `/admin/` + `/api/admin/…` (#50): ohne Passwort, nur LAN/VPN; Anfragen über Cloudflare (Header `CF-Ray`/`CF-Connecting-IP`) bekommen 403. Aussehen nach Handbuch `templates/web-ui` (`client/admin/theme.css` unverändert übernommen).
 - `develop` → dev (https://plebus-dev.milan-kostic.ch, gitops `apps/plebus-dev/`), `main` → prod
   (https://plebus.milan-kostic.ch). Feature-Branch → MR nach `develop` → MR `develop` → `main`.
   Nie direkt auf `develop` oder `main` pushen; Merge nur nach Milans Freigabe. MRs nach `main`
@@ -27,6 +28,7 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   obersten CHANGELOG-Abschnitt `## X.Y.Z – unreleased`, N = Pipeline-Nummer). Spiel und Enzyklopädie auf
   dev zeigen das; Job `version-dev` legt Tag und GitLab-Release mit Handbuch an. Kein Release-MR dafür.
   Neue Einträge kommen in den unreleased-Abschnitt (fehlt er, neu anlegen mit der geplanten Version).
+- Grafiken: Anforderungen und Prompts in `art/` (Master-Prompt, je Bereich eine Datei mit Tabelle exists/missing/planned). Neue Bilder dort eintragen und beim Einbauen den Status auf exists setzen.
 - Handbuch/Enzyklopädie: `manual/build.ts` erzeugt die Seiten beim `npm run build` aus `shared/src/config.ts`;
   im Spiel unter `/manual/` (Taste E, Pausenmenü, `?` im Gebäude-Panel).
 - Balancing-Simulator: Bot `shared/src/bot.ts`, Lauf `sim/simulate.ts`, Bericht `node sim/cli.ts`

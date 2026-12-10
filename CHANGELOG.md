@@ -5,6 +5,42 @@ new version reaches main, the pipeline tags it `v<version>` and creates the GitL
 this section (ci/release.ts). Minor and major releases (`x.y.0`) also get the encyclopedia as a
 download. Patch releases (`x.y.z`) are for fixes.
 
+## 1.7.0 – 2026-12-10
+
+Pause for everyone (#49), an admin page for the LAN (#50), a trader at each trade post (#52),
+painted regrowing forest (#58) and five new library level 5 research projects.
+
+- Pause (#49): player 1 pauses and resumes the game for everyone with the new button in the speed
+  bar or the space bar; while player 1 is not online, the next player online may. Game time stands
+  still, everybody can look around but not build, research or trade; the speed can still be set.
+  A band shows who paused, the list of running games marks paused games, and the pause survives a
+  server restart.
+- Two traders (#52): the harbor market and the caravan post each have their own trader with its
+  own rhythm, stock and budget, so with both posts both get visits; the route choice is gone. The
+  market switches between the two posts and shows where a trader is. Budgets rise strongly with
+  every level: harbor 120 / 180 / 270 / 400 / 600, caravan post 65 / 100 / 150 / 225 / 340 (were
+  up to 255 and 165). Saves keep their trader at its post; the other post gets one of its own.
+- The trade log says how long ago each trade was, in game time ("5 min ago"), instead of the game
+  time since the start (#56).
+- Admin view (#50) at `/admin/`, only from the LAN or VPN (refused through Cloudflare): every
+  running game with players, who is online and who watches; pause and resume (players cannot resume
+  an admin pause), speed, save, end; remove players (session ends, buildings stay); load and delete
+  saves. Behind it a JSON API `/api/admin/…` for the coming MCP server (#48).
+- Painted regrowth (#58): freshly planted, saplings, young forest, nearly grown, thinned old forest
+  with stumps and clear-cut cells each have four painted variants instead of drawn shapes and
+  shrunk trees.
+- Fix (#68): the tooltip on the map follows the game: an ore vein's iron, a forest's wood or a
+  building's level update while the pointer rests on it, not only after moving away and back.
+- Fix (#71): a woodcutter that has thinned its forest to the sustainable limit no longer says
+  "No forest in reach" while trees still stand around it: it says it fells what grows back and
+  shows how many cells grow back and how much wood per minute that gives.
+- New library level 5 research (costs like the other level 5 research):
+  - Three-field rotation (#60): orchards and sheep farms work at full speed with 4 meadow cells in reach instead of 6.
+  - Guild law (#64): the workshops (sawmill, mine, smithy, paper mill, brickworks, glassworks, window works) cost 20 % less upkeep.
+  - Forestry (#62, after replanting): forest in your woodcutters' reach grows back twice as fast, plantings take half the time.
+  - Town charter (#59): markets and chapels serve houses 2 cells further away (market 8, chapel 11).
+  - Land survey (#69): warehouses extend the territory 11 cells around them instead of 8, harbor markets and caravan posts 8.
+
 ## 1.6.1 – 2026-12-10
 
 - Replanting (#53) comes with library level 3 (was 5) and costs like the other research of that

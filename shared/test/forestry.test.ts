@@ -7,6 +7,7 @@ import {
   SLOW_GATHER_MS,
   TRADER_AWAY_MS,
   TRADER_DOCKED_MS,
+  TRADE_GOODS,
   TRADER_FIRST_VISIT_MS,
   addPlayer,
   advance,
@@ -17,10 +18,10 @@ import {
   demolish,
   reachableWood,
   reforest,
+  regrowingCells,
   research,
   setAutoSell,
   setReserve,
-  setRoute,
   toggleAutoPlant,
   toggleFullCut,
   togglePriority,
@@ -104,6 +105,18 @@ describe('woodcutter and forest', () => {
     expect(woodAt(world, cell(5, 2))).toBe(8);
     advance(world, 10_000);
     expect(woodAt(world, cell(5, 2))).toBe(7);
+  });
+
+  it('counts the cells it thinned to the limit as growing back, though nothing is left to fell', () => {
+    const { world, cell } = setup(['..ff', '....', '....']);
+    build(world, 'p1', 'woodcutter', 0, 1);
+    const woodcutter = world.buildings[0] as Producer;
+    expect(regrowingCells(world, woodcutter)).toBe(0); // full forest does not grow
+    // Both forest cells down to the two wood the sustainable mode leaves.
+    world.forest[cell(2, 0)] = { wood: 2, growMs: 0 };
+    world.forest[cell(3, 0)] = { wood: 2, growMs: 0 };
+    expect(reachableWood(world, woodcutter)).toBe(0);
+    expect(regrowingCells(world, woodcutter)).toBe(1); // (3, 0) is out of reach
   });
 
   it('may clear cells completely in full cut', () => {
@@ -333,8 +346,8 @@ describe('caravan post', () => {
     expect(buildingAt(world, 2, 3)).toBe(world.buildings[1]);
     expect(checkPlacement(world, 'house', 2, 2)).toEqual({ ok: false, error: 'Space is taken' });
     advance(world, TRADER_FIRST_VISIT_MS);
-    expect(player.trader).toMatchObject({ docked: true, at: 'caravan', budget: 65, stock: { wood: 10, boards: 5 } });
-    expect(player.trader!.stock.iron).toBeUndefined();
+    expect(player.traders.caravan).toMatchObject({ docked: true, at: 'caravan', budget: 65, stock: { wood: 10, boards: 5 } });
+    expect(player.traders.caravan!.stock.iron).toBeUndefined();
     player.stock.boards = 0;
     expect(trade(world, 'p1', 'boards', 1)).toEqual({ ok: true });
     expect(upgrade(world, 'p1', 2)).toEqual({ ok: false, error: 'Research Caravan routes in the library' });
@@ -348,18 +361,39 @@ describe('caravan post', () => {
     expect(Object.keys(offer.stock).sort()).toEqual(Object.keys(traderOffer('harbor', 5).stock).sort());
   });
 
-  it('switches the route from the next visit on, keeping the rhythm', () => {
+  it('has its own trader next to the harbor market: both get visits, each on its own rhythm (#52)', () => {
     const { world, player } = town(2);
     research(world, 'p1', 'caravanPost');
     research(world, 'p1', 'coastalTrade');
     build(world, 'p1', 'caravan', 4, 2);
+    advance(world, 10_000);
     build(world, 'p1', 'harbor', 4, 5);
-    expect(player.route).toBe('caravan');
-    advance(world, TRADER_FIRST_VISIT_MS);
-    expect(setRoute(world, 'p1', 'harbor')).toEqual({ ok: true });
-    expect(player.trader!.at).toBe('caravan'); // this visit stays where it is
-    advance(world, TRADER_DOCKED_MS + TRADER_AWAY_MS);
-    expect(player.trader).toMatchObject({ docked: true, at: 'harbor', budget: 120 });
+    advance(world, TRADER_FIRST_VISIT_MS - 10_000);
+    expect(player.traders.caravan).toMatchObject({ docked: true, budget: 65 });
+    expect(player.traders.harbor!.docked).toBe(false);
+    advance(world, 10_000);
+    expect(player.traders.harbor).toMatchObject({ docked: true, budget: 120 });
+    // Trading with both, each by its route; without one the harbor's trader serves first.
+    player.stock.wood = 5;
+    expect(trade(world, 'p1', 'wood', -1, 'caravan')).toEqual({ ok: true });
+    expect(player.traders.caravan!.budget).toBe(65 - TRADE_GOODS.wood!.sell);
+    expect(trade(world, 'p1', 'wood', -1)).toEqual({ ok: true });
+    expect(player.traders.harbor!.budget).toBe(120 - TRADE_GOODS.wood!.sell);
+  });
+
+  it('loses its trader when demolished; a new post brings a new one', () => {
+    const { world, player } = town(1);
+    research(world, 'p1', 'caravanPost');
+    build(world, 'p1', 'caravan', 4, 2);
+    expect(player.traders.caravan).toBeDefined();
+    expect(demolish(world, 'p1', world.buildings[1]!.id)).toEqual({ ok: true });
+    advance(world, 1000);
+    expect(player.traders.caravan).toBeUndefined();
+  });
+
+  it('pays more with every level (#52)', () => {
+    expect([1, 2, 3, 4, 5].map((l) => traderOffer('harbor', l).budget)).toEqual([120, 180, 270, 400, 600]);
+    expect([1, 2, 3, 4, 5].map((l) => traderOffer('caravan', l).budget)).toEqual([65, 100, 150, 225, 340]);
   });
 });
 
@@ -375,7 +409,7 @@ describe('old saves', () => {
     expect(world.buildings.map((b) => (b as { dir?: string }).dir)).toEqual(['s', 'w']);
   });
 
-  it('move the trader from the harbor to its owner', () => {
+  it('move the trader from the harbor to its owner, and give the caravan post its own (#52)', () => {
     const { forest: _forest, ...rest } = worldFrom(TOWN);
     const world = rest as World;
     world.players = [{ id: 'p1', name: 'Old', color: '#000', stock: { wood: 1 } } as unknown as Player];
@@ -384,11 +418,27 @@ describe('old saves', () => {
         id: 1, owner: 'p1', x: 4, y: 5, level: 2, type: 'harbor',
         trader: { docked: true, timerMs: 5000, stock: { wood: 3 }, budget: 50 },
       },
+      { id: 2, owner: 'p1', x: 6, y: 2, level: 1, type: 'caravan' },
     ];
     const upgraded = upgradeSavedWorld(world as World);
     expect(upgraded.forest).toEqual({});
-    expect(upgraded.players[0]!.trader).toMatchObject({ docked: true, at: 'harbor', budget: 50 });
-    expect(upgraded.players[0]!.route).toBe('harbor');
+    expect(upgraded.players[0]!.traders.harbor).toMatchObject({ docked: true, at: 'harbor', budget: 50 });
+    expect(upgraded.players[0]!.traders.caravan).toMatchObject({ docked: false, at: 'caravan' });
+    expect(upgraded.players[0]).not.toHaveProperty('route');
     expect(upgraded.buildings[0]).not.toHaveProperty('trader');
+  });
+
+  it('keep the one trader of 1.6 at its post and give the other post one (#52)', () => {
+    const world = worldFrom(TOWN);
+    const old = { docked: true, at: 'caravan', timerMs: 5000, stock: { wood: 3 }, budget: 40 };
+    world.players = [{ id: 'p1', name: 'Old', color: '#000', stock: { wood: 1 }, trader: old, route: 'harbor' } as unknown as Player];
+    world.buildings = [
+      { id: 1, owner: 'p1', x: 4, y: 5, level: 1, type: 'harbor' },
+      { id: 2, owner: 'p1', x: 6, y: 2, level: 1, type: 'caravan' },
+    ];
+    const [player] = upgradeSavedWorld(world).players;
+    expect(player!.traders.caravan).toMatchObject({ docked: true, budget: 40 });
+    expect(player!.traders.harbor).toMatchObject({ docked: false, at: 'harbor' });
+    expect(player).not.toHaveProperty('trader');
   });
 });

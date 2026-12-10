@@ -4,6 +4,7 @@ import { extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ServerMessage } from '../../shared/src/index.ts';
 import { parseClientMessage } from './game-server.ts';
+import { adminAllowed, handleAdmin } from './admin.ts';
 import { Lobby, type Client } from './lobby.ts';
 import { SaveStore } from './saves.ts';
 
@@ -30,15 +31,25 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 const http = createServer(async (req, res) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405).end();
-    return;
-  }
   let urlPath: string;
   try {
     urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
   } catch {
     res.writeHead(400).end();
+    return;
+  }
+  // The admin API (#50): only from the LAN or VPN, never through Cloudflare.
+  if (urlPath.startsWith('/api/admin/')) {
+    await handleAdmin(req, res, urlPath.slice('/api/admin'.length), lobby);
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405).end();
+    return;
+  }
+  // The admin page itself is not shown through Cloudflare either.
+  if ((urlPath === '/admin' || urlPath.startsWith('/admin/')) && !adminAllowed(req)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('The admin view is only open in the LAN or VPN.');
     return;
   }
   // For the container healthcheck and monitoring; no login, no game data.

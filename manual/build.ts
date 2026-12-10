@@ -24,6 +24,7 @@ import {
   BOTH_FOODS_MULTIPLIER,
   HOUSE_NEEDS,
   CHAPEL_RADIUS,
+  TOWN_CHARTER_BONUS,
   MARKET_RADIUS,
   TAX_PER_RESIDENT,
   BUILDING_NAMES,
@@ -777,7 +778,7 @@ ${table(
   ['Level', 'Needs on top of food', 'Money / resident / min'],
   levels(MAX_LEVEL).map((l) => [String(l), needsOf(l) || 'Fish or bread', l <= 2 ? `${fmt(TAX_PER_RESIDENT[l]! * meals)} (${fmt(TAX_PER_RESIDENT[l]! * meals * BOTH_FOODS_MULTIPLIER)} with both)` : fmt(TAX_PER_RESIDENT[l]! * meals)]),
 )}
-<p>A ${buildingLink('market')} serves the houses within ${MARKET_RADIUS} cells, a ${buildingLink('chapel')} those within ${CHAPEL_RADIUS}. Goods are per 10 residents and minute: ${needsGoods()}.</p>
+<p>A ${buildingLink('market')} serves the houses within ${MARKET_RADIUS} cells, a ${buildingLink('chapel')} those within ${CHAPEL_RADIUS}; the ${techLink('townCharter')} research adds ${TOWN_CHARTER_BONUS} cells to both. Goods are per 10 residents and minute: ${needsGoods()}.</p>
 ${chart('line', 'Money per minute by residents', residents.map(String), [
   { name: 'Both fish and bread', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals * BOTH_FOODS_MULTIPLIER), color: '#facc15' },
   { name: 'One kind only', values: residents.map((n) => n * MONEY_PER_RESIDENT * meals), color: '#94a3b8' },
@@ -897,7 +898,7 @@ function traderTimeline(): string {
     .map(([a, b, cls, label]) => `<rect class="${cls}" x="${x(a)}" y="30" width="${x(b) - x(a)}" height="26" rx="4"><title>${label}: ${sec(b - a)} s</title></rect>${x(b) - x(a) > 50 ? `<text x="${(x(a) + x(b)) / 2}" y="48" text-anchor="middle">${label}</text>` : ''}`)
     .join('');
   const ticks = [0, ...segs.map((s) => s[1])].map((ms) => `<text x="${x(ms)}" y="76" class="tick" text-anchor="middle">${min(ms)}</text>`).join('');
-  return `<figure class="chart"><figcaption>The trader's rhythm after you build your first trade post (minutes)</figcaption><svg viewBox="0 0 ${W} 86" class="timeline">${bars}${ticks}</svg></figure>`;
+  return `<figure class="chart"><figcaption>A trader's rhythm after you build its trade post (minutes)</figcaption><svg viewBox="0 0 ${W} 86" class="timeline">${bars}${ticks}</svg></figure>`;
 }
 
 const tradePage: Page = {
@@ -915,12 +916,12 @@ const tradePage: Page = {
       { name: 'Harbor market', values: levels(HARBOR_MAX_LEVEL).map((l) => HARBOR_LEVELS[l]!.budget), color: '#22d3ee' },
       { name: 'Caravan post', values: levels(HARBOR_MAX_LEVEL).map((l) => CARAVAN_LEVELS[l]?.budget ?? 0), color: '#c084fc' },
     ], '', 'level');
-    return `<p class="lead">Every player has one trader. It comes by ship to your ${buildingLink('harbor')} or by wagon to your ${buildingLink('caravan')}, brings goods to buy and money to buy yours. Open the market with <kbd>M</kbd> or by tapping the post while the trader is there.</p>
+    return `<p class="lead">Every trade post has its own trader: one comes by ship to your ${buildingLink('harbor')}, another by wagon to your ${buildingLink('caravan')}. Each brings goods to buy and money to buy yours. Open the market with <kbd>M</kbd> or by tapping the post; with both posts, switch between their markets at the top.</p>
 <div class="hero-row">${pic(TRADER_CELLS.shipComing as AtlasCell, 'pic big')}${pic(TRADER_CELLS.shipHere as AtlasCell, 'pic big')}${pic(TRADER_CELLS.wagonComing as AtlasCell, 'pic big')}${pic(TRADER_CELLS.wagonHere as AtlasCell, 'pic big')}</div>
 ${traderTimeline()}
 <ul>
-<li>The first visit is ${sec(TRADER_FIRST_VISIT_MS)} s after the first trade post; then the trader stays ${sec(TRADER_DOCKED_MS)} s and is away ${min(TRADER_AWAY_MS)} min.</li>
-<li>With both posts you choose the <b>route</b> in the market: the trader visits the chosen post, or the other one if it is gone.</li>
+<li>The first visit is ${sec(TRADER_FIRST_VISIT_MS)} s after a trade post is built; then its trader stays ${sec(TRADER_DOCKED_MS)} s and is away ${min(TRADER_AWAY_MS)} min.</li>
+<li>With both posts both traders come, each on its own rhythm. A demolished post loses its trader; a new post brings a new one.</li>
 <li>The trader's <b>budget</b> limits how much it buys from you per visit; what you buy is limited by its stock and your money and storage.</li>
 <li>Buying is always dearer than selling, so trading back and forth earns nothing.</li>
 <li><b>Auto-sell</b> sells a good on arrival down to a minimum you set (and at most a number per visit). It never touches your storage <b>reserve</b>.</li>

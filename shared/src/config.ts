@@ -484,10 +484,67 @@ export const TECHS: Record<TechId, Tech> = {
     cost: { wood: 42, stone: 34, money: 900, paper: 2 },
     unlocks: { improvement: 'replanting' },
   },
+  // Library 5 improvements (#60, #64, #62): costs like the other library 5 research.
+  threeFieldRotation: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'threeFieldRotation' },
+  },
+  guildLaw: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'guildLaw' },
+  },
+  forestry: {
+    library: 5,
+    requires: 'replanting',
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'forestry' },
+  },
+  townCharter: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'townCharter' },
+  },
+  landSurvey: {
+    library: 5,
+    cost: { wood: 70, stone: 55, money: 3500, paper: 5 },
+    unlocks: { improvement: 'landSurvey' },
+  },
 };
 
 /** The building each improvement is for (research book, encyclopedia). */
-export const IMPROVEMENT_BUILDING: Record<Improvement, BuildingType> = { replanting: 'woodcutter' };
+export const IMPROVEMENT_BUILDING: Record<Improvement, BuildingType> = {
+  replanting: 'woodcutter',
+  threeFieldRotation: 'orchard',
+  guildLaw: 'sawmill',
+  forestry: 'woodcutter',
+  townCharter: 'market',
+  landSurvey: 'warehouse',
+};
+
+/** Town charter (#59): cells markets and chapels reach further. */
+export const TOWN_CHARTER_BONUS = 2;
+/** Land survey (#69): territory around warehouses, and around trade posts, which add none without it. */
+export const LAND_SURVEY_WAREHOUSE_RADIUS = 11;
+export const LAND_SURVEY_POST_RADIUS = 8;
+
+/** Three-field rotation (#60): meadow cells for full speed with the research (else MEADOW_FULL). */
+export const MEADOW_FULL_ROTATION = 4;
+/** Guild law (#64): the workshops it makes cheaper, and their share of the usual upkeep. */
+export const GUILD_WORKSHOPS: readonly BuildingType[] = ['sawmill', 'mine', 'smithy', 'papermill', 'brickworks', 'glassworks', 'windowworks'];
+export const GUILD_UPKEEP_FACTOR = 0.8;
+/** Forestry (#62): regrowth and planting this many times as fast in a player's woodcutters' reach. */
+export const FORESTRY_FACTOR = 2;
+
+/** Money per minute a building costs its owner, after the owner's research (guild law). */
+export function upkeepFor(research: readonly TechId[], type: BuildingType, level: number): number {
+  const base = upkeepPerMinute(type, level);
+  return research.includes('guildLaw') && GUILD_WORKSHOPS.includes(type) ? base * GUILD_UPKEEP_FACTOR : base;
+}
+
+/** How long a planting of this player takes to become young forest. */
+export const plantingMsFor = (research: readonly TechId[]) => (research.includes('forestry') ? PLANTING_MS / FORESTRY_FACTOR : PLANTING_MS);
 
 /** The research that allows building this type, if it needs one. */
 export function techForBuilding(type: BuildingType): TechId | undefined {
@@ -523,12 +580,12 @@ export interface HarborLevel {
 
 export const HARBOR_LEVELS: Record<number, HarborLevel> = {
   1: { cost: { wood: 20, stone: 16, money: 20 }, budget: 120, extraSupply: 0 },
-  2: { cost: { wood: 18, stone: 16, money: 12, boards: 2 }, budget: 150, extraSupply: 2 },
-  3: { cost: { wood: 22, stone: 20, money: 16, boards: 4, nails: 2 }, budget: 180, extraSupply: 4 },
-  4: { cost: { wood: 26, stone: 24, money: 20, boards: 5, nails: 4, tiles: 2 }, budget: 215, extraSupply: 6 },
+  2: { cost: { wood: 18, stone: 16, money: 12, boards: 2 }, budget: 180, extraSupply: 2 },
+  3: { cost: { wood: 22, stone: 20, money: 16, boards: 4, nails: 2 }, budget: 270, extraSupply: 4 },
+  4: { cost: { wood: 26, stone: 24, money: 20, boards: 5, nails: 4, tiles: 2 }, budget: 400, extraSupply: 6 },
   5: {
     cost: { wood: 32, stone: 28, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 },
-    budget: 255,
+    budget: 600,
     extraSupply: 9,
   },
 };
@@ -550,10 +607,10 @@ export interface CaravanLevel {
 /** The caravan post: an inland route to the same trader, smaller than the harbor. */
 export const CARAVAN_LEVELS: Record<number, CaravanLevel> = {
   1: { cost: { wood: 22, stone: 18, money: 15, boards: 2 }, budget: 65, extraSupply: 0 },
-  2: { cost: { wood: 20, stone: 18, money: 12, boards: 3, nails: 2 }, budget: 90, extraSupply: 1 },
-  3: { cost: { wood: 24, stone: 22, money: 16, boards: 4, nails: 3, tiles: 2 }, budget: 115, extraSupply: 2 },
-  4: { cost: { wood: 28, stone: 26, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 }, budget: 140, extraSupply: 3 },
-  5: { cost: { wood: 34, stone: 30, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 }, budget: 165, extraSupply: 4 },
+  2: { cost: { wood: 20, stone: 18, money: 12, boards: 3, nails: 2 }, budget: 100, extraSupply: 1 },
+  3: { cost: { wood: 24, stone: 22, money: 16, boards: 4, nails: 3, tiles: 2 }, budget: 150, extraSupply: 2 },
+  4: { cost: { wood: 28, stone: 26, money: 20, boards: 5, nails: 4, tiles: 3, windows: 2 }, budget: 225, extraSupply: 3 },
+  5: { cost: { wood: 34, stone: 30, money: 25, boards: 6, nails: 5, tiles: 4, windows: 2 }, budget: 340, extraSupply: 4 },
 };
 export const CARAVAN_MAX_LEVEL = 5;
 
