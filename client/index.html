@@ -27,6 +27,10 @@
         <button type="button" data-speed="2">2×</button>
         <button type="button" data-speed="5">5×</button>
       </div>
+      <button id="news-btn" class="icon-btn" type="button" title="News (I)" aria-label="News">
+        <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+        <span id="news-count" class="news-count" hidden></span>
+      </button>
       <button id="stats-btn" class="icon-btn" type="button" title="Statistics (S)" aria-label="Statistics">
         <svg viewBox="0 0 24 24"><path d="M5 19v-7M12 19V5M19 19v-10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
         <span class="label">Statistics</span>
@@ -233,6 +237,17 @@
         <button id="menu-end" type="button" class="action danger">End game for everyone</button>
         <button id="menu-close" type="button" class="primary">Back to the game</button>
         <p class="version" data-version></p>
+      </div>
+    </div>
+
+    <!-- News center (#22): warnings, the trader, milestones -->
+    <div id="news" class="overlay" hidden>
+      <div class="glass card wide news">
+        <h2>News</h2>
+        <ul id="news-list" class="news-list"></ul>
+        <div id="news-kinds" class="news-kinds"></div>
+        <p class="hint">Each warning comes once and again only after things got better. Offers and quests always come.</p>
+        <button id="news-close" type="button" class="primary">Back to the game</button>
       </div>
     </div>
 

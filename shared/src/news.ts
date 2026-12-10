@@ -1,0 +1,203 @@
+// The news center (#22): what the game tells each person, beyond short toasts. Warnings
+// (hungry houses, unpaid upkeep, missing raw goods), the trader's visits and milestones (one's
+// own, the rivals', a victory goal in sight). Every message comes once: a warning again only
+// after things got better, a milestone never again. Offers and quests (#23, #25) come later
+// and lapse after NEWS_OFFER_MS. collectNews runs after every server tick.
+import { RECIPES } from './config.ts';
+import { regrowingCells } from './forest.ts';
+import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
+import { population } from './rules.ts';
+import type { Building, House, NewsItem, NewsKind, NewsMemo, Player, Producer, Resource, Result, TradeRoute, World } from './types.ts';
+
+/** Messages kept per person. */
+export const NEWS_LIMIT = 50;
+/** Offers and quests lapse after this much game time. */
+export const NEWS_OFFER_MS = 5 * 60_000;
+/** Kinds a person may switch off; offers and quests always come. */
+export const MUTABLE_NEWS: readonly NewsKind[] = ['warning', 'trader', 'milestone'];
+/** Residents that count as a milestone, one's own and the rivals'. */
+export const PEOPLE_MILESTONES = [50, 100, 250, 500, 1000, 1500];
+/** Share of a victory goal that puts it in sight. */
+export const GOAL_IN_SIGHT = 0.75;
+/** How long a warning's condition must hold before it comes (game time): short dips stay quiet. */
+export const WARNING_DELAY_MS = { hungry: 60_000, unpaid: 0, noOre: 0, noForest: 60_000, starved: 120_000 };
+
+const ROUTE_NAMES: Record<TradeRoute, string> = { harbor: 'harbor market', caravan: 'caravan post' };
+
+const centre = (b: Building) => ({ x: b.x + 1, y: b.y + 1 });
+
+function memoOf(player: Player): NewsMemo {
+  return (player.newsMemo ??= { nextId: 1, active: [], since: {}, reached: [], docked: {} });
+}
+
+/** Adds a message, unless the person switched its kind off. */
+export function postNews(world: World, player: Player, kind: NewsKind, text: string, at?: { x: number; y: number }, expiresAt?: number): void {
+  if (player.newsMuted?.includes(kind) && MUTABLE_NEWS.includes(kind)) return;
+  const memo = memoOf(player);
+  const news = (player.news ??= []);
+  news.push({ id: memo.nextId++, time: world.time, kind, text, ...(at ? { at } : {}), ...(expiresAt !== undefined ? { expiresAt } : {}) });
+  if (news.length > NEWS_LIMIT) news.splice(0, news.length - NEWS_LIMIT);
+}
+
+interface Warning {
+  key: string;
+  delay: number;
+  text: string;
+  at?: { x: number; y: number };
+}
+
+/** What is wrong right now for a person, each with its own key. */
+function warnings(world: World, player: Player): Warning[] {
+  const own = world.buildings.filter((b) => b.owner === player.id);
+  const list: Warning[] = [];
+  const hungry = own.filter((b): b is House => b.type === 'house' && b.lastMeal === 'hungry');
+  if (hungry.length) {
+    list.push({
+      key: 'hungry',
+      delay: WARNING_DELAY_MS.hungry,
+      text: `${hungry.length === 1 ? 'A house is' : `${hungry.length} houses are`} hungry: no fish or bread, so no money from ${hungry.length === 1 ? 'it' : 'them'}`,
+      at: centre(hungry[0]!),
+    });
+  }
+  const unpaid = own.filter((b) => 'unpaid' in b && b.unpaid);
+  if (unpaid.length) {
+    list.push({ key: 'unpaid', delay: WARNING_DELAY_MS.unpaid, text: 'Upkeep not paid: your producers stand still until there is money again', at: centre(unpaid[0]!) });
+  }
+  for (const b of own) {
+    if (!('progressMs' in b)) continue;
+    const p = b as Producer;
+    if (p.paused) continue;
+    if (p.noOre) {
+      list.push({ key: `noOre:${p.id}`, delay: WARNING_DELAY_MS.noOre, text: `${BUILDING_NAMES.mine}: its ore veins are empty`, at: centre(p) });
+    } else if (p.type === 'woodcutter' && p.slow && !regrowingCells(world, p)) {
+      list.push({ key: `noForest:${p.id}`, delay: WARNING_DELAY_MS.noForest, text: `${BUILDING_NAMES.woodcutter}: no forest in reach, it only gathers slowly`, at: centre(p) });
+    } else if (p.starved) {
+      const missing = (Object.entries(RECIPES[p.type].inputs) as [Resource, number][])
+        .filter(([r, n]) => player.stock[r] < n)
+        .map(([r]) => RESOURCE_NAMES[r].toLowerCase());
+      const what = missing.length ? missing.join(' and ') : 'its ingredients';
+      list.push({ key: `starved:${p.id}`, delay: WARNING_DELAY_MS.starved, text: `${BUILDING_NAMES[p.type]} waits for ${what}`, at: centre(p) });
+    }
+  }
+  return list;
+}
+
+/** Every milestone key a player has reached, with its text for oneself and for the rivals. */
+function milestones(world: World, player: Player): { key: string; own: string; rival: string }[] {
+  const list: { key: string; own: string; rival: string }[] = [];
+  const people = population(world, player.id);
+  for (const n of PEOPLE_MILESTONES) {
+    if (people >= n) list.push({ key: `people:${n}`, own: `${n} residents live in your town`, rival: `${player.name} has ${n} residents` });
+  }
+  for (let level = 1; level <= player.libraryLevel; level++) {
+    list.push({ key: `library:${level}`, own: `Your library reached level ${level}`, rival: `${player.name}'s library reached level ${level}` });
+  }
+  const houses = world.buildings.filter((b) => b.owner === player.id && b.type === 'house');
+  if (houses.some((h) => h.level >= 3)) list.push({ key: 'citizens', own: 'Your first citizens moved in (house level 3)', rival: `${player.name} has citizens` });
+  if (houses.some((h) => h.level >= 5)) list.push({ key: 'patricians', own: 'Your first patricians moved in (house level 5)', rival: `${player.name} has patricians` });
+  for (const tech of player.research) list.push({ key: `research:${tech}`, own: `Research finished: ${TECH_NAMES[tech]}`, rival: '' });
+  const { peopleGoal, goldGoal } = world.settings;
+  if (peopleGoal && people >= peopleGoal * GOAL_IN_SIGHT && people < peopleGoal) {
+    list.push({
+      key: 'goal:people',
+      own: `The people goal is in sight: ${people} of ${peopleGoal} residents`,
+      rival: `${player.name} is close to the people goal: ${people} of ${peopleGoal} residents`,
+    });
+  }
+  if (goldGoal && player.stock.money >= goldGoal * GOAL_IN_SIGHT && player.stock.money < goldGoal) {
+    list.push({
+      key: 'goal:gold',
+      own: `The gold goal is in sight: ${Math.floor(player.stock.money)} of ${goldGoal}`,
+      rival: `${player.name} is close to the gold goal: ${Math.floor(player.stock.money)} of ${goldGoal}`,
+    });
+  }
+  return list;
+}
+
+/** The person's own warnings: new ones come after their delay, gone ones are forgotten. */
+function collectWarnings(world: World, player: Player, memo: NewsMemo): void {
+  const now = warnings(world, player);
+  const keys = new Set(now.map((w) => w.key));
+  memo.active = memo.active.filter((k) => keys.has(k));
+  for (const k of Object.keys(memo.since)) if (!keys.has(k)) delete memo.since[k];
+  for (const w of now) {
+    if (memo.active.includes(w.key)) continue;
+    const since = (memo.since[w.key] ??= world.time);
+    if (world.time - since < w.delay) continue;
+    memo.active.push(w.key);
+    delete memo.since[w.key];
+    postNews(world, player, 'warning', w.text, w.at);
+  }
+}
+
+/** The trader arrives at or leaves one of the person's trade posts; on leaving, what auto-sell sold. */
+function collectTrader(world: World, player: Player, memo: NewsMemo): void {
+  for (const route of ['harbor', 'caravan'] as const) {
+    const trader = player.traders[route];
+    const docked = trader?.docked ?? false;
+    const was = memo.docked[route] ?? false;
+    memo.docked[route] = docked;
+    if (docked === was || !trader) continue;
+    const post = world.buildings.find((b) => b.owner === player.id && b.type === route);
+    const at = post ? centre(post) : undefined;
+    if (docked) {
+      postNews(world, player, 'trader', `The trader arrived at your ${ROUTE_NAMES[route]}: ${Math.ceil(trader.timerMs / 1000)} s to trade`, at);
+    } else {
+      postNews(world, player, 'trader', `The trader left your ${ROUTE_NAMES[route]}`, at);
+    }
+  }
+}
+
+/**
+ * Milestones of everyone, told to this person: one's own and the rivals'. The first look at a
+ * game (a save from before the news center, a new person) remembers what is reached already
+ * without telling it.
+ */
+function collectMilestones(world: World, player: Player, memo: NewsMemo, first: boolean): void {
+  for (const someone of world.players) {
+    const self = someone.id === player.id;
+    for (const m of milestones(world, someone)) {
+      const key = self ? m.key : `${someone.id}:${m.key}`;
+      if (memo.reached.includes(key)) continue;
+      memo.reached.push(key);
+      const text = self ? m.own : m.rival;
+      if (!first && text) postNews(world, player, 'milestone', text);
+    }
+  }
+}
+
+/** Offers and quests that lapsed leave the list. */
+function dropLapsed(world: World, player: Player): void {
+  if (player.news) player.news = player.news.filter((n) => n.expiresAt === undefined || n.expiresAt > world.time);
+}
+
+/** Looks at the game for every person and adds what is new to their news. */
+export function collectNews(world: World): void {
+  for (const player of world.players) {
+    if (player.bot || player.kicked) continue;
+    const first = !player.newsMemo;
+    const memo = memoOf(player);
+    collectWarnings(world, player, memo);
+    collectTrader(world, player, memo);
+    collectMilestones(world, player, memo, first);
+    dropLapsed(world, player);
+  }
+}
+
+/** The person has seen the news up to this id. */
+export function readNews(world: World, playerId: string, upTo: number): Result {
+  const player = world.players.find((p) => p.id === playerId);
+  if (!player) return { ok: false, error: 'Unknown player' };
+  player.newsRead = Math.max(player.newsRead ?? 0, upTo);
+  return { ok: true };
+}
+
+/** Switches a kind of news off or on again. */
+export function muteNews(world: World, playerId: string, kind: NewsKind, muted: boolean): Result {
+  const player = world.players.find((p) => p.id === playerId);
+  if (!player) return { ok: false, error: 'Unknown player' };
+  if (!MUTABLE_NEWS.includes(kind)) return { ok: false, error: 'Offers and quests always come' };
+  const rest = (player.newsMuted ?? []).filter((k) => k !== kind);
+  player.newsMuted = muted ? [...rest, kind] : rest;
+  return { ok: true };
+}

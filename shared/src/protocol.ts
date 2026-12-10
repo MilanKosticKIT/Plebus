@@ -1,4 +1,4 @@
-import type { AutoSell, Building, BuildingType, ForestCell, GameSettings, Player, Resource, Speed, TechId, Terrain, TradeRoute, Winner } from './types.ts';
+import type { AutoSell, Building, BuildingType, ForestCell, GameSettings, NewsKind, Player, Resource, Speed, TechId, Terrain, TradeRoute, Winner } from './types.ts';
 
 /** What the load list shows about a saved game. */
 export interface SaveInfo {
@@ -60,6 +60,9 @@ export type ClientMessage =
   | { t: 'priority'; id: number }
   | { t: 'fullCut'; id: number }
   | { t: 'autoPlant'; id: number }
+  /** The news center (#22): seen up to this id, and a kind of news switched off or on. */
+  | { t: 'newsRead'; upTo: number }
+  | { t: 'newsMute'; kind: NewsKind; muted: boolean }
   /** The iron mine `id` digs an empty ore vein next to it deeper (deep mining, #61). */
   | { t: 'digDeeper'; id: number }
   /** The woodcutter `id` plants trees on the cell (x, y). */

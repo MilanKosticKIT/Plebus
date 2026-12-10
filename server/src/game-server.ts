@@ -45,7 +45,12 @@ import {
   type TechId,
   type World,
   type BotLevel,
+  type NewsKind,
   RESOURCE_NAMES,
+  MUTABLE_NEWS,
+  collectNews,
+  muteNews,
+  readNews,
 } from '../../shared/src/index.ts';
 import { BOT_PROFILES, botTurn, createBot, type Bot } from '../../shared/src/bot.ts';
 
@@ -93,6 +98,8 @@ export type GameAction = Extract<
       | 'fullCut'
       | 'autoPlant'
       | 'digDeeper'
+      | 'newsRead'
+      | 'newsMute'
       | 'reforest';
   }
 >;
@@ -217,7 +224,7 @@ export class GameServer {
   /** Handles a player's in-game action. */
   handle(playerId: string, msg: GameAction): Result {
     // While paused players may look around but not act; the speed may still be set (#49).
-    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed') return { ok: false, error: 'The game is paused' };
+    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed' && msg.t !== 'newsRead' && msg.t !== 'newsMute') return { ok: false, error: 'The game is paused' };
     switch (msg.t) {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
@@ -246,6 +253,10 @@ export class GameServer {
         return toggleAutoPlant(this.world, playerId, msg.id);
       case 'digDeeper':
         return digDeeper(this.world, playerId, msg.id);
+      case 'newsRead':
+        return readNews(this.world, playerId, msg.upTo);
+      case 'newsMute':
+        return muteNews(this.world, playerId, msg.kind, msg.muted);
       case 'reforest':
         return reforest(this.world, playerId, msg.id, msg.x, msg.y);
     }
@@ -262,6 +273,7 @@ export class GameServer {
     if (this.world.pausedBy !== undefined) return;
     advance(this.world, dt * this.world.speed);
     this.runBots();
+    collectNews(this.world);
   }
 
   mapMessage(): ServerMessage {
@@ -272,7 +284,9 @@ export class GameServer {
   /** `host`: the player who may pause and resume (the lobby knows who is online). */
   stateMessage(host?: string): ServerMessage {
     const { time, speed, players, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy } = this.world;
-    return { t: 'state', time, speed, players, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy, host };
+    // The news memo is the server's bookkeeping (#22); browsers only need the news.
+    const shown = players.map(({ newsMemo: _memo, ...p }) => p);
+    return { t: 'state', time, speed, players: shown, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy, host };
   }
 }
 
@@ -347,6 +361,10 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'autoPlant':
     case 'digDeeper':
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
+    case 'newsRead':
+      return isInt(m.upTo) ? { t: 'newsRead', upTo: m.upTo } : undefined;
+    case 'newsMute':
+      return MUTABLE_NEWS.includes(m.kind as NewsKind) && typeof m.muted === 'boolean' ? { t: 'newsMute', kind: m.kind as NewsKind, muted: m.muted } : undefined;
     case 'reforest':
       return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;
     case 'setReserve':

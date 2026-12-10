@@ -133,6 +133,9 @@ describe('parseClientMessage', () => {
   it('accepts valid messages', () => {
     expect(parseClientMessage('{"t":"build","type":"farm","x":3,"y":4}')).toEqual({ t: 'build', type: 'farm', x: 3, y: 4 });
     expect(parseClientMessage('{"t":"upgrade","id":7}')).toEqual({ t: 'upgrade', id: 7 });
+    expect(parseClientMessage('{"t":"newsRead","upTo":12}')).toEqual({ t: 'newsRead', upTo: 12 });
+    expect(parseClientMessage('{"t":"newsMute","kind":"trader","muted":true}')).toEqual({ t: 'newsMute', kind: 'trader', muted: true });
+    expect(parseClientMessage('{"t":"newsMute","kind":"offer","muted":true}')).toBeUndefined();
     expect(parseClientMessage('{"t":"setSpeed","speed":5}')).toEqual({ t: 'setSpeed', speed: 5 });
     expect(parseClientMessage(JSON.stringify({ t: 'newGame', settings: SETTINGS }))).toEqual({ t: 'newGame', settings: SETTINGS });
     expect(parseClientMessage('{"t":"loadGame","id":"my-island-20261126"}')).toEqual({ t: 'loadGame', id: 'my-island-20261126' });
