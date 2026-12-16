@@ -41,3 +41,6 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `npm run test:balance`, in CI nur in MRs nach main (`balance-check`); voller Bericht nachts um 01:00
   (`balance-nightly`, nur bei neuem develop-Commit). Nach gewollten Balance-Änderungen die Bereiche bewusst
   nachziehen. Eigene Simulationsläufe im k3s (Namespace `claude-sandbox`), nicht auf dem NUC.
+- Native iPhone-App (Meilenstein „Apple App iPhone 17 Pro Max“, #77–#93): Branch `app/iphone`, alles unter `apple/`
+  (Einstieg `apple/AUFTRAG.md`, Regeln `apple/CLAUDE.md`, Plan `apple/PLAN.md`, Fortschritt `apple/STATUS.md`).
+  Die Client-Logik läuft dort als TypeScript-Kern (`apple/core`) in JavaScriptCore; Swift zeigt nur an.

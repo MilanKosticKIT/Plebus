@@ -11,3 +11,11 @@ data/
 .cache/
 ui-shots/
 sim-report/
+
+# Native app (apple/): generated Xcode project, local signing, build output
+apple/*.xcodeproj
+apple/Config/Local.xcconfig
+apple/PlebusKit/.build
+apple/build/
+*.xcuserstate
+DerivedData/
