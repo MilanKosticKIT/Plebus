@@ -20,7 +20,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 13 | #89 | stats, menu, encyclopedia | [ ] |
 | 14 | #90 | nerd, tooltips | [ ] |
 | 15 | #91 | polish | [ ] |
-| 16 | #92 | Mac tests | [ ] |
+| 16 | #92 | Mac tests | [~] |
 | 17 | #93 | Mac setup | [ ] |
 
 ## Notes per task
@@ -106,6 +106,16 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   `Ghost.swift`.
 - Known small differences: overlapping translucent territory strokes do not add up as in
   Pixi; building draw order follows id instead of insertion order.
+
+### 16 Mac tests
+- `PlebusUITests/LaunchTests.swift`: the phone flow of tests/ui.mjs against **dev** (version,
+  new game seed 4242, login, main base, build tabs, woodcutter by two taps, panel, pinch,
+  landscape, nerd mode), screenshots as attachments. Results through the server state:
+  `DevServer.swift` opens its own WebSocket and only sends `listGames`/`watch`.
+- Cells → screen through the map's accessibility value. Taps rely on the accessibility
+  identifiers listed in the views (button ids, `field.seed`, `field.name`, `buildbar` …).
+- `scripts/test.sh`, `scripts/shots.sh`, `ExportOptions.plist`, `PrivacyInfo.xcprivacy`
+  (UserDefaults CA92.1, no tracking). TestFlight steps in README.
 
 ## Not verified / needs the Mac
 - 01: `xcodegen` and the first app build.
