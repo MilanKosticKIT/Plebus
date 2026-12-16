@@ -39,6 +39,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIRequiresFullScreen: true
+        CADisableMinimumFrameDurationOnPhone: true   # 120 Hz ProMotion for the map (task 06)
         UIStatusBarHidden: false
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false

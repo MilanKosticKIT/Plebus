@@ -10,8 +10,8 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 03 | #79 | PlebusKit | [x] |
 | 04 | #80 | app glue | [~] |
 | 05 | #81 | menus | [ ] |
-| 06 | #82 | terrain + camera | [ ] |
-| 07 | #83 | map objects | [ ] |
+| 06 | #82 | terrain + camera | [~] |
+| 07 | #83 | map objects | [~] |
 | 08 | #84 | building | [ ] |
 | 09 | #85 | panel | [ ] |
 | 10 | #86 | top bar | [ ] |
@@ -86,6 +86,26 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Naming: app views end in `Screen`/`Sheet`/`Bar`/`Card`/… so they never clash with the
   PlebusKit view models of the same name (`MainMenuView`, `PanelView`, `MarketView` …).
 - The scene phase goes to `GameConnection.setActive` from `PlebusApp`.
+
+### 06 terrain + camera
+- `Map/MapDraw.swift` (browser coordinates, y down, flipped in one place `mapPoint`),
+  `Camera.swift` (`CameraController`: zoom 0.3…3 around a point like scene.ts, soft clamp),
+  `TerrainBuilder.swift` (port of terrain.ts, 32-cell chunks, culling), `Shoreline.swift`
+  (port of shoreline.ts, painted off the main thread per chunk), `MapScene.swift` (layers,
+  observation of model, gestures: pan, pinch, tap, long press 0.35 s), `MapView.swift`.
+- No tiling shader: tiled sprites anchored at the world origin (fewer risks, SpriteKit batches).
+- No double-tap zoom (the browser has none; it would delay every tap by ~0.25 s).
+- `CADisableMinimumFrameDurationOnPhone` in project.yml, else iPhones cap apps at 60 Hz.
+- `AppModel.mapCamera` (zoom, centre) is published at gesture ends (tooltip placement, UI
+  tests); the map's accessibility value is `zoom 0.750 cx 64.0 cy 40.0`.
+
+### 07 map objects
+- `BuildingNodes.swift` (plate, art, badge, bar, sign, berth, ship/wagon; per frame only bars
+  and traders), `Overlays.swift` (grid, territories, carpet, area, selection),
+  `ForestNodes.swift` (+ ore), `Wilds.swift` (wild sprites, patch ground painted per chunk),
+  `Ghost.swift`.
+- Known small differences: overlapping translucent territory strokes do not add up as in
+  Pixi; building draw order follows id instead of insertion order.
 
 ## Not verified / needs the Mac
 - 01: `xcodegen` and the first app build.

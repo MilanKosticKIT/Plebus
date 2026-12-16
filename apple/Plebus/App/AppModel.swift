@@ -110,10 +110,29 @@ final class AppModel {
         send(.object(["e": .string("cancel")]))
     }
 
-    /// A text field changed; `commit` when it is left or return is pressed.
-    func input(field: String, value: String, commit: Bool = false) {
+    /// A local zoom of the map's +/− buttons (`ZOOM_STEP` around the screen centre, never via
+    /// the core); the map acts on a new `seq`.
+    struct LocalZoom: Equatable {
+        let factor: Double
+        let seq: Int
+    }
+
+    var localZoom: LocalZoom?
+
+    /// Where the map camera is, published by the map at gesture ends and after camera commands
+    /// (not every frame): the tooltip uses it to sit over its cell.
+    var mapCamera = MapCamera()
+
+    func zoom(by factor: Double) {
+        localZoom = LocalZoom(factor: factor, seq: (localZoom?.seq ?? 0) + 1)
+    }
+
+    /// A text field changed; `commit` when it is left or return is pressed. `key` names the good
+    /// for `reserve`, `autoSellKeep` and `autoSellMax`.
+    func input(field: String, value: String, commit: Bool = false, key: String? = nil) {
         var event: [String: JSONValue] = ["e": .string("input"), "field": .string(field), "value": .string(value)]
         if commit { event["commit"] = .bool(true) }
+        if let key { event["key"] = .string(key) }
         send(.object(event))
     }
 
@@ -141,5 +160,20 @@ final class AppModel {
         case .error: notification.notificationOccurred(.error)
         case .unknown: break
         }
+    }
+}
+
+/// The map camera as the HUD sees it (AppModel.mapCamera).
+struct MapCamera: Equatable {
+    var zoom = 0.75
+    /// The camera centre (= the map view's centre) in cells.
+    var cx = 0.0
+    var cy = 0.0
+
+    /// Screen point of a cell position in a map view of `size` (1 cell = 32 pt × zoom).
+    func screenPoint(cellX: Double, cellY: Double, in size: CGSize) -> CGPoint {
+        CGPoint(
+            x: Double(size.width) / 2 + (cellX - cx) * 32 * zoom,
+            y: Double(size.height) / 2 + (cellY - cy) * 32 * zoom)
     }
 }
