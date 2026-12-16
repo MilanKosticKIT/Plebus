@@ -16,11 +16,15 @@ public struct GoodGroup: Codable, Equatable, Identifiable, Sendable {
     public let head: Chip
     public let chips: [Chip]
     public let toggle: CoreButton
+    /// Accessibility value of the head chip: "open" or "closed".
+    public let state: String
 }
 
 public struct SpeedView: Codable, Equatable, Sendable {
     public struct Option: Codable, Equatable, Sendable {
         public let label: String
+        /// Accessibility label, "Speed 2×".
+        public let title: String
         public let active: Bool
         public let action: JSONValue
     }
@@ -91,6 +95,8 @@ public struct PanelView: Codable, Equatable, Sendable {
         public let name: String
         public let color: String
         public let you: Bool
+        /// The shown text: the name, plus " (you)" on my buildings.
+        public let label: String
     }
 
     public let title: String
@@ -129,6 +135,9 @@ public struct TipView: Codable, Equatable, Sendable {
 
 public struct ZoomView: Codable, Equatable, Sendable {
     public let home: CoreButton
+    /// Labels of the local zoom buttons.
+    public let zoomIn: String
+    public let zoomOut: String
 }
 
 public struct GameHud: Codable, Equatable, Sendable {
@@ -142,4 +151,6 @@ public struct GameHud: Codable, Equatable, Sendable {
     public let tip: TipView?
     public let nerd: NerdView?
     public let zoom: ZoomView
+    /// Accessibility label of the map.
+    public let mapLabel: String
 }

@@ -3,6 +3,7 @@
   "overlay": null,
   "version": "1.8.1",
   "offline": false,
+  "offlineText": "Connection lost, reconnecting…",
   "toasts": [],
   "mainMenu": {
     "title": "Plebus",

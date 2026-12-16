@@ -40,7 +40,7 @@ struct SpeedControl: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Speed \(option.label)"))
+                .accessibilityLabel(Text(verbatim: option.title))
                 .accessibilityAddTraits(option.active ? .isSelected : [])
                 .accessibilityIdentifier(option.action.actionId)
             }

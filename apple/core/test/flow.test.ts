@@ -183,7 +183,7 @@ describe('panel actions', () => {
     h.ev({ e: 'tapCell', x: b.x + 1, y: b.y + 1 });
     const panel = h.view().game!.panel!;
     expect(panel.title).toMatch(/^Woodcutter · Level \d\/5$/);
-    expect(panel.owner).toEqual({ name: 'Bot', color: '#f5a524', you: true });
+    expect(panel.owner).toEqual({ name: 'Bot', color: '#f5a524', you: true, label: 'Bot (you)' });
     expect(panel.actions.map((a) => a.id)).toEqual(['panel.upgrade', 'panel.toggle', 'panel.fullCut', 'panel.plant', 'panel.demolish']);
     expect(h.core.scene.view().selection).toEqual({ x0: b.x, y0: b.y, x1: b.x + 1, y1: b.y + 1 });
     h.tap('panel.toggle');

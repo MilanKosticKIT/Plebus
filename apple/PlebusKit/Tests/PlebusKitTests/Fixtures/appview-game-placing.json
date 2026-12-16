@@ -3,6 +3,7 @@
   "overlay": null,
   "version": "1.8.1",
   "offline": false,
+  "offlineText": "Connection lost, reconnecting…",
   "toasts": [],
   "mainMenu": null,
   "newGame": null,
@@ -82,7 +83,8 @@
               "e": "button",
               "id": "top.group:food"
             }
-          }
+          },
+          "state": "closed"
         },
         {
           "id": "materials",
@@ -193,7 +195,8 @@
               "e": "button",
               "id": "top.group:materials"
             }
-          }
+          },
+          "state": "closed"
         },
         {
           "id": "luxury",
@@ -241,7 +244,8 @@
               "e": "button",
               "id": "top.group:luxury"
             }
-          }
+          },
+          "state": "closed"
         }
       ],
       "people": {
@@ -273,6 +277,7 @@
         "options": [
           {
             "label": "1×",
+            "title": "Speed 1×",
             "active": true,
             "action": {
               "e": "button",
@@ -281,6 +286,7 @@
           },
           {
             "label": "2×",
+            "title": "Speed 2×",
             "active": false,
             "action": {
               "e": "button",
@@ -289,6 +295,7 @@
           },
           {
             "label": "5×",
+            "title": "Speed 5×",
             "active": false,
             "action": {
               "e": "button",
@@ -521,8 +528,11 @@
           "e": "button",
           "id": "zoom.home"
         }
-      }
-    }
+      },
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out"
+    },
+    "mapLabel": "Map"
   },
   "menu": null,
   "stats": null,

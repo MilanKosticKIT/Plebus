@@ -57,6 +57,8 @@ export interface AppView {
   /** E.g. "1.8.1". */
   version: string;
   offline: boolean;
+  /** index.html `#offline`: "Connection lost, reconnecting…". */
+  offlineText: string;
   toasts: Toast[];
   mainMenu: MainMenuView | null;
   newGame: NewGameView | null;
@@ -68,7 +70,7 @@ export interface AppView {
   research: ResearchView | null;
   market: MarketView | null;
   /** The encyclopedia page to show (absolute URL); kept while closed so the page survives. */
-  help: { url: string; open: boolean; close: Button } | null;
+  help: { url: string; open: boolean; close: Button; title: string; external: string } | null;
   victory: VictoryView | null;
 }
 
@@ -123,6 +125,8 @@ export interface NewGameView {
   hint: string;
   /** One character per cell (`g f s o m`), drawn with `colors`, one pixel per cell. */
   preview: { width: number; height: number; tiles: string; key: string };
+  /** Accessibility label of the preview (the browser's canvas has none). */
+  previewLabel: string;
   /** preview.ts COLORS: terrain code → '#rrggbb'. */
   colors: Record<string, string>;
   sizeText: string;
@@ -150,6 +154,8 @@ export interface LoadView {
 
 export interface ColorSwatch {
   color: string;
+  /** Accessibility label, "Colour red" (the browser's swatch has none). */
+  label: string;
   selected: boolean;
   enabled: boolean;
   action: CoreEvent;
@@ -191,6 +197,8 @@ export interface GoodGroup {
   head: Chip;
   chips: Chip[];
   toggle: Button;
+  /** Accessibility value of the head chip, "open" or "closed" (the browser's aria-expanded). */
+  state: string;
 }
 
 export interface TopBarView {
@@ -203,7 +211,8 @@ export interface TopBarView {
     paused: boolean;
     pause: Button;
     canPause: boolean;
-    options: { label: string; active: boolean; action: CoreEvent }[];
+    /** `title` is the accessibility label, "Speed 2×". */
+    options: { label: string; title: string; active: boolean; action: CoreEvent }[];
   };
   stats: Button;
   menu: Button;
@@ -255,7 +264,8 @@ export interface PanelView {
   type: BuildingType;
   level: number;
   help: Button;
-  owner: { name: string; color: string; you: boolean };
+  /** `label` is the shown text: the name, plus " (you)" on my buildings (renderPanel). */
+  owner: { name: string; color: string; you: boolean; label: string };
   rows: Row[];
   actions: Button[];
 }
@@ -271,7 +281,10 @@ export interface GameHud {
   /** The long-press tip at a cell; Swift places it over that cell. */
   tip: { text: string; x: number; y: number } | null;
   nerd: NerdView | null;
-  zoom: { home: Button };
+  /** zoomIn/zoomOut: labels of the local zoom buttons (index.html `#zoom`). */
+  zoom: { home: Button; zoomIn: string; zoomOut: string };
+  /** Accessibility label of the map. */
+  mapLabel: string;
 }
 
 // --- Overlays ------------------------------------------------------------------------------
@@ -312,6 +325,8 @@ export interface StatsView {
   title: string;
   players: Button[];
   residents: number;
+  /** "residents", after the bold count (renderStats). */
+  residentsLabel: string;
   status: { text: string; tone: Tone }[];
   columns: string[];
   rows: StatsRow[];
@@ -395,6 +410,8 @@ export interface MarketView {
   logEmpty: string;
   hint: string;
   close: Button;
+  /** market.ts static HTML: titles of stock and offer, auto-sell labels and the max placeholder. */
+  labels: { have: string; offer: string; keep: string; max: string; all: string };
 }
 
 export interface VictoryView {

@@ -14,7 +14,7 @@ struct GameScreen: View {
             let landscape = geo.size.width > geo.size.height
             let gap: CGFloat = landscape ? Theme.gap : 8
             ZStack {
-                MapView(model: model)
+                MapView(model: model, label: hud.mapLabel)
                     .ignoresSafeArea()
                 VStack(spacing: gap) {
                     TopBar(model: model, top: hud.topBar, landscape: landscape)

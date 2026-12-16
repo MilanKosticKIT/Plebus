@@ -151,8 +151,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   FitOrScroll; GameScreen, TopBar, ChipLabel, GoodGroupChips, SpeedControl, PauseBannerBar,
   ZoomButtons (+/− zoom locally via `AppModel.zoom(by:)`, ZOOM_STEP 1.4), ToastsList,
   OfflineBanner.
-- Texts still written in Swift (not in a view model): "Connection lost, reconnecting…"
-  (index.html) and the panel's " (you)". Better moved into the core later.
+- 2026-12-16, simulator: the panel and the build menu filled `maxHeight` and centred their
+  content in empty glass (`.frame(maxHeight:)` grows to the offer). `FitOrScroll` now measures
+  the content and only scrolls above `maxHeight`; build cards of one row are equally tall.
 
 ### 11 research · 12 market · 13 stats, menu, encyclopedia · 14 nerd, tooltips
 - `UI/Overlays/`: ResearchBook (List, detail pushed), MarketSheet (section per good, auto-sell
@@ -161,8 +162,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   CommitNumberField (sends `input` with `commit` and `key` on leaving the field, like the
   browser's change event), SheetCloseButton. `UI/Game/`: TipBubble (placed over its cell via
   `AppModel.mapCamera`), NerdPanel.
-- Static texts in Swift: market "keep", "max", "all"; statistics " residents";
-  "Encyclopedia", "Open in Safari", "Cancel", "Done".
+- Texts come from the core (see "Decisions" below).
 
 ### 15 polish
 - Vector good icons and the residents icon as SVG imagesets (`good-*.imageset`, from
@@ -173,17 +173,26 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Art requests: `art/areas/apple-app.md` (icon, launch image, trophy) and listed in art/README.
 
 ## Not verified / needs the Mac
-- 04–15: the app target compiles (2026-12-16), but it has not been run in the simulator yet.
+- 04–15: compiled and run in the iPhone 17 Pro Max simulator against **dev** (2026-12-16):
+  main menu, server switch, new game, login, main base, build menu, woodcutter by two taps,
+  panel, statistics, pause menu, landscape. Not tried yet: research, market, encyclopedia,
+  victory, nerd mode, offline banner, the UI tests (`scripts/test.sh`), a real iPhone.
+- The texts moved into the core (2026-12-16) are compiled and covered by `swift test` and the
+  fixtures, but not looked at in the simulator: it hung under heavy load on the Mac.
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
 ## Decisions by Milan (2026-12-16, answered in the local session)
 - **iOS 26 only**, Liquid Glass without fallback — done in f85ee23. (`PlebusKit/Package.swift`
   may stay at `.iOS(.v18)`: it has no UI; raise it only if something needs iOS 26 APIs.)
-- **Move the remaining static texts into the core** — TODO for the next session: every text the
-  app shows comes from a view model ("Connection lost, reconnecting…", " (you)", market
-  "keep"/"max"/"all", statistics " residents", "Encyclopedia", "Open in Safari", and any other
-  string literal in `apple/Plebus/UI`). Only Apple system labels (Cancel/Done in alerts) may
-  stay in Swift. Update view.ts ↔ PlebusKit View types, fixtures, `swift test`, and note it here.
+- **Move the remaining static texts into the core** — done 2026-12-16. New fields in view.ts ↔
+  PlebusKit: `AppView.offlineText`, `help.title`/`help.external`, `PanelView.owner.label`
+  (name + " (you)"), `StatsView.residentsLabel`, `MarketView.labels` (have, offer, keep, max,
+  all), `GameHud.zoom.zoomIn/zoomOut`, `GameHud.mapLabel`, `GoodGroup.state` (open/closed),
+  speed option `title` ("Speed 2×"), `NewGameView.previewLabel`, `ColorSwatch.label`
+  ("Colour red"; the names are new, the browser's swatches have no label).
+  Still in Swift, on purpose: Cancel/Done (system labels); "The game core stopped" (shown when
+  the core itself failed, so it cannot come from there); the hidden prod/dev server dialog
+  ("Server", "(current)": a developer tool, not part of the game).
 
 ## Questions for Milan
 - `UIRequiresFullScreen` is deprecated since iOS 26 and will be ignored later. Keep it for now,

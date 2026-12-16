@@ -6,9 +6,11 @@ import UIKit
 /// The scene observes `model.scene`, `model.terrain`, `model.camera` and `model.localZoom` itself.
 struct MapView: View {
     let model: AppModel
+    /// The core's accessibility label of the map.
+    let label: String
 
     var body: some View {
-        MapSpriteView(model: model)
+        MapSpriteView(model: model, label: label)
             .ignoresSafeArea()
     }
 }
@@ -17,6 +19,7 @@ struct MapView: View {
 /// recognisers and the accessibility value for the UI tests sit on the view itself.
 private struct MapSpriteView: UIViewRepresentable {
     let model: AppModel
+    let label: String
 
     func makeUIView(context: Context) -> SKView {
         let view = SKView()
@@ -29,11 +32,13 @@ private struct MapSpriteView: UIViewRepresentable {
         // "zoom 0.750 cx 64.0 cy 40.0" (zoom, camera centre in cells), and it takes taps.
         view.isAccessibilityElement = true
         view.accessibilityIdentifier = "map"
-        view.accessibilityLabel = "Map"
+        view.accessibilityLabel = label
         view.accessibilityTraits = .allowsDirectInteraction
         view.presentScene(MapScene(model: model))
         return view
     }
 
-    func updateUIView(_ uiView: SKView, context: Context) {}
+    func updateUIView(_ uiView: SKView, context: Context) {
+        uiView.accessibilityLabel = label
+    }
 }

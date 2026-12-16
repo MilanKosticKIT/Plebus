@@ -8,6 +8,8 @@ import SwiftUI
 struct MapPreviewImage: View {
     let preview: MapPreview
     let colors: [String: String]
+    /// Accessibility label from the core.
+    let label: String
     @State private var image: CGImage?
     @State private var imageKey = ""
 
@@ -24,7 +26,7 @@ struct MapPreviewImage: View {
         .onAppear { update() }
         .onChange(of: preview.key) { update() }
         .accessibilityElement()
-        .accessibilityLabel(Text("Map preview"))
+        .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier("newgame.preview")
     }
 

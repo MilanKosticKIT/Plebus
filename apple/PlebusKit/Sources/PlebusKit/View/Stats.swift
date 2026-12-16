@@ -42,6 +42,8 @@ public struct StatsView: Codable, Equatable, Sendable {
     public let title: String
     public let players: [CoreButton]
     public let residents: Int
+    /// "residents", after the bold count.
+    public let residentsLabel: String
     public let status: [Status]
     public let columns: [String]
     public let rows: [StatsRow]

@@ -16,7 +16,7 @@ struct EncyclopediaSheet: View {
                 .ignoresSafeArea(edges: .bottom)
                 .background(Color.plebusBg)
                 .accessibilityIdentifier("help")
-                .navigationTitle(Text(verbatim: "Encyclopedia"))
+                .navigationTitle(Text(verbatim: help.title))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -27,7 +27,7 @@ struct EncyclopediaSheet: View {
                         } label: {
                             Image(systemName: "safari")
                         }
-                        .accessibilityLabel(Text(verbatim: "Open in Safari"))
+                        .accessibilityLabel(Text(verbatim: help.external))
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         SheetCloseButton(model: model, button: help.close)

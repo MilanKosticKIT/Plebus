@@ -13,7 +13,7 @@ struct RootView: View {
             if let view = model.view {
                 screen(view)
                 ToastsList(toasts: view.toasts)
-                if view.offline { OfflineBanner() }
+                if view.offline { OfflineBanner(text: view.offlineText) }
             } else if let error = model.coreError {
                 CoreErrorView(error: error)
             } else {

@@ -69,6 +69,7 @@ export function topBarView(c: ClientCore): TopBarView | null {
         head: { icon: good(goods[0]!), amount: String(goods.length), cap: g.name.split(' ')[0]!, full, title: g.name },
         chips: goods.map(chip),
         toggle: makeButton(`top.group:${g.id}`, g.name),
+        state: c.openGroups.has(g.id) ? 'open' : 'closed',
       },
     ];
   });
@@ -95,7 +96,7 @@ export function topBarView(c: ClientCore): TopBarView | null {
       // aria-disabled in the browser: still clickable, it then says who may pause.
       pause: makeButton('top.pause', isHost ? verb : `Only ${c.nameOf(c.host) ?? 'the host'} can ${verb.toLowerCase()} the game`, true),
       canPause: isHost,
-      options: SPEEDS.map((s) => ({ label: `${s}×`, active: s === world.speed, action: button(`top.speed:${s}`) })),
+      options: SPEEDS.map((s) => ({ label: `${s}×`, title: `Speed ${s}×`, active: s === world.speed, action: button(`top.speed:${s}`) })),
     },
     stats: makeButton('top.stats', 'Statistics'),
     menu: makeButton('top.menu', 'Menu'),

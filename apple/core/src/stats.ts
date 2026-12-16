@@ -31,6 +31,7 @@ export function statsView(c: ClientCore): StatsView | null {
       makeButton(`stats.player:${p.id}`, rich(dot(p.color), `${p.name}${p.id === c.myId ? ' (you)' : ''} `, people(), String(economyOf(p.id).residents)), true, p.id === shown.id ? 'primary' : 'action'),
     ),
     residents: e.residents,
+    residentsLabel: 'residents',
     status: problems.length ? problems.map((p) => ({ text: p, tone: 'bad' as Tone })) : [{ text: 'Everything runs', tone: 'good' }],
     columns: ['Stock', 'Made', 'Used', 'Net'],
     rows: shownGoods.map((r) => {

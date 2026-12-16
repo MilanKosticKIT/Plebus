@@ -70,6 +70,7 @@ export function marketView(c: ClientCore): MarketView | null {
     logEmpty: 'No trades yet. Buys, sales and automatic sales show up here.',
     hint: 'Prices are fixed; selling pays less than buying. Auto-sell runs whenever a trader arrives, from #1 down, keeps the amount you set and sells at most “max” per visit. Changes apply from the next visit.',
     close: makeButton('market.close', 'Back to the game', true, 'primary'),
+    labels: { have: 'Your stock', offer: 'The trader still sells', keep: 'keep', max: 'max', all: 'all' },
   };
   if (!route || !post) {
     return { ...base, title: 'Market', status: rich('Build a harbor market or a caravan post to trade.'), routes: [], goods: [] };

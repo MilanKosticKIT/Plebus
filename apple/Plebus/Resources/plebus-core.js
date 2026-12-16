@@ -3100,7 +3100,14 @@ var PlebusCoreBundle = (function(exports) {
 			...log(player.trades, c.world.time),
 			logEmpty: "No trades yet. Buys, sales and automatic sales show up here.",
 			hint: "Prices are fixed; selling pays less than buying. Auto-sell runs whenever a trader arrives, from #1 down, keeps the amount you set and sells at most “max” per visit. Changes apply from the next visit.",
-			close: makeButton("market.close", "Back to the game", true, "primary")
+			close: makeButton("market.close", "Back to the game", true, "primary"),
+			labels: {
+				have: "Your stock",
+				offer: "The trader still sells",
+				keep: "keep",
+				max: "max",
+				all: "all"
+			}
 		};
 		if (!route || !post) return {
 			...base,
@@ -3553,7 +3560,8 @@ var PlebusCoreBundle = (function(exports) {
 			owner: {
 				name: owner.name,
 				color: owner.color,
-				you: mine
+				you: mine,
+				label: `${owner.name}${mine ? " (you)" : ""}`
 			},
 			rows: [...describe(c, world, b, capacity, owner), ...upkeepRow],
 			actions
@@ -3647,7 +3655,8 @@ var PlebusCoreBundle = (function(exports) {
 					title: g.name
 				},
 				chips: goods.map(chip),
-				toggle: makeButton(`top.group:${g.id}`, g.name)
+				toggle: makeButton(`top.group:${g.id}`, g.name),
+				state: c.openGroups.has(g.id) ? "open" : "closed"
 			}];
 		});
 		const residents = peopleOf(me.id);
@@ -3672,6 +3681,7 @@ var PlebusCoreBundle = (function(exports) {
 				canPause: isHost,
 				options: SPEEDS.map((s) => ({
 					label: `${s}×`,
+					title: `Speed ${s}×`,
 					active: s === world.speed,
 					action: button(`top.speed:${s}`)
 				}))
@@ -3715,6 +3725,7 @@ var PlebusCoreBundle = (function(exports) {
 			title: "Statistics",
 			players: world.players.map((p) => makeButton(`stats.player:${p.id}`, rich(dot(p.color), `${p.name}${p.id === c.myId ? " (you)" : ""} `, people(), String(economyOf(p.id).residents)), true, p.id === shown.id ? "primary" : "action")),
 			residents: e.residents,
+			residentsLabel: "residents",
 			status: problems.length ? problems.map((p) => ({
 				text: p,
 				tone: "bad"
@@ -3854,6 +3865,13 @@ var PlebusCoreBundle = (function(exports) {
 		g,
 		b
 	].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+	/** Names of config.ts PLAYER_COLORS, in the same order, for VoiceOver (the browser has none). */
+	var COLOR_NAMES = [
+		"red",
+		"blue",
+		"orange",
+		"purple"
+	];
 	function describeGoals(settings) {
 		const goals = [settings.peopleGoal ? `${settings.peopleGoal} people` : "", settings.goldGoal ? `${settings.goldGoal.toLocaleString("en-US")} gold` : ""].filter(Boolean);
 		return goals.length ? `goal ${goals.join(" or ")}` : "endless";
@@ -4045,6 +4063,7 @@ var PlebusCoreBundle = (function(exports) {
 				tiles: previewCache.tiles,
 				key
 			},
+			previewLabel: "Map preview",
 			colors: Object.fromEntries(Object.keys(COLORS).map((t) => [TERRAIN_CODES[t], cssColor(COLORS[t])])),
 			sizeText: `${size}: ${width} × ${height} cells${times > 1 ? ` · ${formatTimes(times)}× the area of Small` : ""}`,
 			back: makeButton("newgame.back", "Back", true, "action"),
@@ -4079,8 +4098,9 @@ var PlebusCoreBundle = (function(exports) {
 			namePlaceholder: "e.g. Milan",
 			nameMax: 16,
 			colorLabel: "Colour",
-			colors: PLAYER_COLORS.map((col) => ({
+			colors: PLAYER_COLORS.map((col, i) => ({
 				color: col,
+				label: `Colour ${COLOR_NAMES[i] ?? i + 1}`,
 				selected: col === c.chosenColor,
 				enabled: !taken.has(col),
 				action: button(`login.color:${col}`)
@@ -4150,7 +4170,12 @@ var PlebusCoreBundle = (function(exports) {
 			pauseBanner: pauseBannerView(c),
 			tip: tipView(c),
 			nerd: c.nerdOn ? c.nerd.view(c, now) : null,
-			zoom: { home: makeButton("zoom.home", "Centre on my buildings") }
+			zoom: {
+				home: makeButton("zoom.home", "Centre on my buildings"),
+				zoomIn: "Zoom in",
+				zoomOut: "Zoom out"
+			},
+			mapLabel: "Map"
 		};
 	}
 	function buildView(c, now) {
@@ -4168,6 +4193,7 @@ var PlebusCoreBundle = (function(exports) {
 			overlay,
 			version: c.version,
 			offline: !c.online,
+			offlineText: "Connection lost, reconnecting…",
 			toasts: c.toasts.filter((t) => t.until > now),
 			mainMenu: c.screen === "main" ? mainMenu(c) : null,
 			newGame: c.screen === "newgame" ? newGame(c) : null,
@@ -4181,7 +4207,9 @@ var PlebusCoreBundle = (function(exports) {
 			help: c.helpPage ? {
 				url: `${c.manualBase}${c.helpPage}`,
 				open: c.helpOpen,
-				close: makeButton("help.close", "Close encyclopedia")
+				close: makeButton("help.close", "Close encyclopedia"),
+				title: "Encyclopedia",
+				external: "Open in Safari"
 			} : null,
 			victory: victoryView
 		};

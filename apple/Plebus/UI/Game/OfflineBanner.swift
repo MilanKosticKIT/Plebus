@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// The browser's `#offline` pill as an amber-tinted glass capsule, top centre under the top bar. The text is the one in
-/// index.html (the core only says `offline: true`).
+/// The browser's `#offline` pill as an amber-tinted glass capsule, top centre under the top bar.
 struct OfflineBanner: View {
+    /// The core's `offlineText` (index.html `#offline`).
+    let text: String
+
     var body: some View {
         VStack {
-            Text("Connection lost, reconnecting…")
+            Text(verbatim: text)
                 .font(.system(size: 14))
                 .foregroundStyle(Color.plebusText)
                 .padding(.horizontal, 14)

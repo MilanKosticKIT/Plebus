@@ -25,7 +25,7 @@ struct MarketSheet: View {
                 }
 
                 ForEach(market.goods) { good in
-                    MarketGoodSection(model: model, good: good)
+                    MarketGoodSection(model: model, good: good, labels: market.labels)
                 }
 
                 Section {
@@ -78,6 +78,7 @@ struct MarketSheet: View {
 private struct MarketGoodSection: View {
     let model: AppModel
     let good: MarketGood
+    let labels: MarketView.Labels
 
     var body: some View {
         Section {
@@ -90,7 +91,7 @@ private struct MarketGoodSection: View {
                         .monospacedDigit()
                 } label: {
                     // The browser's tooltip text on the offer.
-                    Text(verbatim: "The trader still sells")
+                    Text(verbatim: labels.offer)
                 }
                 tradeRow(price: good.buyPrice, buttons: good.buy)
                 tradeRow(price: good.sellPrice, buttons: good.sell)
@@ -105,7 +106,7 @@ private struct MarketGoodSection: View {
                 Spacer()
                 Text(verbatim: good.have)
                     .monospacedDigit()
-                    .accessibilityLabel(Text(verbatim: "Your stock " + good.have))
+                    .accessibilityLabel(Text(verbatim: labels.have + " " + good.have))
             }
             .opacity(good.open ? 1 : 0.6)
         }
@@ -130,12 +131,16 @@ private struct MarketGoodSection: View {
         .accessibilityIdentifier(auto.toggle.id)
 
         if auto.enabled {
-            // Labels and placeholder are the browser's static HTML (market.ts).
-            LabeledContent("keep") {
+            // Labels and placeholder are the browser's static HTML (market.ts), from the core.
+            LabeledContent {
                 CommitNumberField(model: model, field: "autoSellKeep", key: good.resource, value: auto.keep)
+            } label: {
+                Text(verbatim: labels.keep)
             }
-            LabeledContent("max") {
-                CommitNumberField(model: model, field: "autoSellMax", key: good.resource, value: auto.max, placeholder: "all")
+            LabeledContent {
+                CommitNumberField(model: model, field: "autoSellMax", key: good.resource, value: auto.max, placeholder: labels.all)
+            } label: {
+                Text(verbatim: labels.max)
             }
             HStack {
                 Text(verbatim: auto.order)

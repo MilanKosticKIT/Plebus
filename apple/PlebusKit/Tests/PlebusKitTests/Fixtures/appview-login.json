@@ -3,6 +3,7 @@
   "overlay": null,
   "version": "1.8.1",
   "offline": false,
+  "offlineText": "Connection lost, reconnecting…",
   "toasts": [],
   "mainMenu": null,
   "newGame": null,
@@ -50,6 +51,7 @@
     "colors": [
       {
         "color": "#e5484d",
+        "label": "Colour red",
         "selected": true,
         "enabled": true,
         "action": {
@@ -59,6 +61,7 @@
       },
       {
         "color": "#3e8ef7",
+        "label": "Colour blue",
         "selected": false,
         "enabled": false,
         "action": {
@@ -68,6 +71,7 @@
       },
       {
         "color": "#f5a524",
+        "label": "Colour orange",
         "selected": false,
         "enabled": false,
         "action": {
@@ -77,6 +81,7 @@
       },
       {
         "color": "#a855f7",
+        "label": "Colour purple",
         "selected": false,
         "enabled": true,
         "action": {

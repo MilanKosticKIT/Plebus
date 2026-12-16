@@ -45,8 +45,7 @@ struct PanelCard: View {
                 Circle()
                     .fill(Color(css: panel.owner.color))
                     .frame(width: 10, height: 10)
-                // " (you)" is the browser's suffix (renderPanel); the core gives only the flag.
-                Text(panel.owner.name + (panel.owner.you ? " (you)" : ""))
+                Text(verbatim: panel.owner.label)
                     .font(.system(size: 12))
                     .foregroundStyle(Color.plebusMuted)
             }

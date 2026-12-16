@@ -217,7 +217,7 @@ export function panelView(c: ClientCore, now: number): PanelView | null {
     type: b.type,
     level: b.level,
     help: makeButton('panel.help', `${BUILDING_NAMES[b.type]} in the encyclopedia`),
-    owner: { name: owner.name, color: owner.color, you: mine },
+    owner: { name: owner.name, color: owner.color, you: mine, label: `${owner.name}${mine ? ' (you)' : ''}` },
     rows: [...describe(c, world, b, capacity, owner), ...upkeepRow],
     actions,
   };

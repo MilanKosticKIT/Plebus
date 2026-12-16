@@ -95,7 +95,7 @@ struct LoginScreen: View {
         .buttonStyle(.borderless)
         .disabled(!swatch.enabled)
         .opacity(swatch.enabled ? 1 : 0.2)
-        .accessibilityLabel(Text("Colour \(swatch.color)"))
+        .accessibilityLabel(Text(verbatim: swatch.label))
         .accessibilityAddTraits(swatch.selected ? .isSelected : [])
         .accessibilityIdentifier(swatch.action.actionId)
     }

@@ -15,8 +15,8 @@ struct ZoomButtons: View {
         GlassGroup(spacing: 6) {
             VStack(spacing: 6) {
                 // ART-FALLBACK: SF Symbols plus/minus/scope for the browser's drawn zoom icons.
-                circle(symbol: "plus", label: "Zoom in", id: "zoom.in") { model.zoom(by: ZoomButtons.step) }
-                circle(symbol: "minus", label: "Zoom out", id: "zoom.out") { model.zoom(by: 1 / ZoomButtons.step) }
+                circle(symbol: "plus", label: zoom.zoomIn, id: "zoom.in") { model.zoom(by: ZoomButtons.step) }
+                circle(symbol: "minus", label: zoom.zoomOut, id: "zoom.out") { model.zoom(by: 1 / ZoomButtons.step) }
                 circle(symbol: "scope", label: zoom.home.label.plainText(), id: zoom.home.id) { model.send(zoom.home.action) }
             }
         }
@@ -34,7 +34,7 @@ struct ZoomButtons: View {
         }
         .buttonStyle(.plain)
         .glassCircle(interactive: true)
-        .accessibilityLabel(Text(label))
+        .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier(id)
     }
 }

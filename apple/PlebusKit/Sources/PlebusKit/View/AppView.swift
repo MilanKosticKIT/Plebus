@@ -15,6 +15,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let overlay: Overlay?
     public let version: String
     public let offline: Bool
+    /// "Connection lost, reconnecting…".
+    public let offlineText: String
     public let toasts: [Toast]
     public let mainMenu: MainMenuView?
     public let newGame: NewGameView?
@@ -34,6 +36,10 @@ public struct HelpView: Codable, Equatable, Sendable {
     public let url: String
     public let open: Bool
     public let close: CoreButton
+    /// "Encyclopedia".
+    public let title: String
+    /// Label of the link that opens the page in Safari.
+    public let external: String
 }
 
 public struct VictoryView: Codable, Equatable, Sendable {

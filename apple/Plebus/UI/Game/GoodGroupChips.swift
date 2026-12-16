@@ -18,7 +18,7 @@ struct GoodGroupChips: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(group.head.title))
-                .accessibilityValue(Text(group.open ? "open" : "closed"))
+                .accessibilityValue(Text(verbatim: group.state))
                 .accessibilityIdentifier(group.toggle.id)
             }
             if !collapsible || group.open {

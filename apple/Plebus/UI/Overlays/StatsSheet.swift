@@ -104,7 +104,7 @@ struct StatsSheet: View {
 
     private var statusLine: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(RichText.text([.people], size: 17, now: 0))\(Text(verbatim: " "))\(Text(verbatim: String(stats.residents)).bold())\(Text(verbatim: " residents"))")
+            Text("\(RichText.text([.people], size: 17, now: 0))\(Text(verbatim: " "))\(Text(verbatim: String(stats.residents)).bold())\(Text(verbatim: " " + stats.residentsLabel))")
             ForEach(Array(stats.status.enumerated()), id: \.offset) { _, status in
                 Text(verbatim: status.text)
                     .font(.subheadline)

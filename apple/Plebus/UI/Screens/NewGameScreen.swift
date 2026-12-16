@@ -14,7 +14,7 @@ struct NewGameScreen: View {
         NavigationStack {
             Form {
                 Section {
-                    MapPreviewImage(preview: newGame.preview, colors: newGame.colors)
+                    MapPreviewImage(preview: newGame.preview, colors: newGame.colors, label: newGame.previewLabel)
                         .listRowInsets(EdgeInsets())
                 } footer: {
                     Text(newGame.sizeText)

@@ -30,6 +30,9 @@ const COLORS: Record<Terrain, [number, number, number]> = {
 };
 const cssColor = ([r, g, b]: [number, number, number]) => `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 
+/** Names of config.ts PLAYER_COLORS, in the same order, for VoiceOver (the browser has none). */
+const COLOR_NAMES = ['red', 'blue', 'orange', 'purple'];
+
 export function describeGoals(settings: GameSettings): string {
   const goals = [
     settings.peopleGoal ? `${settings.peopleGoal} people` : '',
@@ -113,6 +116,7 @@ function newGame(c: ClientCore): NewGameView {
     randomSeed: makeButton('newgame.random', 'Random seed', true, 'action'),
     hint: 'Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. The same seed, type and size always give the same map.',
     preview: { width, height, tiles: previewCache.tiles, key },
+    previewLabel: 'Map preview',
     colors: Object.fromEntries((Object.keys(COLORS) as Terrain[]).map((t) => [TERRAIN_CODES[t], cssColor(COLORS[t])])),
     sizeText: `${size}: ${width} × ${height} cells${times > 1 ? ` · ${formatTimes(times)}× the area of Small` : ''}`,
     back: makeButton('newgame.back', 'Back', true, 'action'),
@@ -151,7 +155,7 @@ function login(c: ClientCore): LoginView {
     namePlaceholder: 'e.g. Milan',
     nameMax: 16,
     colorLabel: 'Colour',
-    colors: PLAYER_COLORS.map((col) => ({ color: col, selected: col === c.chosenColor, enabled: !taken.has(col), action: button(`login.color:${col}`) })),
+    colors: PLAYER_COLORS.map((col, i) => ({ color: col, label: `Colour ${COLOR_NAMES[i] ?? i + 1}`, selected: col === c.chosenColor, enabled: !taken.has(col), action: button(`login.color:${col}`) })),
     error: c.loginError,
     join: makeButton('login.join', 'Join the game', true, 'primary'),
     back: makeButton('login.back', 'Main menu', true, 'action'),
@@ -209,7 +213,8 @@ function hud(c: ClientCore, now: number): GameHud | null {
     pauseBanner: pauseBannerView(c),
     tip: tipView(c),
     nerd: c.nerdOn ? c.nerd.view(c, now) : null,
-    zoom: { home: makeButton('zoom.home', 'Centre on my buildings') },
+    zoom: { home: makeButton('zoom.home', 'Centre on my buildings'), zoomIn: 'Zoom in', zoomOut: 'Zoom out' },
+    mapLabel: 'Map',
   };
 }
 
@@ -241,6 +246,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     overlay,
     version: c.version,
     offline: !c.online,
+    offlineText: 'Connection lost, reconnecting…',
     toasts: c.toasts.filter((t) => t.until > now),
     mainMenu: c.screen === 'main' ? mainMenu(c) : null,
     newGame: c.screen === 'newgame' ? newGame(c) : null,
@@ -251,7 +257,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     stats,
     research,
     market,
-    help: c.helpPage ? { url: `${c.manualBase}${c.helpPage}`, open: c.helpOpen, close: makeButton('help.close', 'Close encyclopedia') } : null,
+    help: c.helpPage ? { url: `${c.manualBase}${c.helpPage}`, open: c.helpOpen, close: makeButton('help.close', 'Close encyclopedia'), title: 'Encyclopedia', external: 'Open in Safari' } : null,
     victory: victoryView,
   };
 }

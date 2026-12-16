@@ -43,4 +43,14 @@ public struct MarketView: Codable, Equatable, Sendable {
     public let logEmpty: String
     public let hint: String
     public let close: CoreButton
+    public let labels: Labels
+
+    /// market.ts static HTML: titles of stock and offer, auto-sell labels, max placeholder.
+    public struct Labels: Codable, Equatable, Sendable {
+        public let have: String
+        public let offer: String
+        public let keep: String
+        public let max: String
+        public let all: String
+    }
 }

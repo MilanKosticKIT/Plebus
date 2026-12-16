@@ -51,6 +51,8 @@ public struct NewGameView: Codable, Equatable, Sendable {
     public let randomSeed: CoreButton
     public let hint: String
     public let preview: MapPreview
+    /// Accessibility label of the preview.
+    public let previewLabel: String
     /// Terrain code → "#rrggbb".
     public let colors: [String: String]
     public let sizeText: String
@@ -76,6 +78,8 @@ public struct LoadView: Codable, Equatable, Sendable {
 
 public struct ColorSwatch: Codable, Equatable, Sendable {
     public let color: String
+    /// Accessibility label, "Colour red".
+    public let label: String
     public let selected: Bool
     public let enabled: Bool
     public let action: JSONValue
