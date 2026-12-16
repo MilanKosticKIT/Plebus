@@ -1,0 +1,145 @@
+import Foundation
+
+public enum Haptic: String, TolerantEnum {
+    case light, success, warning, error, unknown
+}
+
+public struct KnownSession: Codable, Equatable, Sendable {
+    public let token: String
+    public let name: String
+    public let gameId: String?
+
+    public init(token: String, name: String, gameId: String? = nil) {
+        self.token = token
+        self.name = name
+        self.gameId = gameId
+    }
+}
+
+public struct CurrentSession: Codable, Equatable, Sendable {
+    public let token: String
+    public let gameId: String?
+
+    public init(token: String, gameId: String?) {
+        self.token = token
+        self.gameId = gameId
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(token, forKey: .token)
+        try c.encode(gameId, forKey: .gameId) // explicit null, like the core
+    }
+}
+
+/// What the core wants persisted (view.ts `StoreOp`).
+public enum StoreOp: Codable, Equatable, Sendable {
+    case known([KnownSession])
+    case current(CurrentSession?)
+    case nerd(Bool)
+    case buildBarOpen(Bool)
+    case unknown(String)
+
+    private enum Keys: String, CodingKey { case set, value }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let set = try c.decode(String.self, forKey: .set)
+        switch set {
+        case "known": self = .known(try c.decode([KnownSession].self, forKey: .value))
+        case "current": self = .current(try c.decodeIfPresent(CurrentSession.self, forKey: .value))
+        case "nerd": self = .nerd(try c.decode(Bool.self, forKey: .value))
+        case "buildBarOpen": self = .buildBarOpen(try c.decode(Bool.self, forKey: .value))
+        default: self = .unknown(set)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .known(let v): try c.encode("known", forKey: .set); try c.encode(v, forKey: .value)
+        case .current(let v): try c.encode("current", forKey: .set); try c.encode(v, forKey: .value)
+        case .nerd(let v): try c.encode("nerd", forKey: .set); try c.encode(v, forKey: .value)
+        case .buildBarOpen(let v): try c.encode("buildBarOpen", forKey: .set); try c.encode(v, forKey: .value)
+        case .unknown(let s): try c.encode(s, forKey: .set)
+        }
+    }
+}
+
+public struct OpenURL: Codable, Equatable, Sendable {
+    public let url: String
+}
+
+public struct CameraCommand: Codable, Equatable, Sendable {
+    public struct Cell: Codable, Equatable, Sendable {
+        public let x: Double
+        public let y: Double
+    }
+
+    public let centerOn: Cell?
+    public let zoomBy: Double?
+    /// Counts up per command, so the same command twice is still two commands.
+    public let seq: Int
+}
+
+/// The result of every core call (view.ts `Output`).
+public struct CoreOutput: Codable, Equatable, Sendable {
+    /// Client messages to send over the socket, as they are.
+    public let send: [JSONValue]
+    public let store: [StoreOp]
+    public let haptic: Haptic?
+    public let open: OpenURL?
+    public let camera: CameraCommand?
+    public let viewChanged: Bool
+    public let sceneChanged: Bool
+    public let terrainChanged: Bool
+
+    public init(send: [JSONValue] = [], store: [StoreOp] = [], haptic: Haptic? = nil, open: OpenURL? = nil, camera: CameraCommand? = nil, viewChanged: Bool = false, sceneChanged: Bool = false, terrainChanged: Bool = false) {
+        self.send = send
+        self.store = store
+        self.haptic = haptic
+        self.open = open
+        self.camera = camera
+        self.viewChanged = viewChanged
+        self.sceneChanged = sceneChanged
+        self.terrainChanged = terrainChanged
+    }
+}
+
+/// What the app passes to the core's `create` (view.ts `InitData`).
+public struct InitData: Codable, Equatable, Sendable {
+    public var version: String
+    public var known: [KnownSession]
+    public var current: CurrentSession?
+    public var nerd: Bool
+    public var buildBarOpen: Bool
+    public var manualBase: String
+    public var randomSeed: Int
+    public var epochMs: Double
+    public var nowMs: Double
+
+    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
+        self.version = version
+        self.known = known
+        self.current = current
+        self.nerd = nerd
+        self.buildBarOpen = buildBarOpen
+        self.manualBase = manualBase
+        self.randomSeed = randomSeed
+        self.epochMs = epochMs
+        self.nowMs = nowMs
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(version, forKey: .version)
+        try c.encode(known, forKey: .known)
+        try c.encode(current, forKey: .current)
+        try c.encode(nerd, forKey: .nerd)
+        try c.encode(buildBarOpen, forKey: .buildBarOpen)
+        try c.encode(manualBase, forKey: .manualBase)
+        try c.encode(randomSeed, forKey: .randomSeed)
+        try c.encode(epochMs, forKey: .epochMs)
+        try c.encode(nowMs, forKey: .nowMs)
+    }
+}

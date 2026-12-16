@@ -7,7 +7,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 |---|---|---|---|
 | 01 | #77 | skeleton | [~] |
 | 02 | #78 | core (TypeScript) | [x] |
-| 03 | #79 | PlebusKit | [ ] |
+| 03 | #79 | PlebusKit | [x] |
 | 04 | #80 | app glue | [ ] |
 | 05 | #81 | menus | [ ] |
 | 06 | #82 | terrain + camera | [ ] |
@@ -58,8 +58,27 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   - The app is one "tab": its session (`current`) persists in UserDefaults instead of
     sessionStorage, so the app resumes its game after a restart.
 
+### 03 PlebusKit
+- `Net/` Backoff (same cases as reconnect.test.ts), ServerConfig, WebSocketTransport +
+  `URLSessionWebSocketTransport` (compiles on Linux too, but only tested through a fake),
+  GameConnection (port of net.ts; `setActive` = `document.hidden`; a new transport per try,
+  like `new WebSocket`, and closes of an old one are ignored; `close()` for a server switch).
+- `Store/` KeyValueStore (UserDefaults, memory), SessionStore (keys `plebus.known/current/
+  nerd/buildbar/server`; build bar defaults to open like the browser).
+- `Core/` JSONValue, CoreBridge (`scene(known:)` takes the versions it has), CoreOutput/StoreOp/
+  InitData, GameDriver (pulls view/scene/terrain only when changed, merges scene deltas with
+  `SceneView.merged(over:)`).
+- `View/` mirrors view.ts; closed string sets decode unknown values as `.unknown`.
+- 30 tests on Linux (Swift 6.1.2): every fixture decodes, and a round trip (decode → encode)
+  of all appview/output/art fixtures and the scene delta gives the same JSON, so no field is
+  missed.
+- Fixtures fixed: the bot world had already won (victory overlay in every game fixture), the
+  login fixture had a session for the game (it never showed the login), and the build menu
+  fixture was taken after the pick (menu closed).
+
 ## Not verified / needs the Mac
 - 01: `xcodegen` and the first app build.
+- 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
 ## Questions for Milan
 -

@@ -1,0 +1,43 @@
+import Foundation
+
+public enum Screen: String, TolerantEnum {
+    case main, newgame, load, login, game, unknown
+}
+
+public enum Overlay: String, TolerantEnum {
+    case menu, stats, research, market, help, victory, unknown
+}
+
+/// Everything the UI shows, from `CoreBridge.view(now:)` (view.ts `AppView`).
+public struct AppView: Codable, Equatable, Sendable {
+    public let screen: Screen
+    /// The overlay on top (only one is open at a time).
+    public let overlay: Overlay?
+    public let version: String
+    public let offline: Bool
+    public let toasts: [Toast]
+    public let mainMenu: MainMenuView?
+    public let newGame: NewGameView?
+    public let load: LoadView?
+    public let login: LoginView?
+    public let game: GameHud?
+    public let menu: PauseMenuView?
+    public let stats: StatsView?
+    public let research: ResearchView?
+    public let market: MarketView?
+    /// The encyclopedia page; kept while closed so the page survives.
+    public let help: HelpView?
+    public let victory: VictoryView?
+}
+
+public struct HelpView: Codable, Equatable, Sendable {
+    public let url: String
+    public let open: Bool
+    public let close: CoreButton
+}
+
+public struct VictoryView: Codable, Equatable, Sendable {
+    public let title: String
+    public let text: String
+    public let close: CoreButton
+}

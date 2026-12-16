@@ -22,6 +22,8 @@ describe('fixtures for PlebusKit', () => {
     mkdirSync(DIR, { recursive: true });
     for (const f of readdirSync(DIR)) if (f.endsWith('.json')) rmSync(`${DIR}${f}`);
     const world = midGame(120);
+    // The bot may have won by now; the victory comes at the end on purpose.
+    world.winner = null;
     const bot = world.players[0]!;
 
     // Before the game.
@@ -36,7 +38,8 @@ describe('fixtures for PlebusKit', () => {
     m.msg({ t: 'saves', saves: [{ id: 's1', name: 'Coast 12/16/26, 6:00 PM', savedAt: '2026-12-16T18:00:00.000Z', settings: world.settings, players: [{ name: 'Bot', color: '#f5a524' }], time: 600_000 }] });
     write('appview-load', m.view());
 
-    const l = new Harness({ known: [{ token: 'tok-bot', name: 'Bot', gameId: GAME_ID }] });
+    // A session of an older game (no gameId) is offered as "Continue as"; none for this game.
+    const l = new Harness({ known: [{ token: 'tok-old', name: 'Bot' }] });
     l.online();
     l.msg(mapMessage(world));
     l.msg(stateMessage(withHuman(midGame(120)), 'bot'));
@@ -58,8 +61,8 @@ describe('fixtures for PlebusKit', () => {
     write('appview-game-house-demolish', h.view());
     h.ev({ e: 'cancel' });
     h.tap('build.tab:workshops');
-    h.tap('build.pick:sawmill');
     write('appview-game-buildmenu', h.view());
+    h.tap('build.pick:sawmill');
     h.tap('build.pick:woodcutter');
     const spot = (() => {
       for (let y = 0; y < world.height - 1; y++) for (let x = 0; x < world.width - 1; x++) if (h.core.canPlace('woodcutter', x, y).ok) return { x, y };

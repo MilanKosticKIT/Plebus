@@ -2339,22 +2339,5 @@
     ]
   },
   "help": null,
-  "victory": {
-    "title": "You win!",
-    "text": "Reached 500 people after 1 h 39 min of play. The game goes on.",
-    "close": {
-      "id": "victory.close",
-      "label": [
-        {
-          "text": "Play on"
-        }
-      ],
-      "enabled": true,
-      "action": {
-        "e": "button",
-        "id": "victory.close"
-      },
-      "tone": "primary"
-    }
-  }
+  "victory": null
 }

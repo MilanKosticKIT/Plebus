@@ -1,6 +1,6 @@
 {
   "screen": "game",
-  "overlay": "victory",
+  "overlay": null,
   "version": "1.8.1",
   "offline": false,
   "toasts": [],
@@ -408,8 +408,8 @@
             "building": "sawmill",
             "level": 1
           },
-          "active": true,
-          "open": false,
+          "active": false,
+          "open": true,
           "action": {
             "e": "button",
             "id": "build.tab:workshops"
@@ -432,56 +432,575 @@
         }
       ]
     },
-    "buildMenu": null,
-    "placingPill": {
-      "type": "sawmill",
-      "what": [
+    "buildMenu": {
+      "title": "Workshops",
+      "cards": [
         {
-          "text": "Placing "
-        },
-        {
-          "text": "Sawmill",
-          "bold": true
-        }
-      ],
-      "cost": [
-        {
-          "good": "wood"
-        },
-        {
-          "text": "14",
-          "tone": "bad"
-        },
-        {
-          "text": " "
-        },
-        {
-          "good": "stone"
-        },
-        {
-          "text": "10 "
-        },
-        {
-          "good": "money"
-        },
-        {
-          "text": "10"
-        }
-      ],
-      "stop": {
-        "id": "placing.stop",
-        "label": [
-          {
-            "text": "Stop placing"
+          "type": "sawmill",
+          "key": "1",
+          "name": "Sawmill",
+          "icon": {
+            "building": "sawmill",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "14",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "10 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "10"
+            }
+          ],
+          "yield": [
+            {
+              "good": "boards"
+            },
+            {
+              "text": "7.5/min"
+            }
+          ],
+          "needs": [],
+          "cap": "4/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:sawmill"
           }
-        ],
-        "enabled": true,
-        "action": {
-          "e": "button",
-          "id": "placing.stop"
+        },
+        {
+          "type": "smithy",
+          "key": "2",
+          "name": "Smithy",
+          "icon": {
+            "building": "smithy",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "16",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "18 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "15 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "3"
+            }
+          ],
+          "yield": [
+            {
+              "good": "nails"
+            },
+            {
+              "text": "12/min"
+            }
+          ],
+          "needs": [],
+          "cap": "1/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:smithy"
+          }
+        },
+        {
+          "type": "papermill",
+          "key": "3",
+          "name": "Paper mill",
+          "icon": {
+            "building": "papermill",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "18",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "14 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "16 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "3"
+            }
+          ],
+          "yield": [
+            {
+              "good": "paper"
+            },
+            {
+              "text": "5/min"
+            }
+          ],
+          "needs": [],
+          "cap": "1/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:papermill"
+          }
+        },
+        {
+          "type": "brickworks",
+          "key": "4",
+          "name": "Brickworks",
+          "icon": {
+            "building": "brickworks",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "20",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "22 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "18 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "4 "
+            },
+            {
+              "good": "nails"
+            },
+            {
+              "text": "2"
+            }
+          ],
+          "yield": [
+            {
+              "good": "tiles"
+            },
+            {
+              "text": "10/min"
+            }
+          ],
+          "needs": [],
+          "cap": "2/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:brickworks"
+          }
+        },
+        {
+          "type": "glassworks",
+          "key": "5",
+          "name": "Glassworks",
+          "icon": {
+            "building": "glassworks",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "24",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "28 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "24 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "5 "
+            },
+            {
+              "good": "nails"
+            },
+            {
+              "text": "3 "
+            },
+            {
+              "good": "tiles"
+            },
+            {
+              "text": "2"
+            }
+          ],
+          "yield": [
+            {
+              "good": "glass"
+            },
+            {
+              "text": "4/min"
+            }
+          ],
+          "needs": [],
+          "cap": "1/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:glassworks"
+          }
+        },
+        {
+          "type": "windowworks",
+          "key": "6",
+          "name": "Window workshop",
+          "icon": {
+            "building": "windowworks",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "26",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "24 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "26 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "5 "
+            },
+            {
+              "good": "nails"
+            },
+            {
+              "text": "3 "
+            },
+            {
+              "good": "tiles"
+            },
+            {
+              "text": "3"
+            }
+          ],
+          "yield": [
+            {
+              "good": "windows"
+            },
+            {
+              "text": "3.8/min"
+            }
+          ],
+          "needs": [],
+          "cap": "1/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:windowworks"
+          }
+        },
+        {
+          "type": "joinery",
+          "key": "7",
+          "name": "Joinery",
+          "icon": {
+            "building": "joinery",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "18",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "16 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "20 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "4 "
+            },
+            {
+              "good": "nails"
+            },
+            {
+              "text": "2"
+            }
+          ],
+          "yield": [
+            {
+              "good": "furniture"
+            },
+            {
+              "text": "4/min"
+            }
+          ],
+          "needs": [],
+          "cap": "0/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:joinery"
+          }
+        },
+        {
+          "type": "bookbindery",
+          "key": "8",
+          "name": "Bookbindery",
+          "icon": {
+            "building": "bookbindery",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "20",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "22 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "24 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "5 "
+            },
+            {
+              "good": "nails"
+            },
+            {
+              "text": "3 "
+            },
+            {
+              "good": "tiles"
+            },
+            {
+              "text": "2"
+            }
+          ],
+          "yield": [
+            {
+              "good": "books"
+            },
+            {
+              "text": "4/min"
+            }
+          ],
+          "needs": [],
+          "cap": "0/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:bookbindery"
+          }
+        },
+        {
+          "type": "weavery",
+          "key": "9",
+          "name": "Weaving mill",
+          "icon": {
+            "building": "weavery",
+            "level": 1
+          },
+          "cost": [
+            {
+              "good": "wood"
+            },
+            {
+              "text": "18",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "14 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "20 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "4 "
+            },
+            {
+              "good": "nails"
+            },
+            {
+              "text": "2"
+            }
+          ],
+          "yield": [
+            {
+              "good": "cloth"
+            },
+            {
+              "text": "4/min"
+            }
+          ],
+          "needs": [],
+          "cap": "1/13",
+          "locked": false,
+          "poor": true,
+          "active": false,
+          "action": {
+            "e": "button",
+            "id": "build.pick:weavery"
+          }
         }
+      ],
+      "info": {
+        "title": null,
+        "chain": [],
+        "text": [
+          [
+            {
+              "text": "Workshops turn goods into building materials. Research each one in the library first; a workshop waits while an ingredient is missing."
+            }
+          ]
+        ]
       }
     },
+    "placingPill": null,
     "confirm": null,
     "panel": null,
     "pauseBanner": null,
@@ -508,22 +1027,5 @@
   "research": null,
   "market": null,
   "help": null,
-  "victory": {
-    "title": "You win!",
-    "text": "Reached 500 people after 1 h 39 min of play. The game goes on.",
-    "close": {
-      "id": "victory.close",
-      "label": [
-        {
-          "text": "Play on"
-        }
-      ],
-      "enabled": true,
-      "action": {
-        "e": "button",
-        "id": "victory.close"
-      },
-      "tone": "primary"
-    }
-  }
+  "victory": null
 }
