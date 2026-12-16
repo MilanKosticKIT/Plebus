@@ -1,4 +1,4 @@
-# 20 · The app on the iPad (ticket: open)
+# 20 · The app on the iPad (#96)
 
 Goal: Plebus runs as a real iPad app (not the scaled-up iPhone app), from the same code.
 

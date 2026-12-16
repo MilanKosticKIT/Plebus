@@ -1,4 +1,4 @@
-# 19 · The app on the Mac (ticket: open)
+# 19 · The app on the Mac (#95)
 
 Not to be confused with 17 (the Mac as build machine). Goal: Plebus runs as an app on Milan's
 Mac (Apple Silicon), from the same code as the iPhone app. The TypeScript core stays the same;
