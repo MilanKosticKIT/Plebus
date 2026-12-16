@@ -9,6 +9,16 @@ New entries do not go here: each merge request adds its own file to `changelog/u
 (`<ticket>-<topic>.md`, a Markdown list), and `node ci/changelog.ts release <x.y.z>` moves them
 into the section when the version is released. That keeps merges into develop free of conflicts.
 
+## 1.8.1 – 2026-12-16
+
+Smoother map and a quieter computer (#76).
+
+- Smoother map, quieter computer (#76): the progress bars no longer redraw every frame, and a
+  state message that changed nothing redraws nothing. Before, either made the renderer rebuild
+  and re-upload the whole map (thousands of trees and peaks) up to 60 times a second. Buildings
+  and the camera are their own render groups, the painted art has mipmaps for zooming out, and
+  the map draws at most 60 frames a second.
+
 ## 1.8.0 – 2026-12-10
 
 Deep mining for empty ore veins (#61) and changelog fragments for development (#72).
