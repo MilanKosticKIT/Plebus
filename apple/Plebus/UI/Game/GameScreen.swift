@@ -1,0 +1,92 @@
+import PlebusKit
+import SwiftUI
+
+/// The game: the map at the bottom, the HUD around it in the browser's phone layout.
+/// Top: top bar, pause banner, nerd panel (left) and, in landscape, the building panel (right).
+/// Bottom (above the build bar): zoom buttons, building panel (portrait), build menu, confirm
+/// bar or placing pill, build bar. Toasts and the offline banner come from RootView.
+struct GameScreen: View {
+    let model: AppModel
+    let hud: GameHud
+
+    var body: some View {
+        GeometryReader { geo in
+            let landscape = geo.size.width > geo.size.height
+            let gap: CGFloat = landscape ? Theme.gap : 8
+            ZStack {
+                MapView(model: model)
+                    .ignoresSafeArea()
+                VStack(spacing: gap) {
+                    TopBar(model: model, top: hud.topBar, landscape: landscape)
+                    if let banner = hud.pauseBanner {
+                        PauseBannerBar(model: model, banner: banner)
+                    }
+                    HStack(alignment: .top, spacing: gap) {
+                        if let nerd = hud.nerd {
+                            NerdPanel(model: model, nerd: nerd)
+                                .frame(maxWidth: landscape ? 330 : CGFloat.infinity)
+                                .frame(maxHeight: geo.size.height * (landscape ? 0.6 : 0.42))
+                        }
+                        if landscape {
+                            Spacer(minLength: 0)
+                            if let panel = hud.panel {
+                                PanelCard(model: model, panel: panel, landscape: true, maxHeight: max(120, geo.size.height - 180))
+                                    .frame(width: 340)
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    bottom(landscape: landscape, gap: gap, height: geo.size.height)
+                }
+                .padding(.horizontal, gap)
+                .padding(.top, 4)
+                .padding(.bottom, 4)
+                if let tip = hud.tip {
+                    // Over its cell, like the browser's hover tip: the map publishes its camera.
+                    // Full screen like the map, so both use the same coordinates.
+                    GeometryReader { full in
+                        let p = model.mapCamera.screenPoint(cellX: Double(tip.x) + 0.5, cellY: Double(tip.y), in: full.size)
+                        TipBubble(model: model, tip: tip)
+                            .frame(maxWidth: min(300, full.size.width - 24))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .position(
+                                x: min(max(p.x, 162), full.size.width - 162),
+                                y: max(p.y - 56, 110))
+                    }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func bottom(landscape: Bool, gap: CGFloat, height: CGFloat) -> some View {
+        // Zoom buttons give way to the build menu, the panel and the confirm bar (browser rules).
+        let showZoom = hud.buildMenu == nil && hud.confirm == nil && hud.panel == nil
+        // One glass group: the floating controls share their sampling region (they are
+        // further apart than its spacing, so they do not merge).
+        GlassGroup(spacing: 4) {
+            VStack(spacing: gap) {
+                if showZoom {
+                    HStack {
+                        Spacer(minLength: 0)
+                        ZoomButtons(model: model, zoom: hud.zoom)
+                    }
+                }
+                if !landscape, let panel = hud.panel {
+                    PanelCard(model: model, panel: panel, landscape: false, maxHeight: height * 0.42)
+                }
+                if let menu = hud.buildMenu {
+                    BuildMenuSheet(model: model, menu: menu, landscape: landscape, maxHeight: max(140, height * (landscape ? 0.5 : 0.55)))
+                }
+                if let confirm = hud.confirm {
+                    ConfirmBar(model: model, confirm: confirm, landscape: landscape)
+                } else if let pill = hud.placingPill {
+                    PlacingPillBar(model: model, pill: pill)
+                }
+                BuildBar(model: model, bar: hud.buildBar, landscape: landscape)
+            }
+        }
+    }
+}
