@@ -11,10 +11,9 @@ struct BuildMenuSheet: View {
     let maxHeight: CGFloat
 
     var body: some View {
-        FitOrScroll {
+        FitOrScroll(maxHeight: maxHeight) {
             content
         }
-        .frame(maxHeight: maxHeight)
         .glass(radius: 24)
         .frame(maxWidth: landscape ? 720 : CGFloat.infinity)
         .frame(maxWidth: .infinity)
@@ -30,7 +29,7 @@ struct BuildMenuSheet: View {
                 .foregroundStyle(Color.plebusMuted)
                 .accessibilityAddTraits(.isHeader)
             info
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8, alignment: .top)], spacing: 8) {
                 ForEach(menu.cards) { card in
                     BuildCardButton(model: model, card: card, iconSize: landscape ? 30 : 36)
                 }

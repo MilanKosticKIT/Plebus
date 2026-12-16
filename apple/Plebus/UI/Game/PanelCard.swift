@@ -12,10 +12,9 @@ struct PanelCard: View {
     let maxHeight: CGFloat
 
     var body: some View {
-        FitOrScroll {
+        FitOrScroll(maxHeight: maxHeight) {
             content
         }
-        .frame(maxHeight: maxHeight)
         .glass(radius: 24)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("panel")

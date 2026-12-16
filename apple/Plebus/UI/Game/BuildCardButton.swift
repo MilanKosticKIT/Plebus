@@ -36,7 +36,8 @@ struct BuildCardButton: View {
             .padding(.horizontal, 3)
             .padding(.top, 4)
             .padding(.bottom, 6)
-            .frame(maxWidth: .infinity, alignment: .top)
+            // Fill the grid row, so the cards of one row are equally tall (CSS grid stretch).
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .overlay(alignment: .topTrailing) {
                 if !card.cap.isEmpty {
                     Text(card.cap)
