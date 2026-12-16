@@ -37,7 +37,7 @@ browser client; this file overrides it where they differ.
   `swift test` green.
 - Regenerate the bundle after every core change: `npm run build:core` (commit
   `apple/Plebus/Resources/plebus-core.js`).
-- Swift: language mode 5, iOS 18 APIs, `@Observable` + `@MainActor` for UI state, SwiftUI
+- Swift: language mode 5, iOS 26 APIs (Liquid Glass), `@Observable` + `@MainActor` for UI state, SwiftUI
   first, UIKit only where SwiftUI cannot (WKWebView, haptics generator is fine). No
   third-party packages. Keep app-target code simple — it is compiled for the first time on
   the Mac, so every clever construct is a risk.

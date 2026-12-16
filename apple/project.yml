@@ -2,7 +2,7 @@ name: Plebus
 options:
   bundleIdPrefix: ch.milan-kostic
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 configFiles:

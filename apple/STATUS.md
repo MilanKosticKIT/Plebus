@@ -120,8 +120,10 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 ### Design: native Liquid Glass (Milan, 2026-12-16)
 - Everything native with Apple's Liquid Glass look, Apple components wherever possible,
   instead of copying the browser's CSS. `UI/Glass.swift` is the one place with the
-  `#available(iOS 26)` check (`glassEffect`, `.glass`/`.glassProminent` button styles,
-  `GlassEffectContainer`); iOS 18 falls back to materials. Deployment target stays iOS 18.
+  helpers (`glassEffect`, `.glass`/`.glassProminent` button styles, `GlassEffectContainer`).
+  Deployment target **iOS 26** (Milan: only iOS 26), no fallback. PlebusKit's Package.swift
+  keeps `.iOS(.v18)` as its minimum: `.v26` needs swift-tools 6.2 and the Linux toolchain is
+  6.1.2; a lower package minimum is fine inside an iOS 26 app.
 - Screens before the game: `NavigationStack` + `Form`/`List`, segmented pickers, toolbar back
   buttons, the primary action pinned at the bottom as a prominent glass button.
 - Overlays are native sheets (`RootView`: `.sheet(item:)`); swiping one away sends the core's
@@ -167,7 +169,5 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
 ## Questions for Milan
-- Liquid Glass: deployment target stays iOS 18 with a material fallback. Raise it to iOS 26
-  (simpler code, only glass) if no older iPhone needs to run it?
 - Should the remaining static texts ("Connection lost, reconnecting…", " (you)", market
   "keep"/"max") move into the core's view models?

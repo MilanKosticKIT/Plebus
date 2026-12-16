@@ -144,7 +144,7 @@ Changes outside `apple/` (keep them minimal, browser behaviour unchanged, `npm t
 |---|---|
 | Xcode | 26.x on Milan's MacBook M1 Pro (16 GB) |
 | Project generation | **XcodeGen** (`brew install xcodegen`, `cd apple && xcodegen`) — no `.pbxproj` in git |
-| Deployment target | iOS 18.0 (runs on iOS 26); `SUPPORTED_PLATFORMS = iphoneos iphonesimulator` |
+| Deployment target | iOS 26.0 (Liquid Glass only, Milan 2026-12-16); `SUPPORTED_PLATFORMS = iphoneos iphonesimulator` |
 | Device family | iPhone only (`TARGETED_DEVICE_FAMILY = 1`); iPad/Mac later |
 | Orientation | portrait + both landscape (the browser supports both on phones) |
 | Swift | Swift 6 toolchain, **language mode 5** (`SWIFT_VERSION = 5.0`) to avoid strict-concurrency errors nobody could see without a compiler; mark UI types `@MainActor` anyway |
