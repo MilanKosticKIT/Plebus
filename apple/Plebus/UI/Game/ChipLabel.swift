@@ -17,7 +17,7 @@ struct ChipLabel: View {
                 .foregroundStyle(Color.plebusText)
             if let cap = chip.cap {
                 Text(cap)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color.plebusMuted)
             }
         }

@@ -11,7 +11,9 @@ extension Color {
     static let plebusGlass = Color(red: 15 / 255, green: 23 / 255, blue: 42 / 255, opacity: 0.72)
     static let plebusBorder = Color(red: 148 / 255, green: 163 / 255, blue: 184 / 255, opacity: 0.18)
     static let plebusText = Color(hex: 0xe2e8f0)
-    static let plebusMuted = Color(hex: 0x94a3b8)
+    /// Lighter than the browser's `--muted` (#94a3b8): on glass over the bright map that grey was
+    /// hard to read (Milan, 2026-12-16).
+    static let plebusMuted = Color(hex: 0xcbd5e1)
     static let plebusAccent = Color(hex: 0x38bdf8)
     static let plebusGood = Color(hex: 0x4ade80)
     static let plebusBad = Color(hex: 0xf87171)
