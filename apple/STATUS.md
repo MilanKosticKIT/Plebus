@@ -8,7 +8,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 01 | #77 | skeleton | [~] |
 | 02 | #78 | core (TypeScript) | [x] |
 | 03 | #79 | PlebusKit | [x] |
-| 04 | #80 | app glue | [ ] |
+| 04 | #80 | app glue | [~] |
 | 05 | #81 | menus | [ ] |
 | 06 | #82 | terrain + camera | [ ] |
 | 07 | #83 | map objects | [ ] |
@@ -76,8 +76,20 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   login fixture had a session for the game (it never showed the login), and the build menu
   fixture was taken after the pick (menu closed).
 
+### 04 app glue
+- `Bridge/JSCoreBridge.swift` (console → print, exceptions with stack → `CoreError`, call
+  time for nerd mode), `App/AppModel.swift` (@Observable; owns `GameDriver`; `send(action)` is
+  the one entry point; 0.25 s tick timer; haptics; server switch prod/dev; launch argument
+  `-plebus.server dev`), `App/RootView.swift`, `Art/ArtStore.swift` (atlas cells as UIImage
+  and SKTexture, good/building/people icons), `UI/RichTextView.swift` (+ `CoreButtonView`
+  styled like `button.action`/`button.primary`), `UI/Glass.swift`.
+- Naming: app views end in `Screen`/`Sheet`/`Bar`/`Card`/… so they never clash with the
+  PlebusKit view models of the same name (`MainMenuView`, `PanelView`, `MarketView` …).
+- The scene phase goes to `GameConnection.setActive` from `PlebusApp`.
+
 ## Not verified / needs the Mac
 - 01: `xcodegen` and the first app build.
+- 04–15: no Swift of the app target is compiled (no SwiftUI/UIKit/SpriteKit on Linux).
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
 ## Questions for Milan
