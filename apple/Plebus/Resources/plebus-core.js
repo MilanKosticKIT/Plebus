@@ -138,6 +138,8 @@ var PlebusCoreBundle = (function(exports) {
 		1.25,
 		1.75
 	];
+	/** The NPC village (#24): the owner of its buildings, and the cells around its centre that belong to it. */
+	var VILLAGE_ID = "village";
 	/** Buildings cost upkeep this often, in the rhythm of the meals. */
 	var UPKEEP_INTERVAL_MS = 3e4;
 	/**
@@ -1747,7 +1749,7 @@ var PlebusCoreBundle = (function(exports) {
 		return 0;
 	}
 	function territories(world) {
-		const key = `${world.nextId}:${world.buildings.length}:${world.players.map((p) => `${p.id}@${p.home?.x},${p.home?.y}${p.research.includes("landSurvey") ? "+" : ""}`).join("|")}`;
+		const key = `${world.village ? `${world.village.x},${world.village.y}` : ""}:${world.nextId}:${world.buildings.length}:${world.players.map((p) => `${p.id}@${p.home?.x},${p.home?.y}${p.research.includes("landSurvey") ? "+" : ""}`).join("|")}`;
 		const hit = cache.get(world);
 		if (hit && hit.key === key) return hit.areas;
 		const areas = /* @__PURE__ */ new Map();
@@ -1762,6 +1764,11 @@ var PlebusCoreBundle = (function(exports) {
 				circle(world, c.x, c.y, radius, cells);
 			}
 			areas.set(player.id, cells);
+		}
+		if (world.village) {
+			const cells = /* @__PURE__ */ new Set();
+			circle(world, world.village.x, world.village.y, 7, cells);
+			areas.set(VILLAGE_ID, cells);
 		}
 		cache.set(world, {
 			key,
@@ -1780,6 +1787,7 @@ var PlebusCoreBundle = (function(exports) {
 			const cell = (y + dy) * world.width + x + dx;
 			for (const [id, cells] of areas) {
 				if (id === playerId || !cells.has(cell)) continue;
+				if (id === "village") return `This land belongs to the village of ${world.village?.name ?? ""}`.trimEnd();
 				return `This land belongs to ${world.players.find((p) => p.id === id)?.name ?? "another player"}`;
 			}
 			if (own && !own.has(cell)) return `Outside your territory. A ${BUILDING_NAMES.warehouse.toLowerCase()} near its edge extends it`;
@@ -1821,10 +1829,15 @@ var PlebusCoreBundle = (function(exports) {
 	* A good place for a player's main base: enough forest and mountains, some water and much
 	* buildable land in the starting territory, outside every other player's area and as far from
 	* it as possible. `fits` checks the map (terrain, overlap); returns undefined if nothing fits.
+	* `far`: distance to the other players' homes counts as much as a good area (computer
+	* opponents, #19, so they do not settle next to a person).
 	*/
-	function suggestStart(world, playerId, fits) {
+	/** Beyond this many cells from the nearest other home, more distance is not worth more. */
+	var FAR_ENOUGH = 60;
+	function suggestStart(world, playerId, fits, far = false) {
 		const others = [...territories(world)].filter(([id]) => id !== playerId).flatMap(([, cells]) => [...cells]);
 		const taken = new Set(others);
+		const homes = far ? world.players.filter((p) => p.id !== playerId && p.home).map((p) => p.home) : [];
 		let best;
 		let bestScore = -Infinity;
 		for (let y = 2; y < world.height - 2 - 2; y += 2) for (let x = 2; x < world.width - 2 - 2; x += 2) {
@@ -1834,7 +1847,8 @@ var PlebusCoreBundle = (function(exports) {
 			const check = startCheck(world, x, y);
 			if (check.error) continue;
 			const land = area.filter((cell) => world.tiles[cell] === "grass").length;
-			const score = Math.min(check.wood, 400) / 4 + Math.min(check.mountains, 25) * 2 + (check.water > 0 ? 40 : 0) + Math.min(check.water, 30) + land / 2;
+			const distance = homes.length ? Math.min(...homes.map((h) => Math.hypot(h.x - x, h.y - y))) : 0;
+			const score = Math.min(check.wood, 400) / 4 + Math.min(check.mountains, 25) * 2 + (check.water > 0 ? 40 : 0) + Math.min(check.water, 30) + land / 2 + Math.min(distance, FAR_ENOUGH) * 3;
 			if (score > bestScore) {
 				bestScore = score;
 				best = {

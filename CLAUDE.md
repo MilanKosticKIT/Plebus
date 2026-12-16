@@ -13,6 +13,15 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `compose.yaml` nur für lokal (`npm run up`).
 - Daten: PVC `data` im Namespace `plebus` (`running/` je laufendes Spiel, `saves/`; altes `current.json` wird beim Start nach `running/` verschoben), Snapshot vor jedem Pod-Start.
 - `/api/health` muss ohne Login 200 liefern (Healthcheck, Homepage, Kuma).
+- Testseite `/tests/` + `/api/tests` (#73), nur dev-Builds, nur LAN/VPN: Jeder MR mit etwas zum Ausprobieren legt
+  `tests/manual/<ticket>-<thema>.md` an (`# Titel (#ticket)`, darunter `- ` Schritte, auf Deutsch, konkret: was tun, was
+  sehen). Haken liegen in `DATA_DIR/manual-tests.json`; ist ein Test 2 min ganz abgehakt, kommentiert der Server das Ticket
+  (`GITLAB_TESTS_TOKEN`). Im Release-Branch die fertig getesteten Dateien löschen.
+- Berichtsseite `/develop/` + `/api/reports` (#74), nur dev, nur LAN/VPN: Claude merged nach develop selbst (Pipeline grün)
+  und legt zu jedem Merge einen Bericht an (Kachel: Titel, 1–2 Sätze; Text Markdown, Bilder per
+  `POST /api/reports/<id>/img/<name>`). Milan kommentiert dort (#75): zu Beginn jeder Arbeit
+  `GET https://plebus-dev.milan-kostic.ch/api/reports/unanswered` lesen und mit `by: claude` antworten. Gespeichert in `DATA_DIR/reports/`, nicht in GitLab. Releases x.y.0 nur mit
+  Milans Freigabe, Patches darf Claude selbst.
 - Admin-Sicht `/admin/` + `/api/admin/…` (#50): ohne Passwort, nur LAN/VPN; Anfragen über Cloudflare (Header `CF-Ray`/`CF-Connecting-IP`) bekommen 403. Aussehen nach Handbuch `templates/web-ui` (`client/admin/theme.css` unverändert übernommen).
 - `develop` → dev (https://plebus-dev.milan-kostic.ch, gitops `apps/plebus-dev/`), `main` → prod
   (https://plebus.milan-kostic.ch). Feature-Branch → MR nach `develop` → MR `develop` → `main`.
@@ -22,6 +31,9 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
 - Browser-Test (Handy + 1080p, Playwright): lokal `APP_IMAGE=<image> sh tests/ui.sh` (Docker), in CI als
   `ui-test` mit der App als Service (`UI_BASE_URL`). Prüft Ergebnisse über den Spielzustand, nicht über Screenshots; Zoom steht in `canvas.dataset.zoom`.
 - Code, Kommentare und README auf Englisch wie bisher; Commits und MRs in GitLab auf Deutsch.
+- Neue UI-Elemente und Grafiken: immer mit selbst gezeichnetem Fallback (Emoji, SVG, CSS, Pixi-Formen), im Code
+  mit `ART-FALLBACK` markiert, und als Auftrag für ChatGPT in `art/areas/…` (Datei, Rastergrösse, Motiv, Fallback).
+  Liegt das gemalte Bild in `client/src/assets/`, nimmt das Spiel es automatisch (z. B. `client/src/ui-art.ts`).
 - Versionen: `package.json` + Abschnitt in `CHANGELOG.md`. Job `version` auf main legt Tag `vX.Y.Z` und
   GitLab-Release an (nur bei neuer Version), immer mit dem Handbuch als Download.
 - Dev-Versionen: jeder Merge nach develop ist automatisch `X.Y.Z-dev.N` (`ci/version.ts`; X.Y.Z aus dem

@@ -39,7 +39,7 @@ import {
   TRADE_ROUTES,
   trade,
 } from './rules.ts';
-import { isWaterTerrain, type Building, type BuildingType, type Cost, type House, type Player, type Producer, type ProducerType, type Resource, type TechId, type World } from './types.ts';
+import { isWaterTerrain, type BotLevel, type Building, type BuildingType, type Cost, type House, type Player, type Producer, type ProducerType, type Resource, type TechId, type World } from './types.ts';
 
 /** The order the bot researches in: building materials first, trade alongside. */
 const RESEARCH_PLAN: readonly TechId[] = [
@@ -112,9 +112,29 @@ const MATERIAL_WEIGHT = 0;
 /** Food per minute the bot keeps above what all its beds eat. */
 const FOOD_MARGIN = 2;
 
+/** How a level of computer opponent plays (#19); `hard` is the simulator's bot as it is. */
+export interface BotProfile {
+  /** Game time between two decisions. */
+  turnMs: number;
+  /** Food per minute kept above what all beds eat. */
+  foodMargin: number;
+  /** Highest level of every building, the library too (and with it the research). */
+  maxLevel: number;
+  /** none: no trade post, no trading; sell: sells surplus; full: also buys with spare money. */
+  trade: 'none' | 'sell' | 'full';
+}
+
+export const BOT_PROFILES: Record<BotLevel, BotProfile> = {
+  easy: { turnMs: 20_000, foodMargin: 0, maxLevel: 2, trade: 'none' },
+  medium: { turnMs: 10_000, foodMargin: 1, maxLevel: 3, trade: 'sell' },
+  hard: { turnMs: 5_000, foodMargin: FOOD_MARGIN, maxLevel: Infinity, trade: 'full' },
+};
+
 
 export interface Bot {
   playerId: string;
+  /** How strong it plays; the simulator's bot is `hard`. */
+  level: BotLevel;
   /** Where the town starts; buildings go as close to it as they fit. */
   home?: { x: number; y: number };
   /** Spots around home, nearest first; made once. */
@@ -135,7 +155,7 @@ export interface Bot {
   reserve?: Cost;
 }
 
-export const createBot = (playerId: string): Bot => ({ playerId, noSpot: new Set(), waits: {} });
+export const createBot = (playerId: string, level: BotLevel = 'hard'): Bot => ({ playerId, level, noSpot: new Set(), waits: {} });
 
 /** After saving up this many turns in a row for a good, the bot makes more of it. */
 const PATIENCE = 6;
@@ -159,7 +179,7 @@ export function botTurn(world: World, bot: Bot): string | undefined {
   // Home is the main base: the suggested start, or where it stands in a loaded game.
   bot.home ??= player.home
     ? { x: Math.floor(player.home.x) - 1, y: Math.floor(player.home.y) - 1 }
-    : (suggestStart(world, player.id, (x, y) => checkPlacement(world, 'warehouse', x, y).ok) ?? chooseHome(world));
+    : (suggestStart(world, player.id, (x, y) => checkPlacement(world, 'warehouse', x, y).ok, true) ?? chooseHome(world));
   plantTrees(world, player);
   const econ = economy(world, player.id);
   const waited = bot.waitingFor;
@@ -190,7 +210,8 @@ function libraryReserve(world: World, player: Player): Cost {
 }
 
 function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: Resource | undefined): string | undefined {
-  buyWithSpareMoney(world, player);
+  const profile = BOT_PROFILES[bot.level];
+  if (profile.trade === 'full') buyWithSpareMoney(world, player);
   const warehouses = own(world, player, 'warehouse').length;
   // Look again with a new warehouse (new land), and every NO_SPOT_RETRY_MS anyway: felled
   // forest and demolished buildings free cells too.
@@ -202,7 +223,7 @@ function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: R
   // Room for every workshop and needs building it has not built yet, researched or not.
   const keep = Math.max(KEEP_FREE_SPOTS, [...WORKSHOPS, ...Object.values(NEEDS_BUILDINGS).flat()].filter((t) => !own(world, player, t).length).length + 2);
   bot.lowRoom = freeSpots(world, bot.playerId, keep) < keep;
-  const list = wishes(world, player, econ);
+  const list = wishes(world, player, econ, profile);
   // No room left in the territory for something it wants: a warehouse at the edge, first.
   // A market or chapel without a spot lacks one near the houses, not land: more territory
   // does not help (before, every failed try built another warehouse, 70+ per game).
@@ -219,7 +240,7 @@ function decide(world: World, bot: Bot, player: Player, econ: Economy, waited: R
     const outcome = attempt(world, bot, player, econ, wish);
     if (outcome === 'skip') continue;
     if ('done' in outcome) {
-      keepTrading(world, player);
+      if (profile.trade !== 'none') keepTrading(world, player);
       return outcome.done;
     }
     bot.waitingFor = outcome.wait;
@@ -266,7 +287,7 @@ function needDemand(houses: House[], resource: Resource): number {
 }
 
 /** The bot's list for this moment, most urgent first. */
-function wishes(world: World, player: Player, econ: Economy): Wish[] {
+function wishes(world: World, player: Player, econ: Economy, profile: BotProfile): Wish[] {
   // Nothing goes before the main base.
   if (needsMainBase(player)) return [{ kind: 'build', type: 'warehouse', why: 'main' }];
   const list: Wish[] = [];
@@ -286,7 +307,7 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   const fish = capacityOf(world, player, 'fishery');
   const bread = capacityOf(world, player, 'farm');
   const food = fish + bread;
-  const fed = beds * perResident + FOOD_MARGIN;
+  const fed = beds * perResident + profile.foodMargin;
   if (food < fed) {
     const type = fish <= bread ? 'fishery' : 'farm';
     list.push({ kind: 'grow', type, why: 'food' });
@@ -297,7 +318,7 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   const tech = RESEARCH_PLAN.find((t) => !researchLock(world, player, t));
   if (tech) list.push({ kind: 'research', tech });
   const library = libraryOf(world, player.id);
-  if (library && upgradeLock(player, library) === undefined) {
+  if (library && library.level < profile.maxLevel && upgradeLock(player, library) === undefined) {
     const ready = [...MUST_RESEARCH].every((t) => TECHS[t].library > library.level || player.research.includes(t));
     if (ready) list.push({ kind: 'library' });
   }
@@ -342,7 +363,7 @@ function wishes(world: World, player: Player, econ: Economy): Wish[] {
   }
 
   // A trade post: the harbor if the coast allows, else the caravan post.
-  if (!harborOf(world, player.id) && !caravanOf(world, player.id)) {
+  if (profile.trade !== 'none' && !harborOf(world, player.id) && !caravanOf(world, player.id)) {
     if (!buildLock(world, player, 'harbor')) list.push({ kind: 'build', type: 'harbor', why: 'trade' });
     if (!buildLock(world, player, 'caravan')) list.push({ kind: 'build', type: 'caravan', why: 'trade' });
   }
@@ -397,7 +418,7 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
   const target =
     wish.kind === 'grow'
       ? own(world, player, wish.type)
-          .filter((b) => upgradeLock(player, b) === undefined && (b.type !== 'house' || needsReady(world, player, b.level + 1)))
+          .filter((b) => b.level < BOT_PROFILES[bot.level].maxLevel && upgradeLock(player, b) === undefined && (b.type !== 'house' || needsReady(world, player, b.level + 1)))
           .sort((a, b) => a.level - b.level || a.id - b.id)[0]
       : undefined;
   const options: { cost: Cost; run: () => Outcome }[] = [];

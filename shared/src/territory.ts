@@ -11,6 +11,8 @@ import {
   SUSTAINABLE_WOOD_LEFT,
   TERRITORY_START_RADIUS,
   TERRITORY_WAREHOUSE_RADIUS,
+  VILLAGE_ID,
+  VILLAGE_RADIUS,
 } from './config.ts';
 import { woodAt } from './forest.ts';
 import { BUILDING_NAMES } from './names.ts';
@@ -45,7 +47,7 @@ export function territoryRadius(research: readonly TechId[], type: BuildingType)
 }
 
 export function territories(world: World): Map<string, Set<number>> {
-  const key = `${world.nextId}:${world.buildings.length}:${world.players
+  const key = `${world.village ? `${world.village.x},${world.village.y}` : ''}:${world.nextId}:${world.buildings.length}:${world.players
     .map((p) => `${p.id}@${p.home?.x},${p.home?.y}${p.research.includes('landSurvey') ? '+' : ''}`)
     .join('|')}`;
   const hit = cache.get(world);
@@ -63,6 +65,12 @@ export function territories(world: World): Map<string, Set<number>> {
     }
     areas.set(player.id, cells);
   }
+  // The NPC village's area (#24): nobody builds there.
+  if (world.village) {
+    const cells = new Set<number>();
+    circle(world, world.village.x, world.village.y, VILLAGE_RADIUS, cells);
+    areas.set(VILLAGE_ID, cells);
+  }
   cache.set(world, { key, areas });
   return areas;
 }
@@ -79,6 +87,7 @@ export function territoryLock(world: World, playerId: string, x: number, y: numb
       const cell = (y + dy) * world.width + x + dx;
       for (const [id, cells] of areas) {
         if (id === playerId || !cells.has(cell)) continue;
+        if (id === VILLAGE_ID) return `This land belongs to the village of ${world.village?.name ?? ''}`.trimEnd();
         const other = world.players.find((p) => p.id === id);
         return `This land belongs to ${other?.name ?? 'another player'}`;
       }
@@ -134,10 +143,16 @@ export function startCheck(world: World, x: number, y: number): StartCheck {
  * A good place for a player's main base: enough forest and mountains, some water and much
  * buildable land in the starting territory, outside every other player's area and as far from
  * it as possible. `fits` checks the map (terrain, overlap); returns undefined if nothing fits.
+ * `far`: distance to the other players' homes counts as much as a good area (computer
+ * opponents, #19, so they do not settle next to a person).
  */
-export function suggestStart(world: World, playerId: string, fits: (x: number, y: number) => boolean): { x: number; y: number } | undefined {
+/** Beyond this many cells from the nearest other home, more distance is not worth more. */
+const FAR_ENOUGH = 60;
+
+export function suggestStart(world: World, playerId: string, fits: (x: number, y: number) => boolean, far = false): { x: number; y: number } | undefined {
   const others = [...territories(world)].filter(([id]) => id !== playerId).flatMap(([, cells]) => [...cells]);
   const taken = new Set(others);
+  const homes = far ? world.players.filter((p) => p.id !== playerId && p.home).map((p) => p.home!) : [];
   let best: { x: number; y: number } | undefined;
   let bestScore = -Infinity;
   for (let y = 2; y < world.height - FOOTPRINT - 2; y += 2) {
@@ -148,7 +163,9 @@ export function suggestStart(world: World, playerId: string, fits: (x: number, y
       const check = startCheck(world, x, y);
       if (check.error) continue;
       const land = area.filter((cell) => world.tiles[cell] === 'grass').length;
-      const score = Math.min(check.wood, 400) / 4 + Math.min(check.mountains, 25) * 2 + (check.water > 0 ? 40 : 0) + Math.min(check.water, 30) + land / 2;
+      const distance = homes.length ? Math.min(...homes.map((h) => Math.hypot(h.x - x, h.y - y))) : 0;
+      const score =
+        Math.min(check.wood, 400) / 4 + Math.min(check.mountains, 25) * 2 + (check.water > 0 ? 40 : 0) + Math.min(check.water, 30) + land / 2 + Math.min(distance, FAR_ENOUGH) * 3;
       if (score > bestScore) {
         bestScore = score;
         best = { x, y };

@@ -27,6 +27,10 @@
         <button type="button" data-speed="2">2×</button>
         <button type="button" data-speed="5">5×</button>
       </div>
+      <button id="news-btn" class="icon-btn" type="button" title="News (I)" aria-label="News">
+        <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+        <span id="news-count" class="news-count" hidden></span>
+      </button>
       <button id="stats-btn" class="icon-btn" type="button" title="Statistics (S)" aria-label="Statistics">
         <svg viewBox="0 0 24 24"><path d="M5 19v-7M12 19V5M19 19v-10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
         <span class="label">Statistics</span>
@@ -136,6 +140,13 @@
               <button type="button" data-value="35000">35k</button>
               <button type="button" data-value="125000">125k</button>
             </div>
+            <label>Computer opponent</label>
+            <div class="segmented" data-setting="bot">
+              <button type="button" data-value="none">None</button>
+              <button type="button" data-value="easy">Easy</button>
+              <button type="button" data-value="medium">Medium</button>
+              <button type="button" data-value="hard">Hard</button>
+            </div>
             <label for="seed">Seed</label>
             <div class="seed">
               <input id="seed" inputmode="numeric" maxlength="10" />
@@ -145,7 +156,8 @@
             </div>
             <p class="hint">
               Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a
-              victory goal wins; with both goals off the game is endless. The same seed, type and size always give the
+              victory goal wins; with both goals off the game is endless. A computer opponent races you to the goals
+              by the same rules; the game stands still while no person plays in it. The same seed, type and size always give the
               same map.
             </p>
           </div>
@@ -228,6 +240,18 @@
       </div>
     </div>
 
+    <!-- News center (#22): warnings, the trader, milestones -->
+    <div id="news" class="overlay" hidden>
+      <div class="glass card wide news">
+        <h2>News</h2>
+        <div id="quests" class="quests"></div>
+        <ul id="news-list" class="news-list"></ul>
+        <div id="news-kinds" class="news-kinds"></div>
+        <p class="hint">Each warning comes once and again only after things got better. Offers and quests always come.</p>
+        <button id="news-close" type="button" class="primary">Back to the game</button>
+      </div>
+    </div>
+
     <!-- Statistics: the economy of each player -->
     <div id="stats" class="overlay" hidden>
       <div class="glass card wide stats">
@@ -269,6 +293,11 @@
         <p id="market-status" class="sub"></p>
         <div id="market-route" class="market-route"></div>
         <div id="market-goods" class="market-goods"></div>
+        <section id="village-market" class="village-market" hidden>
+          <h3 id="village-title"></h3>
+          <p id="village-status" class="sub"></p>
+          <div id="village-goods" class="market-goods"></div>
+        </section>
         <h3>Trade log</h3>
         <div id="market-log" class="market-log"></div>
         <p class="hint">

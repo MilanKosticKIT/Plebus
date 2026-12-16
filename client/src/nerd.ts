@@ -217,6 +217,16 @@ function selectedRaw(b: Building | undefined): string {
 }
 
 /** Redraws the panel at most every REDRAW_MS; cheap to call every frame. */
+/** What each computer opponent did or saves up for last (#19). */
+function botRows(world: World): string {
+  const bots = world.players.filter((p) => p.bot);
+  if (!bots.length) return '';
+  const rows = bots
+    .map((p) => `<tr><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.botPlan ?? 'thinking')}</td></tr>`)
+    .join('');
+  return `<h4>Computer opponent</h4><table>${rows}</table>`;
+}
+
 export function renderNerd(view: NerdView): void {
   if (!on) return;
   const now = performance.now();
@@ -229,6 +239,7 @@ export function renderNerd(view: NerdView): void {
       `<h4>Client</h4><table>${clientRows()}</table>` +
       `<h4>Game</h4><table>${gameRows(world, player)}</table>` +
       (player ? `<h4>Economy of ${escapeHtml(player.name)}</h4>${economyRows(world, player)}` : '') +
+      botRows(world) +
       `<h4>Under the pointer</h4><table>${hoverRows(world, view.hover)}</table>` +
       selectedRaw(view.selected),
   );

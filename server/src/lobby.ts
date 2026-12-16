@@ -72,7 +72,7 @@ export class Lobby {
           settings,
           time,
           players: players.map(({ name, color }) => ({ name, color })),
-          paused: pausedBy !== undefined,
+          paused: pausedBy !== undefined || this.waitingForPeople(game),
         };
       })
       .sort((a, b) => b.time - a.time);
@@ -104,6 +104,12 @@ export class Lobby {
   host(game: GameServer): string | undefined {
     const online = new Set([...this.seats.values()].filter((s) => s.gameId === game.gameId).map((s) => s.playerId));
     return game.world.players.find((p) => online.has(p.id))?.id;
+  }
+
+  /** A game with a computer opponent stands still while no person plays in it (#19). */
+  waitingForPeople(game: GameServer): boolean {
+    if (!game.hasBot) return false;
+    return ![...this.seats.values()].some((s) => s.gameId === game.gameId && s.playerId !== undefined);
   }
 
   private state(game: GameServer): ServerMessage {
@@ -217,9 +223,10 @@ export class Lobby {
   tick(dt: number, now = Date.now()): void {
     const watched = new Set([...this.seats.values()].map((s) => s.gameId));
     for (const game of [...this.games.values()]) {
-      game.tick(dt);
+      if (!this.waitingForPeople(game)) game.tick(dt);
       this.toGame(game.gameId, this.state(game));
-      if (game.world.players.length > 0 || watched.has(game.gameId)) {
+      // A computer opponent alone does not keep a game open.
+      if (game.world.players.some((p) => !p.bot) || watched.has(game.gameId)) {
         this.emptySince.delete(game.gameId);
       } else if (now - (this.emptySince.get(game.gameId) ?? (this.emptySince.set(game.gameId, now), now)) >= EMPTY_GAME_MS) {
         this.close(game.gameId);

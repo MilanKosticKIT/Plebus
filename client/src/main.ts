@@ -58,6 +58,10 @@ import {
   type ServerMessage,
   type Speed,
   type TechId,
+  type NewsKind,
+  VILLAGE_COLOR,
+  VILLAGE_ID,
+  isVillage,
   type Terrain,
   type World,
   meadowFullFor,
@@ -67,6 +71,8 @@ import { initResearch, renderResearch, type BookIcons } from './library.ts';
 import { initMarket, renderMarket, showPost } from './market.ts';
 import { Connection, sessions } from './net.ts';
 import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
+import { renderBell, renderNews, resetNewsToasts, toastNew } from './news.ts';
+import { initVillageMarket, renderVillageMarket } from './village-market.ts';
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
 import {
@@ -234,6 +240,7 @@ function hoverTip(): void {
   const b = buildingAt(world, x, y);
   const owner = b && world.players.find((p) => p.id === b.owner);
   if (b && owner) return showTip(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`, clientX, clientY);
+  if (b && isVillage(b)) return showTip(`${BUILDING_NAMES[b.type]} · village of ${world.village?.name ?? ''}`, clientX, clientY);
   showTip(cellTip(x, y), clientX, clientY);
 }
 
@@ -349,7 +356,11 @@ function showTerritories(): void {
   if (key === territoryKey) return;
   territoryKey = key;
   scene.setTerritories(
-    [...areas].map(([id, cells]) => ({ cells, color: world.players.find((p) => p.id === id)?.color ?? '#ffffff', own: id === myId })),
+    [...areas].map(([id, cells]) => ({
+      cells,
+      color: id === VILLAGE_ID ? VILLAGE_COLOR : (world.players.find((p) => p.id === id)?.color ?? '#ffffff'),
+      own: id === myId,
+    })),
   );
 }
 
@@ -449,7 +460,8 @@ function describeGoals(settings: GameSettings): string {
     settings.peopleGoal ? `${settings.peopleGoal} people` : '',
     settings.goldGoal ? `${settings.goldGoal.toLocaleString('en-US')} gold` : '',
   ].filter(Boolean);
-  return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
+  const opponent = settings.bot ? ` · ${settings.bot} computer opponent` : '';
+  return `${goals.length ? `goal ${goals.join(' or ')}` : 'endless'}${opponent}`;
 }
 
 function describeGame(settings: GameSettings, players: { name: string; color: string }[]): string {
@@ -591,6 +603,7 @@ function onMessage(msg: ServerMessage): void {
       if (changed) {
         gameId = msg.gameId;
         myId = undefined;
+        resetNewsToasts();
         select(null);
         setPlacing(null);
         world.settings = msg.settings;
@@ -599,6 +612,7 @@ function onMessage(msg: ServerMessage): void {
         world.tiles = [...msg.tiles].map((c) => TERRAIN[c] ?? 'ocean');
         scene.setMap(world.width, world.height, world.tiles);
       }
+      world.village = msg.village;
       switchedByMe = false;
       // Also after a reconnect: the server forgot which player this connection was.
       if (wantGame) enterGame();
@@ -630,6 +644,10 @@ function onMessage(msg: ServerMessage): void {
       if (screen === 'login') renderLogin();
       if (screen === 'main') renderMain();
       render();
+      // The news center (#22): the bell, toasts for what is new, the open list.
+      renderBell(me());
+      if (screen === 'game') toastNew(me());
+      renderNewsView();
       // The values under the pointer (iron left, wood, levels) change without the pointer moving.
       hoverTip();
       break;
@@ -702,7 +720,7 @@ function renderConfigurator(): void {
   for (const group of document.querySelectorAll<HTMLElement>('#newgame [data-setting]')) {
     const key = group.dataset.setting as keyof GameSettings;
     for (const btn of group.querySelectorAll<HTMLElement>('[data-value]')) {
-      btn.classList.toggle('active', btn.dataset.value === String(newSettings[key]));
+      btn.classList.toggle('active', btn.dataset.value === String(key === 'bot' ? (newSettings.bot ?? 'none') : newSettings[key]));
     }
   }
   const { width, height } = MAP_SIZES[newSettings.mapSize];
@@ -723,7 +741,8 @@ $('newgame-form').addEventListener('click', (e) => {
   const group = btn?.closest<HTMLElement>('[data-setting]');
   if (!btn || !group) return;
   const key = group.dataset.setting as keyof GameSettings;
-  const value = key === 'peopleGoal' || key === 'goldGoal' ? Number(btn.dataset.value) : btn.dataset.value;
+  const value =
+    key === 'peopleGoal' || key === 'goldGoal' ? Number(btn.dataset.value) : key === 'bot' && btn.dataset.value === 'none' ? undefined : btn.dataset.value;
   newSettings = { ...newSettings, [key]: value };
   renderConfigurator();
 });
@@ -855,6 +874,7 @@ function act(action: PanelAction): void {
     return;
   }
   demolishArmedUntil = 0;
+  if (action === 'upgradeFree') return conn.send({ t: 'upgrade', id: b.id, free: true });
   conn.send({ t: action, id: b.id });
 }
 
@@ -906,6 +926,7 @@ function renderBook(): void {
   if (book === 'research') return renderResearch(world, player, libraryOf(world, player.id), bookIcons);
   if (!harborOf(world, player.id) && !caravanOf(world, player.id)) return closeBook();
   renderMarket(world, player, storageCapacity(world, player.id));
+  renderVillageMarket(world, player, storageCapacity(world, player.id));
 }
 
 initResearch(
@@ -922,6 +943,7 @@ initMarket(
   me,
   renderBook,
 );
+initVillageMarket((resource, amount) => conn.send({ t: 'villageTrade', resource, amount }));
 $('stats-reserves').addEventListener('change', (e) => {
   const input = (e.target as HTMLElement).closest<HTMLInputElement>('[data-reserve]');
   if (!input) return;
@@ -930,6 +952,64 @@ $('stats-reserves').addEventListener('change', (e) => {
 });
 $('research-close').addEventListener('click', closeBook);
 $('market-close').addEventListener('click', closeBook);
+
+// --- News center (#22) ---------------------------------------------------------
+
+/** Read up to this id when the list was opened: those stay marked as new while it is open. */
+let newsUnreadFrom: number | null = null;
+
+function openNews(): void {
+  const player = me();
+  if (!player) return;
+  setPlacing(null);
+  closeBuildMenu();
+  closeBook();
+  closeStats();
+  newsUnreadFrom = player.newsRead ?? 0;
+  $('news').hidden = false;
+  renderNewsView();
+}
+
+function closeNews(): void {
+  newsUnreadFrom = null;
+  $('news').hidden = true;
+}
+
+function renderNewsView(): void {
+  const player = me();
+  if (newsUnreadFrom === null || !player) return;
+  renderNews(player, world.time, newsUnreadFrom);
+  // Seen: everything in the list while it is open.
+  const last = player.news?.at(-1)?.id ?? 0;
+  if (last > (player.newsRead ?? 0)) {
+    player.newsRead = last;
+    conn.send({ t: 'newsRead', upTo: last });
+    renderBell(player);
+  }
+}
+
+$('news-btn').addEventListener('click', () => (newsUnreadFrom === null ? openNews() : closeNews()));
+$('news-close').addEventListener('click', closeNews);
+$('news').addEventListener('click', (e) => {
+  const at = (e.target as HTMLElement).closest<HTMLElement>('[data-news-show]')?.dataset.newsShow;
+  if (!at) return;
+  const [x, y] = at.split(',').map(Number) as [number, number];
+  closeNews();
+  scene.centerOn(x, y);
+  const b = buildingAt(world, x, y);
+  if (b) select(b.id);
+});
+$('news').addEventListener('click', (e) => {
+  const value = (e.target as HTMLElement).closest<HTMLElement>('[data-quest]')?.dataset.quest;
+  if (!value) return;
+  const [t, id] = value.split(':') as ['questAccept' | 'questDecline' | 'questDeliver', string];
+  conn.send({ t, id: Number(id) });
+});
+$('news').addEventListener('change', (e) => {
+  const box = e.target as HTMLInputElement;
+  const kind = box.dataset.newsKind as NewsKind | undefined;
+  if (kind) conn.send({ t: 'newsMute', kind, muted: !box.checked });
+});
 
 function openStats(playerId: string | undefined = myId): void {
   if (!playerId) return;
@@ -1102,6 +1182,10 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 's' || e.key === 'S') closeStats();
     return;
   }
+  if (newsUnreadFrom !== null) {
+    if (e.key === 'Escape' || e.key === 'i' || e.key === 'I') closeNews();
+    return;
+  }
   if (book !== null) {
     const key = e.key.toLowerCase();
     if (e.key === 'Escape' || (key === 'r' && book === 'research') || (key === 'm' && book === 'market')) closeBook();
@@ -1110,6 +1194,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'r' || e.key === 'R') return openBook('research');
   if (e.key === 'm' || e.key === 'M') return openBook('market');
   if (e.key === 's' || e.key === 'S') return openStats();
+  if (e.key === 'i' || e.key === 'I') return openNews();
   if (e.key === 'e' || e.key === 'E') return openHelp();
   if (e.key === 'b' || e.key === 'B') return setBuildBarOpen(!isBuildBarOpen());
   if (/^[1-9]$/.test(e.key)) buildKey(Number(e.key));

@@ -148,6 +148,29 @@ no password: requests through the Cloudflare tunnel always carry Cloudflare's he
 portrait and landscape in WebKit with touch, 1080p in Firefox and WebKit. Locally:
 `npm run build && docker build -t plebus:local . && APP_IMAGE=plebus:local sh tests/ui.sh`, screenshots in `ui-shots/`.
 
+### Manual tests on dev
+
+Every merge request with something to try out adds `tests/manual/<ticket>-<topic>.md`: a title line
+`# Title (#ticket)` and the steps as a Markdown list, each saying what to do and what to see. The build
+(`ci/manual-tests.ts`, part of `npm run build`) turns them into `client/dist/tests/checks.json`, and dev
+builds show them at `/tests/` (only from the LAN or VPN, like `/admin/`). Ticks are stored in
+`DATA_DIR/manual-tests.json` with time and build; a changed step is open again. Once every step of a test
+has stayed ticked for two minutes, the server comments on its ticket, if the pod has `GITLAB_TESTS_TOKEN`
+(a GitLab token that may write notes on `misc/plebus`; `GITLAB_API_URL` and `GITLAB_PROJECT` default to
+this GitLab). The release branch deletes the files of fully tested features.
+
+### Merge reports on dev
+
+Dev builds have a report page at `/develop/` (LAN and VPN only): one tile per merge into
+`develop`, written by whoever merged it, with a short summary, the full text (Markdown) and
+pictures; ticking it as read moves it to "Gelesen". The reports live as files in
+`DATA_DIR/reports/<id>/`, not in GitLab. API (writes need `X-Plebus-Admin: 1`):
+
+- `POST /api/reports` with `{id, mr, tickets, title, summary, body, mergedAt}` creates or replaces one
+- `POST /api/reports/<id>/img/<name>.png` with the picture as body adds a picture; `![alt](<name>.png)` in the body shows it
+- `GET /api/reports`, `GET /api/reports/<id>`, `POST /api/reports/<id>/read` with `{read}`
+- `POST /api/reports/<id>/comments` with `{text, by}` (`milan` on the page, `claude` for answers); `GET /api/reports/unanswered` lists reports whose last comment is Milan's
+
 ### Versions and releases
 
 `package.json` holds the version (`x.y.z`), `CHANGELOG.md` a section `## x.y.z – date` for it (the node job

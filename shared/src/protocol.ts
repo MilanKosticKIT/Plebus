@@ -1,4 +1,4 @@
-import type { AutoSell, Building, BuildingType, ForestCell, GameSettings, Player, Resource, Speed, TechId, Terrain, TradeRoute, Winner } from './types.ts';
+import type { AutoSell, Building, BuildingType, ForestCell, GameSettings, NewsKind, Player, Village, Resource, Speed, TechId, Terrain, TradeRoute, Winner } from './types.ts';
 
 /** What the load list shows about a saved game. */
 export interface SaveInfo {
@@ -45,7 +45,12 @@ export type ClientMessage =
   | { t: 'join'; name: string; color: string }
   | { t: 'resume'; token: string }
   | { t: 'build'; type: BuildingType; x: number; y: number }
-  | { t: 'upgrade'; id: number }
+  /** `free`: the village's master builder does it (#24). */
+  | { t: 'upgrade'; id: number; free?: boolean }
+  /** Buy from (amount > 0) or sell to (amount < 0) the NPC village's trader at the own trade post (#24). */
+  | { t: 'villageTrade'; resource: Resource; amount: number }
+  /** Quests of the village (#25): take an offer, turn it down, deliver from the store. */
+  | { t: 'questAccept' | 'questDecline' | 'questDeliver'; id: number }
   | { t: 'toggle'; id: number }
   | { t: 'demolish'; id: number }
   | { t: 'setSpeed'; speed: Speed }
@@ -60,6 +65,9 @@ export type ClientMessage =
   | { t: 'priority'; id: number }
   | { t: 'fullCut'; id: number }
   | { t: 'autoPlant'; id: number }
+  /** The news center (#22): seen up to this id, and a kind of news switched off or on. */
+  | { t: 'newsRead'; upTo: number }
+  | { t: 'newsMute'; kind: NewsKind; muted: boolean }
   /** The iron mine `id` digs an empty ore vein next to it deeper (deep mining, #61). */
   | { t: 'digDeeper'; id: number }
   /** The woodcutter `id` plants trees on the cell (x, y). */
@@ -84,7 +92,7 @@ export type ServerMessage =
    * The map of the game this connection looks at; sent when it starts looking at one.
    * gameId differs per game. tiles has one character per cell (see TERRAIN_CODES).
    */
-  | { t: 'map'; gameId: string; settings: GameSettings; width: number; height: number; tiles: string }
+  | { t: 'map'; gameId: string; settings: GameSettings; width: number; height: number; tiles: string; village?: Village | null }
   /** This connection looks at no game: it left, or (`closed`) someone ended the game. */
   | { t: 'noGame'; reason?: 'closed' }
   /** The running games; sent on connect and whenever a game starts, ends or gets a player. */

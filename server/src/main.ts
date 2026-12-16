@@ -5,6 +5,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { ServerMessage } from '../../shared/src/index.ts';
 import { parseClientMessage } from './game-server.ts';
 import { adminAllowed, handleAdmin } from './admin.ts';
+import { ManualTests, checksFrom, handleManualTests } from './manual-tests.ts';
+import { Reports, handleReports } from './reports.ts';
 import { Lobby, type Client } from './lobby.ts';
 import { SaveStore } from './saves.ts';
 
@@ -19,6 +21,12 @@ const lobby = new Lobby(new SaveStore(join(DATA_DIR, 'running')), new SaveStore(
 // data/current.json held the one running game of older versions.
 lobby.restore(new SaveStore(DATA_DIR));
 if (lobby.games.size === 0) console.log('No running game; waiting for a new or loaded game');
+// The test page on dev (#73): ticks in DATA_DIR, comments on the tickets once a test is through.
+const manualTests = new ManualTests(DATA_DIR, checksFrom(CLIENT_DIR));
+setInterval(() => void manualTests.report(), 60_000).unref();
+// Merge reports on dev (#74), in DATA_DIR/reports.
+const reports = new Reports(DATA_DIR);
+const devBuild = () => checksFrom(CLIENT_DIR)()?.dev === true;
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -43,13 +51,21 @@ const http = createServer(async (req, res) => {
     await handleAdmin(req, res, urlPath.slice('/api/admin'.length), lobby);
     return;
   }
+  if (urlPath === '/api/reports' || urlPath.startsWith('/api/reports/')) {
+    await handleReports(req, res, urlPath.slice('/api/reports'.length), reports, devBuild);
+    return;
+  }
+  if (urlPath === '/api/tests' || urlPath.startsWith('/api/tests/')) {
+    await handleManualTests(req, res, urlPath.slice('/api/tests'.length), manualTests);
+    return;
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405).end();
     return;
   }
   // The admin page itself is not shown through Cloudflare either.
-  if ((urlPath === '/admin' || urlPath.startsWith('/admin/')) && !adminAllowed(req)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('The admin view is only open in the LAN or VPN.');
+  if ((urlPath === '/admin' || urlPath.startsWith('/admin/') || urlPath === '/tests' || urlPath.startsWith('/tests/') || urlPath === '/develop' || urlPath.startsWith('/develop/')) && !adminAllowed(req)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('The admin view, the test page and the reports are only open in the LAN or VPN.');
     return;
   }
   // For the container healthcheck and monitoring; no login, no game data.

@@ -44,7 +44,36 @@ import {
   type StartLevel,
   type TechId,
   type World,
+  type BotLevel,
+  type NewsKind,
+  RESOURCE_NAMES,
+  MUTABLE_NEWS,
+  collectNews,
+  placeVillage,
+  runVillageTraders,
+  runQuests,
+  acceptQuest,
+  declineQuest,
+  deliverQuest,
+  villageTrade,
+  muteNews,
+  readNews,
 } from '../../shared/src/index.ts';
+import { BOT_PROFILES, botTurn, createBot, type Bot } from '../../shared/src/bot.ts';
+
+/** Names for computer opponents (#19); the game's seed picks one. */
+export const BOT_NAMES: readonly string[] = [
+  'Count Ulrich',
+  'Lady Mathilde',
+  'Abbot Konrad',
+  'Baron Gottfried',
+  'Countess Adelheid',
+  'Margrave Otto',
+  'Lady Hildegard',
+  'Duke Heinrich',
+];
+const BOT_LEVEL_NAMES: Record<BotLevel, string> = { easy: 'easy', medium: 'medium', hard: 'hard' };
+export const BOT_LEVELS = Object.keys(BOT_LEVEL_NAMES) as BotLevel[];
 
 /** A saved game. The terrain is not stored: it is generated again from the settings. */
 export interface SaveData {
@@ -76,6 +105,12 @@ export type GameAction = Extract<
       | 'fullCut'
       | 'autoPlant'
       | 'digDeeper'
+      | 'villageTrade'
+      | 'questAccept'
+      | 'questDecline'
+      | 'questDeliver'
+      | 'newsRead'
+      | 'newsMute'
       | 'reforest';
   }
 >;
@@ -88,6 +123,8 @@ export class GameServer {
   /** Changes with every started or loaded game, so browsers notice the switch. */
   readonly gameId: string;
   private readonly tokens: Map<string, string>;
+  /** Computer opponents (#19): their memory and the game time of their next decision. Not saved: a loaded game makes them anew. */
+  private readonly bots = new Map<string, { bot: Bot; next: number }>();
 
   private constructor(world: World, tokens: Map<string, string>, gameId: string = randomUUID()) {
     this.world = world;
@@ -96,7 +133,51 @@ export class GameServer {
   }
 
   static create(settings: GameSettings): GameServer {
-    return new GameServer(createWorld(settings), new Map());
+    const game = new GameServer(createWorld(settings), new Map());
+    // The NPC village (#24) before anyone settles; the simulator's worlds have none.
+    placeVillage(game.world);
+    if (settings.bot) game.addBot(settings.bot);
+    return game;
+  }
+
+  /** Adds the computer opponent: a player like any other, with a name, the last free colour and no session. */
+  private addBot(level: BotLevel): void {
+    const { players, settings } = this.world;
+    const taken = new Set(players.map((p) => p.color));
+    const color = [...PLAYER_COLORS].reverse().find((c) => !taken.has(c)) ?? PLAYER_COLORS[0]!;
+    const name = `${BOT_NAMES[settings.seed % BOT_NAMES.length]} (bot, ${BOT_LEVEL_NAMES[level]})`;
+    addPlayer(this.world, `bot-${randomUUID()}`, name, color).bot = level;
+  }
+
+  /** Whether a computer opponent plays in this game. */
+  get hasBot(): boolean {
+    return this.world.players.some((p) => p.bot && !p.kicked);
+  }
+
+  /** Every computer opponent whose time has come decides, as often as game time allows. */
+  private runBots(): void {
+    // A computer opponent settles after the first person did, far from them.
+    const settled = this.world.players.some((p) => !p.bot && p.home);
+    for (const player of this.world.players) {
+      if (!player.bot || player.kicked) continue;
+      let entry = this.bots.get(player.id);
+      if (!entry) {
+        entry = { bot: createBot(player.id, player.bot), next: this.world.time };
+        this.bots.set(player.id, entry);
+      }
+      const { turnMs } = BOT_PROFILES[player.bot];
+      if (!settled && !player.home) {
+        entry.next = this.world.time;
+        player.botPlan = 'waiting for you to place your main base';
+        continue;
+      }
+      while (this.world.time >= entry.next) {
+        const did = botTurn(this.world, entry.bot);
+        const saving = entry.bot.waitingFor;
+        player.botPlan = did ?? (saving ? `saving up for ${RESOURCE_NAMES[saving].toLowerCase()}` : player.botPlan);
+        entry.next += turnMs;
+      }
+    }
   }
 
   /** Pass the saved gameId only to continue the same game; a loaded save is a new game for the browsers. */
@@ -110,6 +191,8 @@ export class GameServer {
       settings,
       tiles: generateTiles(settings),
     });
+    // Saves from before the village get one, where nobody's area reaches.
+    placeVillage(world);
     return new GameServer(world, new Map(Object.entries(data.tokens)), gameId);
   }
 
@@ -156,12 +239,20 @@ export class GameServer {
   /** Handles a player's in-game action. */
   handle(playerId: string, msg: GameAction): Result {
     // While paused players may look around but not act; the speed may still be set (#49).
-    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed') return { ok: false, error: 'The game is paused' };
+    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed' && msg.t !== 'newsRead' && msg.t !== 'newsMute') return { ok: false, error: 'The game is paused' };
     switch (msg.t) {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
       case 'upgrade':
-        return upgrade(this.world, playerId, msg.id);
+        return upgrade(this.world, playerId, msg.id, msg.free === true);
+      case 'villageTrade':
+        return villageTrade(this.world, playerId, msg.resource, msg.amount);
+      case 'questAccept':
+        return acceptQuest(this.world, playerId, msg.id);
+      case 'questDecline':
+        return declineQuest(this.world, playerId, msg.id);
+      case 'questDeliver':
+        return deliverQuest(this.world, playerId, msg.id);
       case 'toggle':
         return togglePause(this.world, playerId, msg.id);
       case 'demolish':
@@ -185,6 +276,10 @@ export class GameServer {
         return toggleAutoPlant(this.world, playerId, msg.id);
       case 'digDeeper':
         return digDeeper(this.world, playerId, msg.id);
+      case 'newsRead':
+        return readNews(this.world, playerId, msg.upTo);
+      case 'newsMute':
+        return muteNews(this.world, playerId, msg.kind, msg.muted);
       case 'reforest':
         return reforest(this.world, playerId, msg.id, msg.x, msg.y);
     }
@@ -200,17 +295,23 @@ export class GameServer {
   tick(dt: number): void {
     if (this.world.pausedBy !== undefined) return;
     advance(this.world, dt * this.world.speed);
+    this.runBots();
+    runVillageTraders(this.world, dt * this.world.speed);
+    runQuests(this.world);
+    collectNews(this.world);
   }
 
   mapMessage(): ServerMessage {
-    const { settings, width, height, tiles } = this.world;
-    return { t: 'map', gameId: this.gameId, settings, width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join('') };
+    const { settings, width, height, tiles, village } = this.world;
+    return { t: 'map', gameId: this.gameId, settings, width, height, tiles: tiles.map((t) => TERRAIN_CODES[t]).join(''), village };
   }
 
   /** `host`: the player who may pause and resume (the lobby knows who is online). */
   stateMessage(host?: string): ServerMessage {
     const { time, speed, players, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy } = this.world;
-    return { t: 'state', time, speed, players, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy, host };
+    // The news memo is the server's bookkeeping (#22); browsers only need the news.
+    const shown = players.map(({ newsMemo: _memo, ...p }) => p);
+    return { t: 'state', time, speed, players: shown, buildings, winner, forest, ore, oreDigs, upkeepMs, pausedBy, host };
   }
 }
 
@@ -247,6 +348,7 @@ function parseSettings(v: unknown): GameSettings | undefined {
   if (!isKey<MapType>(s.mapType, MAP_TYPES) || !isKey<MapSize>(s.mapSize, MAP_SIZES)) return undefined;
   if (!isKey<StartLevel>(s.start, START_AMOUNTS)) return undefined;
   if (!PEOPLE_GOALS.includes(s.peopleGoal as number) || !GOLD_GOALS.includes(s.goldGoal as number)) return undefined;
+  if (s.bot !== undefined && !BOT_LEVELS.includes(s.bot as BotLevel)) return undefined;
   return {
     seed: s.seed,
     mapType: s.mapType,
@@ -254,6 +356,7 @@ function parseSettings(v: unknown): GameSettings | undefined {
     start: s.start,
     peopleGoal: s.peopleGoal as number,
     goldGoal: s.goldGoal as number,
+    ...(BOT_LEVELS.includes(s.bot as BotLevel) ? { bot: s.bot as BotLevel } : {}),
   };
 }
 
@@ -276,6 +379,7 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
         ? { t: 'build', type: m.type as BuildingType, x: m.x, y: m.y }
         : undefined;
     case 'upgrade':
+      return isInt(m.id) ? { t: 'upgrade', id: m.id, ...(m.free === true ? { free: true } : {}) } : undefined;
     case 'toggle':
     case 'demolish':
     case 'priority':
@@ -283,6 +387,10 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     case 'autoPlant':
     case 'digDeeper':
       return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
+    case 'newsRead':
+      return isInt(m.upTo) ? { t: 'newsRead', upTo: m.upTo } : undefined;
+    case 'newsMute':
+      return MUTABLE_NEWS.includes(m.kind as NewsKind) && typeof m.muted === 'boolean' ? { t: 'newsMute', kind: m.kind as NewsKind, muted: m.muted } : undefined;
     case 'reforest':
       return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;
     case 'setReserve':
@@ -299,6 +407,14 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
       return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0
         && Math.abs(m.amount) <= MAX_AMOUNT
         ? { t: 'trade', resource: m.resource, amount: m.amount, ...(m.route === 'harbor' || m.route === 'caravan' ? { route: m.route } : {}) }
+        : undefined;
+    case 'questAccept':
+    case 'questDecline':
+    case 'questDeliver':
+      return isInt(m.id) ? { t: m.t, id: m.id } : undefined;
+    case 'villageTrade':
+      return isKey<Resource>(m.resource, TRADE_GOODS as Record<Resource, unknown>) && isInt(m.amount) && m.amount !== 0 && Math.abs(m.amount) <= MAX_AMOUNT
+        ? { t: 'villageTrade', resource: m.resource, amount: m.amount }
         : undefined;
     case 'autoSell': {
       const rules = parseAutoSell(m.rules);

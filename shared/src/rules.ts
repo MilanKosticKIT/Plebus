@@ -197,7 +197,7 @@ export function upgradeSavedWorld(world: World): World {
   return world;
 }
 
-function logTrade(world: World, player: Player, resource: Resource, amount: number, money: number, auto: boolean): void {
+export function logTrade(world: World, player: Player, resource: Resource, amount: number, money: number, auto: boolean): void {
   player.trades.push({ time: world.time, resource, amount, money, auto });
   if (player.trades.length > TRADE_LOG_SIZE) player.trades.splice(0, player.trades.length - TRADE_LOG_SIZE);
 }
@@ -609,16 +609,22 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
   return OK;
 }
 
-export function upgrade(world: World, playerId: string, buildingId: number): Result {
+/** `free`: the village's master builder does it (#24), once, at full reputation. */
+export function upgrade(world: World, playerId: string, buildingId: number, free = false): Result {
   const player = findPlayer(world, playerId);
   if (!player) return fail('Unknown player');
   const building = findOwnBuilding(world, playerId, buildingId);
   if ('ok' in building) return building;
   const lock = upgradeLock(player, building);
   if (lock) return fail(lock);
-  const cost = costFor(building.type, building.level + 1);
-  if (!canAfford(player, cost)) return fail('Not enough resources');
-  pay(player, cost);
+  if (free) {
+    if (player.masterBuilder !== 'ready') return fail('The master builder is not with you');
+    player.masterBuilder = 'used';
+  } else {
+    const cost = costFor(building.type, building.level + 1);
+    if (!canAfford(player, cost)) return fail('Not enough resources');
+    pay(player, cost);
+  }
   building.level++;
   if (building.type === 'library') player.libraryLevel = Math.max(player.libraryLevel, building.level);
   return OK;

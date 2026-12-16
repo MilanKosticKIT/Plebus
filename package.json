@@ -10,7 +10,7 @@
   "scripts": {
     "dev:server": "node --watch --disable-warning=ExperimentalWarning server/src/main.ts",
     "dev:client": "vite",
-    "build": "vite build && node --disable-warning=ExperimentalWarning manual/build.ts",
+    "build": "vite build && node --disable-warning=ExperimentalWarning manual/build.ts && node --disable-warning=ExperimentalWarning ci/manual-tests.ts",
     "start": "node --disable-warning=ExperimentalWarning server/src/main.ts",
     "test": "vitest run",
     "test:balance": "BALANCE=1 vitest run",

@@ -282,6 +282,28 @@ export interface Player {
   libraryLevel: number;
   /** The server admin removed the player (#50): no session any more; the buildings stay. */
   kicked?: boolean;
+  /** A computer opponent (#19): its level. People have none. */
+  bot?: BotLevel;
+  /** What the computer opponent did or saves up for last (nerd mode). */
+  botPlan?: string;
+  /** Standing with the NPC village, 0 to 100 (#24): better prices and quests. */
+  reputation?: number;
+  /** The village's trader, visiting the player's trade post (#24). */
+  villageTrader?: Trader;
+  /** The village's quests for this player (#25): offered and accepted ones. */
+  quests?: Quest[];
+  /** Game time of the village's next quest offer. */
+  nextQuestAt?: number;
+  /** Full reputation sends the master builder once: one upgrade for free (#24). */
+  masterBuilder?: 'ready' | 'used';
+  /** The news center (#22): the latest messages, newest last. People only. */
+  news?: NewsItem[];
+  /** The highest news id the player has seen. */
+  newsRead?: number;
+  /** Kinds of news the player switched off (warnings, trader, milestones). */
+  newsMuted?: NewsKind[];
+  /** What the news center already told, so each thing comes once (server side). */
+  newsMemo?: NewsMemo;
   /** Set once the player first had enough residents for a library. */
   libraryOpen: boolean;
   /** Goods the harbor sells by itself when the trader arrives, in this order. */
@@ -312,7 +334,66 @@ export interface GameSettings {
   peopleGoal: number;
   /** Money needed to win; 0 = no gold goal. Both 0 is an endless game. */
   goldGoal: number;
+  /** A computer opponent and how strong it is (#19); none without. */
+  bot?: BotLevel;
 }
+
+/** The NPC village (#24): real buildings owned by VILLAGE_ID, an area nobody else builds in. */
+export interface Village {
+  name: string;
+  /** Centre of its area, in cell units. */
+  x: number;
+  y: number;
+}
+
+/** A quest of the NPC village (#25): deliver goods in time for money and reputation. */
+export interface Quest {
+  id: number;
+  /** deliver: goods it wants; emergency: food it lacks, quick and for much reputation. */
+  kind: 'deliver' | 'emergency';
+  state: 'offered' | 'active';
+  resource: Resource;
+  amount: number;
+  delivered: number;
+  /** Game time the offer lapses (offered) or the delivery is due (active). */
+  until: number;
+  /** Time to deliver once accepted. */
+  durationMs: number;
+  money: number;
+  reputation: number;
+  /** The news center's message with the offer, taken out once it is answered. */
+  newsId?: number;
+}
+
+/** Kinds of messages in the news center (#22); offers and quests cannot be switched off. */
+export type NewsKind = 'warning' | 'trader' | 'milestone' | 'offer' | 'quest';
+
+export interface NewsItem {
+  id: number;
+  /** Game time it came in. */
+  time: number;
+  kind: NewsKind;
+  text: string;
+  /** Where "Show" goes: a building's or cell's position. */
+  at?: { x: number; y: number };
+  /** Offers and quests: game time they lapse. */
+  expiresAt?: number;
+}
+
+export interface NewsMemo {
+  nextId: number;
+  /** Warnings shown and still true; they come again only after things got better. */
+  active: string[];
+  /** Since when a warning's condition holds (game time), before its delay has passed. */
+  since: Record<string, number>;
+  /** Milestones told already. */
+  reached: string[];
+  /** Whether each trader (and the village's, key `village`) was docked at the last look. */
+  docked: Partial<Record<TradeRoute | 'village', boolean>>;
+}
+
+/** How strong a computer opponent plays (#19). */
+export type BotLevel = 'easy' | 'medium' | 'hard';
 
 /** The first player who reached a goal. The game goes on afterwards. */
 export interface Winner {
@@ -342,6 +423,8 @@ export interface World {
   forest: Record<number, ForestCell>;
   /** Ore veins (#31): cell → iron left; an empty vein stays with 0. */
   ore?: Record<number, number>;
+  /** The NPC village (#24): where it stands; null when the map had no room for it. */
+  village?: Village | null;
   /** Deep mining (#61): how often each ore vein was dug deeper; veins never dug have no entry. */
   oreDigs?: Record<number, number>;
   /** Time since buildings last cost upkeep. */

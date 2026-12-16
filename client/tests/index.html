@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plebus Tests</title>
+    <link rel="stylesheet" href="../admin/theme.css" />
+    <link rel="stylesheet" href="./tests.css" />
+  </head>
+  <body>
+    <header class="glass">
+      <strong>Plebus Tests</strong>
+      <nav class="glass">
+        <a href="#offen" class="active">Offen</a>
+        <a href="#erledigt">Erledigt</a>
+      </nav>
+    </header>
+    <main>
+      <p id="problem" class="error" hidden></p>
+      <p class="muted small" id="note">Wird geladen …</p>
+      <div class="progress"><div id="bar"></div></div>
+      <section data-tab="offen">
+        <div id="open"></div>
+      </section>
+      <section data-tab="erledigt" hidden>
+        <div id="done"></div>
+      </section>
+    </main>
+    <script type="module" src="./tests.ts"></script>
+  </body>
+</html>

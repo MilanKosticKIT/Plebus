@@ -510,6 +510,7 @@ export type PanelAction =
   | 'fullCut'
   | 'autoPlant'
   | 'digDeeper'
+  | 'upgradeFree'
   | 'plant'
   | 'reserves'
   | 'help';
@@ -688,6 +689,11 @@ export function renderPanel(
           ? `<button class="action" data-action="upgrade" disabled>🔒 ${lock}</button>`
           : `<button class="action" data-action="upgrade" ${canAfford(cost, me.stock) ? '' : 'disabled'}>
              Upgrade <span class="cost">${costHtml(cost, me.stock)}</span></button>`;
+    // Full reputation with the village (#24): its master builder upgrades once for free.
+    const free =
+      me.masterBuilder === 'ready' && !lock && b.level < maxLevel(b.type)
+        ? `<button class="action primary-action" data-action="upgradeFree">Upgrade free <span class="cost">master builder</span></button>`
+        : '';
     const pause = isProducer(b)
       ? `<button class="action" data-action="toggle">${b.paused ? 'Resume' : 'Pause'} <span class="cost key-hint">P</span></button>`
       : '';
@@ -721,7 +727,7 @@ export function renderPanel(
           : b.type === 'warehouse'
             ? `<button class="action" data-action="reserves">Reserves per good</button>`
             : '');
-    actions = `<div class="actions">${upgrade}${extra}<button class="action danger" data-action="demolish">${confirmDemolish ? `${TOUCH ? 'Tap' : 'Click'} again to demolish` : 'Demolish'}</button></div>`;
+    actions = `<div class="actions">${upgrade}${free}${extra}<button class="action danger" data-action="demolish">${confirmDemolish ? `${TOUCH ? 'Tap' : 'Click'} again to demolish` : 'Demolish'}</button></div>`;
   }
   const html = `
     <h2>${BUILDING_NAMES[b.type]} · Level ${b.level}/${maxLevel(b.type)}<button type="button" class="help-link" data-action="help" title="${BUILDING_NAMES[b.type]} in the encyclopedia" aria-label="${BUILDING_NAMES[b.type]} in the encyclopedia">?</button></h2>
