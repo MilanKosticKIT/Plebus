@@ -14,6 +14,8 @@ sim-report/
 
 # Native app (apple/): generated Xcode project, local signing, build output
 apple/*.xcodeproj
+apple/Plebus/Info.plist
+apple/PlebusKit/.swiftpm/
 apple/Config/Local.xcconfig
 apple/PlebusKit/.build
 apple/build/

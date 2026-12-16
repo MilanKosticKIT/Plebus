@@ -61,6 +61,7 @@ targets:
       base:
         TEST_TARGET_NAME: Plebus
         SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Plebus:
     build:

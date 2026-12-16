@@ -70,7 +70,7 @@ extension UIColor {
 @MainActor
 enum MapTextures {
     /// Pixels per point: zoom 3 on a 3× screen wants 9, 6 keeps them crisp enough and small.
-    static let detailScale: CGFloat = 6
+    nonisolated static let detailScale: CGFloat = 6
 
     static func render(width: Double, height: Double, scale: CGFloat = detailScale, draw: (CGContext) -> Void) -> SKTexture {
         let format = UIGraphicsImageRendererFormat()

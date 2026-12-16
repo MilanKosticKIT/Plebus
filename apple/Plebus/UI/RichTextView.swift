@@ -36,7 +36,7 @@ enum RichText {
     static func text(_ rich: Rich, size: CGFloat = 15, color: Color = .plebusText, now: Double) -> Text {
         var out = Text(verbatim: "")
         for part in rich {
-            out = out + piece(part, size: size, color: color, now: now)
+            out = Text("\(out)\(piece(part, size: size, color: color, now: now))")
         }
         return out.font(.system(size: size)).foregroundColor(color)
     }

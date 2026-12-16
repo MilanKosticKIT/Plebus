@@ -54,7 +54,7 @@ struct ResearchBook: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(Array(book.stock.enumerated()), id: \.offset) { _, chip in
-                    (RichText.text([chip.icon], size: 14, now: 0) + Text(verbatim: " " + chip.amount))
+                    Text("\(RichText.text([chip.icon], size: 14, now: 0))\(Text(verbatim: " " + chip.amount))")
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)

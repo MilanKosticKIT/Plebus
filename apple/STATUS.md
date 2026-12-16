@@ -5,7 +5,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 
 | # | Ticket | Task | State |
 |---|---|---|---|
-| 01 | #77 | skeleton | [~] |
+| 01 | #77 | skeleton | [x] |
 | 02 | #78 | core (TypeScript) | [x] |
 | 03 | #79 | PlebusKit | [x] |
 | 04 | #80 | app glue | [~] |
@@ -26,6 +26,15 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 ## Notes per task
 
 ### 01 skeleton
+- 2026-12-16, first build on the Mac (Xcode 27.2, iOS Simulator SDK 27.2, iPhone 17 Pro Max
+  simulator with iOS 26.4.1): `xcodegen` + `xcodebuild build build-for-testing` succeed, app
+  and UI tests compile. The device only exists with iOS 26.4.1, so build with its id or
+  `-destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1'` (`OS:latest` finds none).
+  - Only error: `PlebusUITests` had no Info.plist → `GENERATE_INFOPLIST_FILE: YES` in project.yml.
+  - Warnings fixed: `Text + Text` (deprecated in iOS 26) → `Text("\(a)\(b)")` in RichTextView,
+    ResearchBook, StatsSheet; `MapTextures.detailScale` is `nonisolated` (default argument).
+  - Left: `UIRequiresFullScreen` is deprecated since iOS 26 (still works; see question below).
+  - `Plebus/Info.plist` (written by xcodegen from project.yml) and `PlebusKit/.swiftpm/` are ignored.
 - Folders, `project.yml`, xcconfigs, asset catalog (hand-written JSON), README, minimal app,
   `LaunchTests`. YAML and JSON validated. Not run through `xcodegen` (needs the Mac).
 - `PlebusKit/Package.swift` uses `swift-tools-version: 6.0` instead of 5.10: `.macOS(.v15)`
@@ -164,8 +173,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Art requests: `art/areas/apple-app.md` (icon, launch image, trophy) and listed in art/README.
 
 ## Not verified / needs the Mac
-- 01: `xcodegen` and the first app build.
-- 04–15: no Swift of the app target is compiled (no SwiftUI/UIKit/SpriteKit on Linux).
+- 04–15: the app target compiles (2026-12-16), but it has not been run in the simulator yet.
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
 ## Decisions by Milan (2026-12-16, answered in the local session)
@@ -178,4 +186,5 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   stay in Swift. Update view.ts ↔ PlebusKit View types, fixtures, `swift test`, and note it here.
 
 ## Questions for Milan
--
+- `UIRequiresFullScreen` is deprecated since iOS 26 and will be ignored later. Keep it for now,
+  or drop it and accept resizable windows (irrelevant on iPhone, matters on iPad)?

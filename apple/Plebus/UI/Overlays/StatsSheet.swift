@@ -31,7 +31,7 @@ struct StatsSheet: View {
                                 Text(verbatim: building.level)
                             } label: {
                                 Label {
-                                    Text(verbatim: building.count).bold() + Text(verbatim: " " + building.name)
+                                    Text("\(Text(verbatim: building.count).bold())\(Text(verbatim: " " + building.name))")
                                 } icon: {
                                     BuildingIconImage(building: building.type, level: 1, size: 28)
                                 }
@@ -104,10 +104,7 @@ struct StatsSheet: View {
 
     private var statusLine: some View {
         VStack(alignment: .leading, spacing: 6) {
-            RichText.text([.people], size: 17, now: 0)
-                + Text(verbatim: " ")
-                + Text(verbatim: String(stats.residents)).bold()
-                + Text(verbatim: " residents")
+            Text("\(RichText.text([.people], size: 17, now: 0))\(Text(verbatim: " "))\(Text(verbatim: String(stats.residents)).bold())\(Text(verbatim: " residents"))")
             ForEach(Array(stats.status.enumerated()), id: \.offset) { _, status in
                 Text(verbatim: status.text)
                     .font(.subheadline)
@@ -136,11 +133,7 @@ struct StatsSheet: View {
                             .minimumScaleFactor(0.8)
                     }
                     .gridColumnAlignment(.leading)
-                    Text(verbatim: row.stock)
-                        .foregroundColor(row.full ? .plebusBad : nil)
-                        + Text(verbatim: row.cap ?? "")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Text("\(Text(verbatim: row.stock).foregroundColor(row.full ? .plebusBad : nil))\(Text(verbatim: row.cap ?? "").font(.caption).foregroundColor(.secondary))")
                     // The browser does not colour made and used, only net.
                     Text(verbatim: row.made)
                     Text(verbatim: row.used)
