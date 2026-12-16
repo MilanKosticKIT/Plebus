@@ -296,6 +296,9 @@ the committed file differs — so it can never be stale.
 | 15 | #91 | icon, launch screen, haptics, art fallbacks + art requests | yes |
 | 16 | #92 | UI tests, screenshots, TestFlight prep | yes |
 | 17 | #93 | Mac as build machine (Milan + Claude, tonight) | — |
+| 18 | – | news count on the bell readable (bug, 2026-12-16) | yes |
+| 19 | – | the app on the Mac (Catalyst / Designed for iPad / macOS target) | yes |
+| 20 | – | the app on the iPad (size classes, Split View) | yes |
 
 The session without a Mac writes **01–03 completely and tested**, and **04–15 as source** that
 has not been compiled. Write the Swift for 04–15 plainly (no exotic APIs, no macros besides

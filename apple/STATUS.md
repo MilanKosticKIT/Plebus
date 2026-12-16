@@ -22,6 +22,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 15 | #91 | polish | [~] |
 | 16 | #92 | Mac tests | [~] |
 | 17 | #93 | Mac setup | [ ] |
+| 18 | – | news count readable on the bell | [ ] |
+| 19 | – | the app on the Mac | [ ] |
+| 20 | – | the app on the iPad | [ ] |
 
 ## Notes per task
 
