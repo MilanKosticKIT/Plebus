@@ -168,6 +168,14 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - 04–15: no Swift of the app target is compiled (no SwiftUI/UIKit/SpriteKit on Linux).
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
+## Decisions by Milan (2026-12-16, answered in the local session)
+- **iOS 26 only**, Liquid Glass without fallback — done in f85ee23. (`PlebusKit/Package.swift`
+  may stay at `.iOS(.v18)`: it has no UI; raise it only if something needs iOS 26 APIs.)
+- **Move the remaining static texts into the core** — TODO for the next session: every text the
+  app shows comes from a view model ("Connection lost, reconnecting…", " (you)", market
+  "keep"/"max"/"all", statistics " residents", "Encyclopedia", "Open in Safari", and any other
+  string literal in `apple/Plebus/UI`). Only Apple system labels (Cancel/Done in alerts) may
+  stay in Swift. Update view.ts ↔ PlebusKit View types, fixtures, `swift test`, and note it here.
+
 ## Questions for Milan
-- Should the remaining static texts ("Connection lost, reconnecting…", " (you)", market
-  "keep"/"max") move into the core's view models?
+-
