@@ -74,11 +74,12 @@ let world: World;
 let h: Harness;
 let me: Player;
 
+// The bot plays 120 game minutes first: a few seconds here, up to ~15 s on a busy CI runner.
 beforeAll(() => {
   world = midGame(120);
   h = new Harness().playAs(world, 'bot');
   me = h.core.me()!;
-});
+}, 60_000);
 
 describe('panel = ui.ts renderPanel', () => {
   it('rows and buttons of every own building type match the browser', () => {
