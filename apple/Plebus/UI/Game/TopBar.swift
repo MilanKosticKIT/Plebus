@@ -23,6 +23,7 @@ struct TopBar: View {
                         .padding(.vertical, 4)
                     }
                     SpeedControl(model: model, speed: top.speed)
+                    newsButton
                     statsButton
                     menuButton
                 }
@@ -35,6 +36,7 @@ struct TopBar: View {
                             .frame(maxWidth: 150, alignment: .leading)
                         Spacer(minLength: 0)
                         SpeedControl(model: model, speed: top.speed)
+                        newsButton
                         statsButton
                         menuButton
                     }
@@ -105,6 +107,25 @@ struct TopBar: View {
             .accessibilityLabel(Text(player.label.plainText()))
             .accessibilityIdentifier(player.id)
         }
+    }
+
+    private var newsButton: some View {
+        // ART-FALLBACK: SF Symbol bell for the browser's 🔔 news button (#22).
+        circleButton(top.news, symbol: "bell.fill")
+            .overlay(alignment: .topTrailing) {
+                if let count = top.newsCount {
+                    Text(verbatim: count)
+                        .font(.system(size: 10, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .background(Capsule().fill(Color.plebusBad))
+                        .offset(x: 4, y: -4)
+                        .allowsHitTesting(false)
+                }
+            }
+            .accessibilityValue(Text(verbatim: top.newsCount ?? ""))
     }
 
     private var statsButton: some View {

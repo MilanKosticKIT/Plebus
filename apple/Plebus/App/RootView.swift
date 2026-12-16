@@ -50,7 +50,7 @@ struct RootView: View {
     // MARK: - Sheets
 
     enum Sheet: String, Identifiable {
-        case menu, stats, research, market, help, victory
+        case menu, stats, news, research, market, help, victory
         var id: String { rawValue }
     }
 
@@ -60,6 +60,7 @@ struct RootView: View {
         switch view.overlay {
         case .menu: return view.menu == nil ? nil : .menu
         case .stats: return view.stats == nil ? nil : .stats
+        case .news: return view.news == nil ? nil : .news
         case .research: return view.research == nil ? nil : .research
         case .market: return view.market == nil ? nil : .market
         case .victory: return view.victory == nil ? nil : .victory
@@ -74,6 +75,7 @@ struct RootView: View {
         switch sheet {
         case .menu: return view.menu?.close.action
         case .stats: return view.stats?.close.action
+        case .news: return view.news?.close.action
         case .research: return view.research?.close.action
         case .market: return view.market?.close.action
         case .help: return view.help?.close.action
@@ -102,6 +104,8 @@ struct RootView: View {
                 if let menu = view.menu { PauseMenuSheet(model: model, menu: menu) }
             case .stats:
                 if let stats = view.stats { StatsSheet(model: model, stats: stats) }
+            case .news:
+                if let news = view.news { NewsSheet(model: model, news: news) }
             case .research:
                 if let research = view.research { ResearchBook(model: model, book: research) }
             case .market:

@@ -48,7 +48,7 @@ export interface Toast {
 }
 
 export type Screen = 'main' | 'newgame' | 'load' | 'login' | 'game';
-export type Overlay = 'menu' | 'stats' | 'research' | 'market' | 'help' | 'victory';
+export type Overlay = 'menu' | 'stats' | 'news' | 'research' | 'market' | 'help' | 'victory';
 
 export interface AppView {
   screen: Screen;
@@ -71,6 +71,8 @@ export interface AppView {
   stats: StatsView | null;
   research: ResearchView | null;
   market: MarketView | null;
+  /** The news center (#22) with the village's quests (#25). */
+  news: NewsView | null;
   /** The encyclopedia page to show (absolute URL); kept while closed so the page survives. */
   help: { url: string; open: boolean; close: Button; title: string; external: string } | null;
   victory: VictoryView | null;
@@ -216,6 +218,9 @@ export interface TopBarView {
     /** `title` is the accessibility label, "Speed 2×". */
     options: { label: string; title: string; active: boolean; action: CoreEvent }[];
   };
+  /** The news center's bell (#22) and its unread count ("3", "9+"), null without unread news. */
+  news: Button;
+  newsCount: string | null;
   stats: Button;
   menu: Button;
 }
@@ -416,6 +421,75 @@ export interface MarketView {
   close: Button;
   /** market.ts static HTML: titles of stock and offer, auto-sell labels and the max placeholder. */
   labels: { have: string; offer: string; keep: string; max: string; all: string };
+  /** The NPC village's trader (#24), village-market.ts; null on maps without a village. */
+  village: VillageMarketView | null;
+}
+
+/** village-market.ts renderVillageMarket. */
+export interface VillageMarketView {
+  /** "🏘️ Trader of Lindenau". */
+  title: string;
+  /** Where the village's trader is: "Arrives in 42 s", "Here, leaves in …". */
+  status: Rich;
+  /** "❤️ Reputation 12 / 100 · prices 2 % better", and the master builder. */
+  reputation: Rich;
+  /** Reputation for the bar, 0…1. */
+  reputationFraction: number;
+  /** What the village needs (sell) and its fish and bread (buy). */
+  goods: VillageGood[];
+}
+
+export interface VillageGood {
+  resource: Resource;
+  name: string;
+  side: 'buy' | 'sell';
+  /** "12/60". */
+  have: string;
+  /** "needed", "15 left" or "–". */
+  note: string;
+  /** "Sell 9 [money]". */
+  price: Rich;
+  buttons: Button[];
+}
+
+/** news.ts renderNews and renderQuests. */
+export interface NewsView {
+  title: string;
+  /** The village's quests: offers to take or turn down, accepted ones with Deliver. */
+  quests: QuestCard[];
+  /** Newest first; quest offers stand in `quests` instead. */
+  items: NewsEntry[];
+  /** Shown when there is nothing at all. */
+  empty: string | null;
+  /** The kinds that can be switched off. */
+  kinds: { kind: string; label: Rich; on: boolean; action: CoreEvent }[];
+  hint: string;
+  close: Button;
+}
+
+export interface NewsEntry {
+  id: number;
+  kind: string;
+  /** The kind's icon (emoji until the painted atlas exists, ui-icons.ts). */
+  icon: string;
+  text: string;
+  /** "5 min ago · lapses in 3 min". */
+  small: string;
+  /** New since the list was opened. */
+  unread: boolean;
+  /** Centre the map on the place and select what stands there. */
+  show: Button | null;
+}
+
+export interface QuestCard {
+  id: number;
+  icon: string;
+  text: Rich;
+  small: Rich;
+  /** Delivered share of an accepted quest, 0…1; null for an offer. */
+  progress: number | null;
+  /** Accept and No for an offer, Deliver for an accepted quest. */
+  buttons: Button[];
 }
 
 export interface VictoryView {

@@ -210,6 +210,48 @@
             }
           }
         ]
+      },
+      {
+        "key": "bot",
+        "label": "Computer opponent",
+        "options": [
+          {
+            "label": "None",
+            "small": null,
+            "selected": true,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:bot:none"
+            }
+          },
+          {
+            "label": "Easy",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:bot:easy"
+            }
+          },
+          {
+            "label": "Medium",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:bot:medium"
+            }
+          },
+          {
+            "label": "Hard",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:bot:hard"
+            }
+          }
+        ]
       }
     ],
     "seedLabel": "Seed",
@@ -228,7 +270,7 @@
       },
       "tone": "action"
     },
-    "hint": "Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. The same seed, type and size always give the same map.",
+    "hint": "Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. A computer opponent races you to the goals by the same rules; the game stands still while no person plays in it. The same seed, type and size always give the same map.",
     "preview": {
       "width": 128,
       "height": 80,
@@ -280,6 +322,7 @@
   "stats": null,
   "research": null,
   "market": null,
+  "news": null,
   "help": null,
   "victory": null
 }

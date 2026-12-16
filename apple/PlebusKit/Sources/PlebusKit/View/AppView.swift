@@ -5,7 +5,7 @@ public enum Screen: String, TolerantEnum {
 }
 
 public enum Overlay: String, TolerantEnum {
-    case menu, stats, research, market, help, victory, unknown
+    case menu, stats, news, research, market, help, victory, unknown
 }
 
 /// Everything the UI shows, from `CoreBridge.view(now:)` (view.ts `AppView`).
@@ -29,6 +29,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let stats: StatsView?
     public let research: ResearchView?
     public let market: MarketView?
+    /// The news center (#22) with the village's quests (#25).
+    public let news: NewsView?
     /// The encyclopedia page; kept while closed so the page survives.
     public let help: HelpView?
     public let victory: VictoryView?

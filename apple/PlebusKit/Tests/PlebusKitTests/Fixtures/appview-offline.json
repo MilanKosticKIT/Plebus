@@ -305,6 +305,20 @@
           }
         ]
       },
+      "news": {
+        "id": "top.news",
+        "label": [
+          {
+            "text": "News"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "top.news"
+        }
+      },
+      "newsCount": null,
       "stats": {
         "id": "top.stats",
         "label": [
@@ -962,6 +976,7 @@
   "stats": null,
   "research": null,
   "market": null,
+  "news": null,
   "help": {
     "url": "https://plebus.milan-kostic.ch/manual/building-caravan.html",
     "open": false,

@@ -43,7 +43,7 @@ export function midGame(minutes = 45): World {
 }
 
 export function mapMessage(world: World, gameId = GAME_ID): ServerMessage {
-  return { t: 'map', gameId, settings: world.settings, width: world.width, height: world.height, tiles: world.tiles.map((t) => TERRAIN_CODES[t]).join('') };
+  return { t: 'map', gameId, settings: world.settings, width: world.width, height: world.height, tiles: world.tiles.map((t) => TERRAIN_CODES[t]).join(''), village: world.village };
 }
 
 export function stateMessage(world: World, host?: string): ServerMessage {

@@ -42,6 +42,9 @@ public struct TopBarView: Codable, Equatable, Sendable {
     public let people: Chip
     public let players: [CoreButton]
     public let speed: SpeedView
+    /// The news center's bell (#22) and its unread count ("3", "9+"), nil without unread news.
+    public let news: CoreButton
+    public let newsCount: String?
     public let stats: CoreButton
     public let menu: CoreButton
 }

@@ -91,11 +91,31 @@ describe('fixtures for PlebusKit', () => {
     h.tap('panel.research');
     write('appview-research', h.view());
     h.tap('research.close');
+    // 2.0: the NPC village's trader (#24), the news center (#22) and a quest (#25).
+    const me = h.core.me()!;
+    h.core.world.village = { name: 'Lindenau', x: 10, y: 10 };
+    me.reputation = 40;
+    me.masterBuilder = 'ready';
+    me.villageTrader = { docked: true, timerMs: 42_000, stock: { fish: 15, bread: 3 }, budget: 120 };
     const post = world.buildings.find((b) => b.type === 'caravan' || b.type === 'harbor')!;
     h.ev({ e: 'tapCell', x: post.x, y: post.y });
     h.tap('panel.market');
     write('appview-market', h.view());
     h.tap('market.close');
+    const t = h.core.world.time;
+    me.news = [
+      { id: 1, time: t - 5 * 60_000, kind: 'warning', text: 'Houses go hungry', at: { x: post.x, y: post.y } },
+      { id: 2, time: t, kind: 'trader', text: 'The trader is here' },
+    ];
+    me.newsRead = 1;
+    me.quests = [
+      { id: 7, kind: 'deliver', state: 'offered', resource: 'boards', amount: 20, delivered: 0, until: t + 4 * 60_000, durationMs: 15 * 60_000, money: 300, reputation: 10 },
+      { id: 8, kind: 'emergency', state: 'active', resource: 'fish', amount: 30, delivered: 12, until: t + 9 * 60_000, durationMs: 10 * 60_000, money: 200, reputation: 25 },
+    ];
+    h.tap('top.news');
+    write('appview-news', h.view());
+    h.tap('news.close');
+    me.masterBuilder = undefined;
     h.tap('panel.help');
     write('appview-help', h.view());
     h.tap('help.close');

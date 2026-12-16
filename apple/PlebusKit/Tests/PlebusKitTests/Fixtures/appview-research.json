@@ -305,6 +305,20 @@
           }
         ]
       },
+      "news": {
+        "id": "top.news",
+        "label": [
+          {
+            "text": "News"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "top.news"
+        }
+      },
+      "newsCount": null,
       "stats": {
         "id": "top.stats",
         "label": [
@@ -1611,6 +1625,7 @@
     }
   },
   "market": null,
+  "news": null,
   "help": null,
   "victory": null
 }

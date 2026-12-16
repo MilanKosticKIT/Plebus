@@ -28,6 +28,11 @@ struct MarketSheet: View {
                     MarketGoodSection(model: model, good: good, labels: market.labels)
                 }
 
+                // index.html #village-market: after the goods, before the log (#24).
+                if let village = market.village {
+                    VillageMarketSection(model: model, village: village)
+                }
+
                 Section {
                     if let totals = market.totals {
                         RichTextView(rich: totals, size: 13, color: .plebusMuted)
@@ -157,5 +162,48 @@ private struct MarketGoodSection: View {
                 .font(.caption)
                 .foregroundStyle(Color(hex: 0xfcd34d))
         }
+    }
+}
+
+/// The NPC village's trader (village-market.ts `renderVillageMarket`, #24): where the trader is,
+/// reputation with its bar and the master builder, then one row per good it needs or sells.
+private struct VillageMarketSection: View {
+    let model: AppModel
+    let village: VillageMarketView
+
+    var body: some View {
+        Section {
+            RichTextView(rich: village.status, color: .plebusMuted)
+            VStack(alignment: .leading, spacing: 6) {
+                RichTextView(rich: village.reputation, size: 14)
+                ProgressView(value: village.reputationFraction)
+                    .tint(.plebusBad)
+            }
+            ForEach(village.goods) { good in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        RichText.text([.good(good.resource)], size: 17, now: 0)
+                        Text(verbatim: good.name)
+                        Spacer()
+                        Text(verbatim: good.have)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        RichTextView(rich: good.price, size: 15)
+                        Text(verbatim: good.note)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 4)
+                        ForEach(good.buttons) { button in
+                            SmallCoreButton(model: model, button: button)
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text(verbatim: village.title)
+        }
+        .accessibilityIdentifier("village-market")
     }
 }

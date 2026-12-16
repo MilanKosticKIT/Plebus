@@ -9,6 +9,7 @@ import {
   terrainAt,
   usesMeadow,
   woodAt,
+  isVillage,
 } from '../../../shared/src/index.ts';
 import type { ClientCore } from './core.ts';
 import { forecastText, marketText, meadowText, warehouseText } from './buildbar.ts';
@@ -71,5 +72,6 @@ export function tipView(c: ClientCore): GameHud['tip'] {
   const b = buildingAt(world, x, y);
   const owner = b && world.players.find((p) => p.id === b.owner);
   if (b && owner) return show(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`);
+  if (b && isVillage(b)) return show(`${BUILDING_NAMES[b.type]} · village of ${world.village?.name ?? ''}`);
   return show(cellTip(c, x, y));
 }

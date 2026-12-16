@@ -120,6 +120,9 @@ export class NerdModel {
       { title: 'Game', rows: gameRows(world, player) },
     ];
     if (player) sections.push(this.economySection(world, player));
+    // nerd.ts botRows: what each computer opponent did or saves up for last (#19).
+    const bots = world.players.filter((p) => p.bot);
+    if (bots.length) sections.push({ title: 'Computer opponent', rows: bots.map((p) => ({ label: p.name, value: p.botPlan ?? 'thinking', tone: null })) });
     sections.push({ title: 'Under the finger', rows: hoverRows(world, c.hoverCell) });
     const b = c.selected();
     if (b) sections.push({ title: `Selected #${b.id}`, rows: selectedRaw(b) });

@@ -1,8 +1,14 @@
 // The market of the harbor or caravan post: client/src/market.ts (postToShow, renderMarket,
 // logHtml, rulesFrom) as a view model.
 import {
+  REPUTATION_MAX,
+  REPUTATION_PRICE_BONUS,
   RESOURCES,
   RESOURCE_NAMES,
+  VILLAGE_SELLS,
+  reputationOf,
+  villageNeeds,
+  villagePrice,
   TRADE_GOODS,
   TRADE_ROUTES,
   caravanTradesLike,
@@ -19,9 +25,10 @@ import {
   type TradeRoute,
 } from '../../../shared/src/index.ts';
 import { ago } from '../../../client/src/ago.ts';
+import { uiEmoji } from '../../../client/src/ui-icons.ts';
 import type { ClientCore } from './core.ts';
 import { bold, good, makeButton, rich, text } from './rich.ts';
-import type { Button, MarketGood, MarketView, Part, Rich } from './view.ts';
+import type { Button, MarketGood, MarketView, Part, Rich, VillageGood, VillageMarketView } from './view.ts';
 
 const TRADED = RESOURCES.filter((r) => TRADE_GOODS[r]);
 const STEPS = [1, 10];
@@ -71,6 +78,7 @@ export function marketView(c: ClientCore): MarketView | null {
     hint: 'Prices are fixed; selling pays less than buying. Auto-sell runs whenever a trader arrives, from #1 down, keeps the amount you set and sells at most “max” per visit. Changes apply from the next visit.',
     close: makeButton('market.close', 'Back to the game', true, 'primary'),
     labels: { have: 'Your stock', offer: 'The trader still sells', keep: 'keep', max: 'max', all: 'all' },
+    village: villageMarket(c, player, capacity),
   };
   if (!route || !post) {
     return { ...base, title: 'Market', status: rich('Build a harbor market or a caravan post to trade.'), routes: [], goods: [] };
@@ -135,6 +143,54 @@ export function marketView(c: ClientCore): MarketView | null {
     return row;
   });
   return { ...base, title: `${POST_NAMES[route]} · Level ${post.level}`, status, routes, goods };
+}
+
+/** village-market.ts renderVillageMarket: the NPC village's trader (#24) at the own trade post. */
+function villageMarket(c: ClientCore, player: Player, capacity: number): VillageMarketView | null {
+  const { world } = c;
+  if (!world.village) return null;
+  const trader = player.villageTrader;
+  const rep = reputationOf(player);
+  const bonus = Math.round(REPUTATION_PRICE_BONUS * 100 * (Math.min(rep, REPUTATION_MAX) / REPUTATION_MAX));
+  const builder =
+    player.masterBuilder === 'ready'
+      ? [text(' · '), text(`${uiEmoji('masterBuilder')} master builder ready: “Upgrade free” in a building’s panel`, 'good')]
+      : player.masterBuilder === 'used'
+        ? [text(' · master builder came')]
+        : [];
+  const status: Rich = !trader
+    ? rich('Comes to your trade post once you have one.')
+    : trader.docked
+      ? rich(text('Here', 'good'), ', leaves in ', countdown(c, trader.timerMs), ' s · buys for ', bold(String(trader.budget)), ' ', good('money'), ' more')
+      : rich('Arrives in ', countdown(c, trader.timerMs), ' s');
+  const docked = trader?.docked === true;
+  const row = (r: Resource, side: 'buy' | 'sell', price: number, enabled: (n: number) => boolean, note: string): VillageGood => ({
+    resource: r,
+    name: RESOURCE_NAMES[r],
+    side,
+    have: `${Math.floor(player.stock[r])}/${capacity}`,
+    note,
+    price: rich(`${side === 'buy' ? 'Buy' : 'Sell'} ${price}`, good('money')),
+    buttons: STEPS.map((n) => makeButton(`market.village:${r}:${side === 'buy' ? n : -n}`, `${side === 'buy' ? '+' : '−'}${n}`, enabled(n), 'action')),
+  });
+  const goods = [
+    ...villageNeeds(world).map((r) => {
+      const price = villagePrice(r, 'sell', rep);
+      return row(r, 'sell', price, (n) => docked && player.stock[r] >= n && n * price <= trader!.budget, 'needed');
+    }),
+    ...VILLAGE_SELLS.map((r) => {
+      const price = villagePrice(r, 'buy', rep);
+      const left = docked ? (trader!.stock[r] ?? 0) : 0;
+      return row(r, 'buy', price, (n) => docked && n <= left && player.stock.money >= n * price && player.stock[r] + n <= capacity, docked ? `${left} left` : '–');
+    }),
+  ];
+  return {
+    title: `${uiEmoji('village')} Trader of ${world.village.name}`,
+    status,
+    reputation: rich(`${uiEmoji('reputation')} Reputation `, bold(String(Math.floor(rep))), ` / ${REPUTATION_MAX}${bonus ? ` · prices ${bonus} % better` : ''}`, builder),
+    reputationFraction: Math.min(1, rep / 100),
+    goods,
+  };
 }
 
 const clamp = (v: string) => Math.max(0, Math.min(10_000, Math.floor(Number(v) || 0)));

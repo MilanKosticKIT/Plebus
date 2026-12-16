@@ -21,6 +21,8 @@ import {
   type Building,
   type Player,
   type Terrain,
+  VILLAGE_COLOR,
+  VILLAGE_ID,
 } from '../../../shared/src/index.ts';
 import { buildingCell } from '../../../client/src/atlas.ts';
 import { ATLAS_ANIMALS, SEASONS, PLANT_ROWS, SPECIES, scatterPatches, wildLayout, type PatchKind } from '../../../client/src/fields-layout.ts';
@@ -169,7 +171,7 @@ export class SceneModel {
   }
 
   private building(b: Building): SceneBuilding {
-    const color = this.player(b.owner)?.color ?? '#888888';
+    const color = this.player(b.owner)?.color ?? (b.owner === VILLAGE_ID ? VILLAGE_COLOR : '#888888');
     const cell = buildingCell(b.type, b.level);
     const view: SceneBuilding = {
       id: b.id,
@@ -185,7 +187,8 @@ export class SceneModel {
       trader: null,
       berth: null,
     };
-    if (b.type === 'warehouse' || b.type === 'library') return view;
+    // The NPC village (#24) stands still: no progress bars.
+    if (b.type === 'warehouse' || b.type === 'library' || b.owner === VILLAGE_ID) return view;
     if (b.type === 'house') {
       view.bar = {
         a: b.timerMs / HOUSE_INTERVAL_MS,
@@ -309,7 +312,7 @@ export class SceneModel {
     this.territoryShapes = [...areas].map(([id, cells]) => {
       const loops = contours(cells, this.width).map((loop) => calm(loop).map(([x, y]) => [round(x), round(y)] as [number, number]));
       return {
-        color: world.players.find((p) => p.id === id)?.color ?? '#ffffff',
+        color: id === VILLAGE_ID ? VILLAGE_COLOR : (world.players.find((p) => p.id === id)?.color ?? '#ffffff'),
         own: id === myId,
         loops,
         outer: loops.map((l) => signedArea(l) > 0),

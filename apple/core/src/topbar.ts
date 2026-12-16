@@ -15,6 +15,7 @@ import {
 } from '../../../shared/src/index.ts';
 import type { ClientCore } from './core.ts';
 import { button } from './events.ts';
+import { bellCount } from './news.ts';
 import { dot, formatAmount, good, makeButton, people, rich, text } from './rich.ts';
 import type { Chip, GameHud, TopBarView } from './view.ts';
 
@@ -98,6 +99,9 @@ export function topBarView(c: ClientCore): TopBarView | null {
       canPause: isHost,
       options: SPEEDS.map((s) => ({ label: `${s}×`, title: `Speed ${s}×`, active: s === world.speed, action: button(`top.speed:${s}`) })),
     },
+    // index.html #news-btn, between the speed and the statistics (#22).
+    news: makeButton('top.news', 'News'),
+    newsCount: bellCount(me),
     stats: makeButton('top.stats', 'Statistics'),
     menu: makeButton('top.menu', 'Menu'),
   };

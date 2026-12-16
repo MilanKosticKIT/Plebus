@@ -15,6 +15,7 @@ import { marketView } from './market.ts';
 import { panelView } from './panel.ts';
 import { researchView } from './research.ts';
 import { dot, formatPlayTime, formatTimes, makeButton, rich } from './rich.ts';
+import { newsView } from './news.ts';
 import { statsView } from './stats.ts';
 import { tipView } from './tips.ts';
 import { pauseBannerView, topBarView } from './topbar.ts';
@@ -38,7 +39,8 @@ export function describeGoals(settings: GameSettings): string {
     settings.peopleGoal ? `${settings.peopleGoal} people` : '',
     settings.goldGoal ? `${settings.goldGoal.toLocaleString('en-US')} gold` : '',
   ].filter(Boolean);
-  return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
+  const opponent = settings.bot ? ` · ${settings.bot} computer opponent` : '';
+  return `${goals.length ? `goal ${goals.join(' or ')}` : 'endless'}${opponent}`;
 }
 
 export function describeGame(settings: GameSettings, players: { name: string; color: string }[]): Rich {
@@ -85,6 +87,8 @@ const SETTINGS: { key: keyof GameSettings; label: string; options: { value: stri
   },
   { key: 'peopleGoal', label: 'Victory: people', options: [{ value: '0', label: 'Off' }, { value: '500', label: '500' }, { value: '1000', label: '1000' }, { value: '1500', label: '1500' }] },
   { key: 'goldGoal', label: 'Victory: gold', options: [{ value: '0', label: 'Off' }, { value: '5000', label: '5k' }, { value: '35000', label: '35k' }, { value: '125000', label: '125k' }] },
+  // #19: index.html data-setting="bot"; "none" stands for no opponent (undefined).
+  { key: 'bot', label: 'Computer opponent', options: [{ value: 'none', label: 'None' }, { value: 'easy', label: 'Easy' }, { value: 'medium', label: 'Medium' }, { value: 'hard', label: 'Hard' }] },
 ];
 
 let previewCache: { key: string; tiles: string } = { key: '', tiles: '' };
@@ -104,7 +108,7 @@ function newGame(c: ClientCore): NewGameView {
     options: g.options.map((o) => ({
       label: o.label,
       small: o.small ?? null,
-      selected: o.value === String(s[g.key]),
+      selected: o.value === String(g.key === 'bot' ? (s.bot ?? 'none') : s[g.key]),
       action: button(`newgame.set:${g.key}:${o.value}`),
     })),
   }));
@@ -114,7 +118,7 @@ function newGame(c: ClientCore): NewGameView {
     seedLabel: 'Seed',
     seed: String(s.seed),
     randomSeed: makeButton('newgame.random', 'Random seed', true, 'action'),
-    hint: 'Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. The same seed, type and size always give the same map.',
+    hint: 'Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. A computer opponent races you to the goals by the same rules; the game stands still while no person plays in it. The same seed, type and size always give the same map.',
     preview: { width, height, tiles: previewCache.tiles, key },
     previewLabel: 'Map preview',
     colors: Object.fromEntries((Object.keys(COLORS) as Terrain[]).map((t) => [TERRAIN_CODES[t], cssColor(COLORS[t])])),
@@ -233,13 +237,17 @@ export function buildView(c: ClientCore, now: number): AppView {
   if (c.statsFor !== null && !stats && inGame) c.statsFor = null;
   const menu = inGame && c.menuOpen ? pauseMenu(c) : null;
   const victoryView = inGame ? victory(c) : null;
+  const news = inGame ? newsView(c) : null;
+  if (c.newsUnreadFrom !== null && !news && inGame) c.newsUnreadFrom = null;
   const overlay: AppView['overlay'] = c.helpOpen
     ? 'help'
     : menu
       ? 'menu'
       : stats
         ? 'stats'
-        : research
+        : news
+          ? 'news'
+          : research
           ? 'research'
           : market
             ? 'market'
@@ -263,6 +271,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     stats,
     research,
     market,
+    news,
     help: c.helpPage ? { url: `${c.manualBase}${c.helpPage}`, open: c.helpOpen, close: makeButton('help.close', 'Close encyclopedia'), title: 'Encyclopedia', external: 'Open in Safari' } : null,
     victory: victoryView,
   };

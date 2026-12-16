@@ -7,14 +7,16 @@
 //   load.open:<saveId> · load.back
 //   login.color:<#rrggbb> · login.continue:<token> · login.join · login.back
 //   top.group:<groupId> · top.player:<playerId> · top.me · top.pause · top.speed:<1|2|5>
-//   top.stats · top.menu
+//   top.news · top.stats · top.menu
 //   build.toggle · build.tab:<categoryId> · build.pick:<type> · placing.stop
 //   confirm.build · confirm.cancel · zoom.home · pause.resume
-//   panel.<upgrade|toggle|demolish|research|market|priority|fullCut|autoPlant|digDeeper|plant|reserves|help>
+//   panel.<upgrade|upgradeFree|toggle|demolish|research|market|priority|fullCut|autoPlant|digDeeper|plant|reserves|help>
 //   research.pick:<tech> · research.go · research.upgrade · research.close
 //   market.route:<route> · market.trade:<resource>:<amount> · market.auto:<resource> · market.up:<resource> · market.close
+//   market.village:<resource>:<amount>
+//   news.show:<x>,<y> · news.quest:<questAccept|questDecline|questDeliver>:<id> · news.mute:<kind> · news.close
 //   stats.player:<playerId> · stats.close
-//   menu.save · menu.help · menu.nerd · menu.load · menu.main · menu.end · menu.close
+//   menu.save · menu.help · menu.nerd · menu.fps:<30|60|120> · menu.load · menu.main · menu.end · menu.close
 //   help.close · victory.close
 export type InputField = 'name' | 'seed' | 'saveName' | 'reserve' | 'autoSellKeep' | 'autoSellMax';
 

@@ -2229,6 +2229,51 @@ var PlebusCoreBundle = (function(exports) {
 			unpaid
 		};
 	}
+	// shared/src/village-trade.ts
+	/** The village's needs change this often (game time). */
+	var VILLAGE_NEED_PERIOD_MS = 12e5;
+	/** Goods the village may need, two at a time. */
+	var VILLAGE_NEED_GOODS = [
+		"boards",
+		"nails",
+		"paper",
+		"tiles",
+		"glass",
+		"iron",
+		"windows"
+	];
+	/** What the village's trader sells. */
+	var VILLAGE_SELLS = ["fish", "bread"];
+	/** What it pays for a needed good, times the ordinary trader's price; what it asks for food. */
+	var VILLAGE_NEED_FACTOR = 1.6;
+	var VILLAGE_OFFER_FACTOR = .75;
+	/** Prices get up to this much better at full reputation. */
+	var REPUTATION_PRICE_BONUS = .2;
+	var reputationOf = (player) => player.reputation ?? 0;
+	/** The two goods the village needs now; the same for every player and game time period. */
+	function villageNeeds(world) {
+		const period = Math.floor(world.time / VILLAGE_NEED_PERIOD_MS);
+		const random = rng((world.settings.seed ^ 8262057) + period * 7919);
+		const pool = [...VILLAGE_NEED_GOODS];
+		return [pool.splice(Math.floor(random() * pool.length), 1)[0], pool[Math.floor(random() * pool.length)]];
+	}
+	/** What the village pays for a needed good (`sell`) or asks for its food (`buy`), with the player's reputation. */
+	function villagePrice(resource, side, reputation) {
+		const good = TRADE_GOODS[resource];
+		const bonus = REPUTATION_PRICE_BONUS * (Math.min(100, reputation) / 100);
+		if (side === "sell") return Math.round(good.sell * VILLAGE_NEED_FACTOR * (1 + bonus));
+		return Math.max(1, Math.round(good.buy * VILLAGE_OFFER_FACTOR * (1 - bonus)));
+	}
+	// shared/src/news.ts
+	/** Kinds a person may switch off; offers and quests always come. */
+	var MUTABLE_NEWS = [
+		"warning",
+		"trader",
+		"milestone"
+	];
+	// shared/src/village.ts
+	var VILLAGE_COLOR = "#c9b48a";
+	var isVillage = (b) => b.owner === VILLAGE_ID;
 	var ART_STAGES = 5;
 	/** The atlas images in client/src/assets and their grid of ATLAS_CELL pictures. */
 	var ATLASES = {
@@ -3062,6 +3107,21 @@ var PlebusCoreBundle = (function(exports) {
 		const h = Math.floor(min / 60);
 		return min % 60 ? `${h} h ${min % 60} min ago` : `${h} h ago`;
 	}
+	// client/src/ui-icons.ts
+	/** The atlas order (art/areas/ui.md) and the emoji fallback of each icon. */
+	var UI_ICONS = {
+		warning: "⚠️",
+		trader: "⛵",
+		milestone: "🏆",
+		offer: "🤝",
+		quest: "📜",
+		emergency: "🚨",
+		village: "🏘️",
+		reputation: "❤️",
+		masterBuilder: "🛠️"
+	};
+	/** Plain text (toasts): always the emoji. */
+	var uiEmoji = (name) => UI_ICONS[name];
 	// apple/core/src/market.ts
 	var TRADED = RESOURCES.filter((r) => TRADE_GOODS[r]);
 	var STEPS = [1, 10];
@@ -3121,7 +3181,8 @@ var PlebusCoreBundle = (function(exports) {
 				keep: "keep",
 				max: "max",
 				all: "all"
-			}
+			},
+			village: villageMarket(c, player, capacity)
 		};
 		if (!route || !post) return {
 			...base,
@@ -3185,6 +3246,41 @@ var PlebusCoreBundle = (function(exports) {
 			title: `${POST_NAMES[route]} · Level ${post.level}`,
 			status,
 			routes,
+			goods
+		};
+	}
+	/** village-market.ts renderVillageMarket: the NPC village's trader (#24) at the own trade post. */
+	function villageMarket(c, player, capacity) {
+		const { world } = c;
+		if (!world.village) return null;
+		const trader = player.villageTrader;
+		const rep = reputationOf(player);
+		const bonus = Math.round(REPUTATION_PRICE_BONUS * 100 * (Math.min(rep, 100) / 100));
+		const builder = player.masterBuilder === "ready" ? [text(" · "), text(`${uiEmoji("masterBuilder")} master builder ready: “Upgrade free” in a building’s panel`, "good")] : player.masterBuilder === "used" ? [text(" · master builder came")] : [];
+		const status = !trader ? rich("Comes to your trade post once you have one.") : trader.docked ? rich(text("Here", "good"), ", leaves in ", countdown$1(c, trader.timerMs), " s · buys for ", bold(String(trader.budget)), " ", good("money"), " more") : rich("Arrives in ", countdown$1(c, trader.timerMs), " s");
+		const docked = trader?.docked === true;
+		const row = (r, side, price, enabled, note) => ({
+			resource: r,
+			name: RESOURCE_NAMES[r],
+			side,
+			have: `${Math.floor(player.stock[r])}/${capacity}`,
+			note,
+			price: rich(`${side === "buy" ? "Buy" : "Sell"} ${price}`, good("money")),
+			buttons: STEPS.map((n) => makeButton(`market.village:${r}:${side === "buy" ? n : -n}`, `${side === "buy" ? "+" : "−"}${n}`, enabled(n), "action"))
+		});
+		const goods = [...villageNeeds(world).map((r) => {
+			const price = villagePrice(r, "sell", rep);
+			return row(r, "sell", price, (n) => docked && player.stock[r] >= n && n * price <= trader.budget, "needed");
+		}), ...VILLAGE_SELLS.map((r) => {
+			const price = villagePrice(r, "buy", rep);
+			const left = docked ? trader.stock[r] ?? 0 : 0;
+			return row(r, "buy", price, (n) => docked && n <= left && player.stock.money >= n * price && player.stock[r] + n <= capacity, docked ? `${left} left` : "–");
+		})];
+		return {
+			title: `${uiEmoji("village")} Trader of ${world.village.name}`,
+			status,
+			reputation: rich(`${uiEmoji("reputation")} Reputation `, bold(String(Math.floor(rep))), ` / 100${bonus ? ` · prices ${bonus} % better` : ""}`, builder),
+			reputationFraction: Math.min(1, rep / 100),
 			goods
 		};
 	}
@@ -3552,6 +3648,7 @@ var PlebusCoreBundle = (function(exports) {
 			const lock = upgradeLock(me, b);
 			const cost = costFor(b.type, b.level + 1);
 			actions.push(b.level >= maxLevel(b.type) ? makeButton("panel.upgrade", "Max level reached", false, "action") : lock ? makeButton("panel.upgrade", `🔒 ${lock}`, false, "action") : makeButton("panel.upgrade", rich("Upgrade ", costParts(cost, me.stock)), canAfford(cost, me.stock), "action"));
+			if (me.masterBuilder === "ready" && !lock && b.level < maxLevel(b.type)) actions.push(makeButton("panel.upgradeFree", rich("Upgrade free ", text("master builder", "muted")), true, "primaryAction"));
 			if (isProducer(b)) actions.push(makeButton("panel.toggle", rich(b.paused ? "Resume" : "Pause", " ", key("P")), true, "action"));
 			if (b.type === "woodcutter") {
 				actions.push(makeButton("panel.fullCut", b.fullCut ? "Switch to sustainable" : "Switch to full cut", true, "action"));
@@ -3579,6 +3676,89 @@ var PlebusCoreBundle = (function(exports) {
 			},
 			rows: [...describe(c, world, b, capacity, owner), ...upkeepRow],
 			actions
+		};
+	}
+	// apple/core/src/news.ts
+	/** news.ts ICONS and KIND_NAMES. */
+	var NEWS_ICONS = {
+		warning: "warning",
+		trader: "trader",
+		milestone: "milestone",
+		offer: "offer",
+		quest: "quest"
+	};
+	var KIND_NAMES = {
+		warning: "Warnings",
+		trader: "Trader",
+		milestone: "Milestones",
+		offer: "Offers",
+		quest: "Quests"
+	};
+	var unread = (player) => (player.news ?? []).filter((n) => n.id > (player.newsRead ?? 0)).length;
+	/** The bell's count; null without unread news. */
+	function bellCount(player) {
+		const count = player ? unread(player) : 0;
+		return count === 0 ? null : count > 9 ? "9+" : String(count);
+	}
+	/** news.ts toastNew: the text of a new message's toast. */
+	var newsToast = (n) => `${uiEmoji(NEWS_ICONS[n.kind])} ${n.text}`;
+	function entry(n, now, unreadFrom) {
+		const lapses = n.expiresAt !== void 0 ? ` · lapses in ${Math.max(0, Math.ceil((n.expiresAt - now) / 6e4))} min` : "";
+		return {
+			id: n.id,
+			kind: n.kind,
+			icon: uiEmoji(NEWS_ICONS[n.kind]),
+			text: n.text,
+			small: `${ago(now - n.time)}${lapses}`,
+			unread: n.id > unreadFrom,
+			show: n.at ? makeButton(`news.show:${n.at.x},${n.at.y}`, "Show", true, "action") : null
+		};
+	}
+	/** news.ts renderQuests. */
+	function quest(q, player, now) {
+		const left = Math.max(0, Math.ceil((q.until - now) / 6e4));
+		const what = rich(`${q.amount} `, good(q.resource), ` ${RESOURCE_NAMES[q.resource]}`);
+		const reward = rich(`+${q.money} `, good("money"), ` · +${q.reputation} reputation`);
+		const icon = uiEmoji(q.kind === "emergency" ? "emergency" : "quest");
+		if (q.state === "offered") return {
+			id: q.id,
+			icon,
+			text: rich(q.kind === "emergency" ? "Emergency: " : "", what, ` within ${Math.round(q.durationMs / 6e4)} min`),
+			small: rich(reward, ` · offer lapses in ${left} min`),
+			progress: null,
+			buttons: [makeButton(`news.quest:questAccept:${q.id}`, "Accept", true, "primaryAction"), makeButton(`news.quest:questDecline:${q.id}`, "No", true, "action")]
+		};
+		const have = Math.floor(player.stock[q.resource]);
+		return {
+			id: q.id,
+			icon,
+			text: rich(`${q.delivered} / `, what),
+			small: rich(reward, ` · ${left} min left · ${have} in store`),
+			progress: q.delivered / q.amount,
+			buttons: [makeButton(`news.quest:questDeliver:${q.id}`, "Deliver", have > 0, "primaryAction")]
+		};
+	}
+	/** news.ts renderNews: the list, newest first, and the switches for the kinds that can be turned off. */
+	function newsView(c) {
+		const player = c.me();
+		if (c.newsUnreadFrom === null || !player) return null;
+		const now = c.world.time;
+		const quests = (player.quests ?? []).map((q) => quest(q, player, now));
+		const items = [...player.news ?? []].filter((n) => !(n.kind === "quest" && n.expiresAt !== void 0)).reverse();
+		const muted = new Set(player.newsMuted ?? []);
+		return {
+			title: "News",
+			quests,
+			items: items.map((n) => entry(n, now, c.newsUnreadFrom)),
+			empty: items.length || quests.length ? null : "No news yet. Warnings, the trader, milestones and the village’s quests show up here.",
+			kinds: MUTABLE_NEWS.map((k) => ({
+				kind: k,
+				label: rich(text(`${uiEmoji(NEWS_ICONS[k])} ${KIND_NAMES[k]}`)),
+				on: !muted.has(k),
+				action: button(`news.mute:${k}`)
+			})),
+			hint: "Each warning comes once and again only after things got better. Offers and quests always come.",
+			close: makeButton("news.close", "Back to the game", true, "primary")
 		};
 	}
 	// apple/core/src/topbar.ts
@@ -3700,6 +3880,8 @@ var PlebusCoreBundle = (function(exports) {
 					action: button(`top.speed:${s}`)
 				}))
 			},
+			news: makeButton("top.news", "News"),
+			newsCount: bellCount(me),
 			stats: makeButton("top.stats", "Statistics"),
 			menu: makeButton("top.menu", "Menu")
 		};
@@ -3843,6 +4025,7 @@ var PlebusCoreBundle = (function(exports) {
 		const b = buildingAt(world, x, y);
 		const owner = b && world.players.find((p) => p.id === b.owner);
 		if (b && owner) return show(`${BUILDING_NAMES[b.type]} · Level ${b.level} · ${owner.name}`);
+		if (b && isVillage(b)) return show(`${BUILDING_NAMES[b.type]} · village of ${world.village?.name ?? ""}`);
 		return show(cellTip(c, x, y));
 	}
 	// apple/core/src/appview.ts
@@ -3888,7 +4071,8 @@ var PlebusCoreBundle = (function(exports) {
 	];
 	function describeGoals(settings) {
 		const goals = [settings.peopleGoal ? `${settings.peopleGoal} people` : "", settings.goldGoal ? `${settings.goldGoal.toLocaleString("en-US")} gold` : ""].filter(Boolean);
-		return goals.length ? `goal ${goals.join(" or ")}` : "endless";
+		const opponent = settings.bot ? ` · ${settings.bot} computer opponent` : "";
+		return `${goals.length ? `goal ${goals.join(" or ")}` : "endless"}${opponent}`;
 	}
 	function describeGame(settings, players) {
 		const { width, height } = MAP_SIZES[settings.mapSize];
@@ -4038,6 +4222,28 @@ var PlebusCoreBundle = (function(exports) {
 					label: "125k"
 				}
 			]
+		},
+		{
+			key: "bot",
+			label: "Computer opponent",
+			options: [
+				{
+					value: "none",
+					label: "None"
+				},
+				{
+					value: "easy",
+					label: "Easy"
+				},
+				{
+					value: "medium",
+					label: "Medium"
+				},
+				{
+					value: "hard",
+					label: "Hard"
+				}
+			]
 		}
 	];
 	var previewCache = {
@@ -4063,14 +4269,14 @@ var PlebusCoreBundle = (function(exports) {
 				options: g.options.map((o) => ({
 					label: o.label,
 					small: o.small ?? null,
-					selected: o.value === String(s[g.key]),
+					selected: o.value === String(g.key === "bot" ? s.bot ?? "none" : s[g.key]),
 					action: button(`newgame.set:${g.key}:${o.value}`)
 				}))
 			})),
 			seedLabel: "Seed",
 			seed: String(s.seed),
 			randomSeed: makeButton("newgame.random", "Random seed", true, "action"),
-			hint: "Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. The same seed, type and size always give the same map.",
+			hint: "Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. A computer opponent races you to the goals by the same rules; the game stands still while no person plays in it. The same seed, type and size always give the same map.",
 			preview: {
 				width,
 				height,
@@ -4211,7 +4417,9 @@ var PlebusCoreBundle = (function(exports) {
 		if (c.statsFor !== null && !stats && inGame) c.statsFor = null;
 		const menu = inGame && c.menuOpen ? pauseMenu(c) : null;
 		const victoryView = inGame ? victory(c) : null;
-		const overlay = c.helpOpen ? "help" : menu ? "menu" : stats ? "stats" : research ? "research" : market ? "market" : victoryView ? "victory" : null;
+		const news = inGame ? newsView(c) : null;
+		if (c.newsUnreadFrom !== null && !news && inGame) c.newsUnreadFrom = null;
+		const overlay = c.helpOpen ? "help" : menu ? "menu" : stats ? "stats" : news ? "news" : research ? "research" : market ? "market" : victoryView ? "victory" : null;
 		return {
 			screen: c.screen,
 			overlay,
@@ -4229,6 +4437,7 @@ var PlebusCoreBundle = (function(exports) {
 			stats,
 			research,
 			market,
+			news,
 			help: c.helpPage ? {
 				url: `${c.manualBase}${c.helpPage}`,
 				open: c.helpOpen,
@@ -4499,7 +4708,7 @@ var PlebusCoreBundle = (function(exports) {
 			return this.c.world.players.find((p) => p.id === id);
 		}
 		building(b) {
-			const color = this.player(b.owner)?.color ?? "#888888";
+			const color = this.player(b.owner)?.color ?? (b.owner === "village" ? "#c9b48a" : "#888888");
 			const cell = buildingCell(b.type, b.level);
 			const view = {
 				id: b.id,
@@ -4519,7 +4728,7 @@ var PlebusCoreBundle = (function(exports) {
 				trader: null,
 				berth: null
 			};
-			if (b.type === "warehouse" || b.type === "library") return view;
+			if (b.type === "warehouse" || b.type === "library" || b.owner === "village") return view;
 			if (b.type === "house") {
 				view.bar = {
 					a: b.timerMs / HOUSE_INTERVAL_MS,
@@ -4642,7 +4851,7 @@ var PlebusCoreBundle = (function(exports) {
 			this.territoryShapes = [...areas].map(([id, cells]) => {
 				const loops = contours(cells, this.width).map((loop) => calm(loop).map(([x, y]) => [round(x), round(y)]));
 				return {
-					color: world.players.find((p) => p.id === id)?.color ?? "#ffffff",
+					color: id === "village" ? VILLAGE_COLOR : world.players.find((p) => p.id === id)?.color ?? "#ffffff",
 					own: id === myId,
 					loops,
 					outer: loops.map((l) => signedArea(l) > 0)
@@ -4895,6 +5104,15 @@ var PlebusCoreBundle = (function(exports) {
 				rows: gameRows(world, player)
 			}];
 			if (player) sections.push(this.economySection(world, player));
+			const bots = world.players.filter((p) => p.bot);
+			if (bots.length) sections.push({
+				title: "Computer opponent",
+				rows: bots.map((p) => ({
+					label: p.name,
+					value: p.botPlan ?? "thinking",
+					tone: null
+				}))
+			});
 			sections.push({
 				title: "Under the finger",
 				rows: hoverRows(world, c.hoverCell)
@@ -5037,6 +5255,10 @@ var PlebusCoreBundle = (function(exports) {
 		myId;
 		placing = null;
 		statsFor = null;
+		/** news.ts / main.ts newsUnreadFrom: read up to this id when the list was opened; null = closed. */
+		newsUnreadFrom = null;
+		/** news.ts toastedUpTo: the last message that got its toast; undefined until the first state. */
+		newsToastedUpTo;
 		book = null;
 		plantFor = null;
 		pending = null;
@@ -5261,6 +5483,7 @@ var PlebusCoreBundle = (function(exports) {
 			if (this.helpOpen) return this.closeHelp();
 			if (this.menuOpen) return this.closeMenu();
 			if (this.statsFor !== null) return this.closeStats();
+			if (this.newsUnreadFrom !== null) return this.closeNews();
 			if (this.book !== null) return this.closeBook();
 			if (this.plantFor !== null) this.setPlantFor(null);
 			else if (this.openCategory !== null) this.closeBuildMenu();
@@ -5491,6 +5714,7 @@ var PlebusCoreBundle = (function(exports) {
 					if (changed) {
 						this.gameId = msg.gameId;
 						this.myId = void 0;
+						this.newsToastedUpTo = void 0;
 						this.select(null);
 						this.setPlacing(null);
 						world.settings = msg.settings;
@@ -5501,6 +5725,7 @@ var PlebusCoreBundle = (function(exports) {
 						this.terrainKey = `${msg.gameId}/${msg.width}x${msg.height}`;
 						this.out.terrainChanged = true;
 					}
+					world.village = msg.village;
 					this.switchedByMe = false;
 					if (this.wantGame) this.enterGame();
 					else if (this.screen === "main") this.changed();
@@ -5526,6 +5751,8 @@ var PlebusCoreBundle = (function(exports) {
 					if (this.selectedId !== null && !this.selected()) this.select(null);
 					this.scene.setState();
 					this.suggestMainBase();
+					if (this.screen === "game") this.toastNews();
+					this.markNewsRead();
 					this.changed();
 					break;
 				case "welcome": {
@@ -5606,6 +5833,15 @@ var PlebusCoreBundle = (function(exports) {
 				return this.render();
 			}
 			this.demolishArmedUntil = 0;
+			if (action === "upgradeFree") {
+				this.send({
+					t: "upgrade",
+					id: b.id,
+					free: true
+				});
+				this.haptic("light");
+				return this.render();
+			}
 			this.send({
 				t: action,
 				id: b.id
@@ -5643,6 +5879,48 @@ var PlebusCoreBundle = (function(exports) {
 			if (this.statsFor === null) return;
 			this.statsFor = null;
 			this.changed();
+		}
+		openNews() {
+			const player = this.me();
+			if (!player) return;
+			this.setPlacing(null);
+			this.closeBuildMenu();
+			this.closeBook();
+			this.closeStats();
+			this.newsUnreadFrom = player.newsRead ?? 0;
+			this.markNewsRead();
+			this.changed();
+		}
+		closeNews() {
+			if (this.newsUnreadFrom === null) return;
+			this.newsUnreadFrom = null;
+			this.changed();
+		}
+		/** Seen: everything in the list while it is open. */
+		markNewsRead() {
+			const player = this.me();
+			if (this.newsUnreadFrom === null || !player) return;
+			const last = player.news?.at(-1)?.id ?? 0;
+			if (last > (player.newsRead ?? 0)) {
+				player.newsRead = last;
+				this.send({
+					t: "newsRead",
+					upTo: last
+				});
+			}
+		}
+		/** A toast for each message that came in since the last state (not for those already there on joining). */
+		toastNews() {
+			const player = this.me();
+			if (!player) return;
+			const news = player.news ?? [];
+			const last = news.at(-1)?.id ?? 0;
+			if (this.newsToastedUpTo === void 0) {
+				this.newsToastedUpTo = last;
+				return;
+			}
+			for (const n of news) if (n.id > this.newsToastedUpTo) this.toast(newsToast(n), n.kind === "warning" ? "error" : "info");
+			this.newsToastedUpTo = Math.max(this.newsToastedUpTo, last);
 		}
 		closeBuildMenu() {
 			if (this.openCategory === null && this.hovered === null) return;
@@ -5777,7 +6055,7 @@ var PlebusCoreBundle = (function(exports) {
 				case "help.close": return this.closeHelp();
 				case "newgame.set": {
 					const [key, value] = arg.split(":");
-					const v = key === "peopleGoal" || key === "goldGoal" ? Number(value) : value;
+					const v = key === "peopleGoal" || key === "goldGoal" ? Number(value) : key === "bot" && value === "none" ? void 0 : value;
 					this.newSettings = {
 						...this.newSettings,
 						[key]: v
@@ -5847,6 +6125,7 @@ var PlebusCoreBundle = (function(exports) {
 					t: "setSpeed",
 					speed: Number(arg)
 				});
+				case "top.news": return this.newsUnreadFrom === null ? this.openNews() : this.closeNews();
 				case "top.stats": return this.openStats();
 				case "top.menu": return this.openMenu(now);
 				case "stats.close": return this.closeStats();
@@ -5862,6 +6141,7 @@ var PlebusCoreBundle = (function(exports) {
 				case "confirm.cancel": return this.setPending(null);
 				case "zoom.home": return this.centerOnMine();
 				case "panel.upgrade":
+				case "panel.upgradeFree":
 				case "panel.toggle":
 				case "panel.demolish":
 				case "panel.research":
@@ -5920,6 +6200,44 @@ var PlebusCoreBundle = (function(exports) {
 					const player = this.me();
 					if (!player) return;
 					return this.sendAutoSell(rulesFrom(player, arg, name === "market.up" ? { moveUp: true } : { toggle: true }));
+				}
+				case "market.village": {
+					const [resource, amount] = arg.split(":");
+					this.send({
+						t: "villageTrade",
+						resource,
+						amount: Number(amount)
+					});
+					this.haptic("success");
+					return;
+				}
+				case "news.close": return this.closeNews();
+				case "news.show": {
+					const [x, y] = arg.split(",").map(Number);
+					this.closeNews();
+					this.centerOn(x, y);
+					const b = buildingAt(this.world, x, y);
+					if (b) this.select(b.id);
+					return;
+				}
+				case "news.quest": {
+					const [t, id] = arg.split(":");
+					if (t !== "questAccept" && t !== "questDecline" && t !== "questDeliver") return;
+					this.send({
+						t,
+						id: Number(id)
+					});
+					if (t === "questDeliver") this.haptic("light");
+					return;
+				}
+				case "news.mute": {
+					const kind = arg;
+					const muted = (this.me()?.newsMuted ?? []).includes(kind);
+					return this.send({
+						t: "newsMute",
+						kind,
+						muted: !muted
+					});
 				}
 				case "menu.save":
 					if (this.saveName === "") return;

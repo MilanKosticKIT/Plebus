@@ -192,6 +192,10 @@ export function panelView(c: ClientCore, now: number): PanelView | null {
           ? makeButton('panel.upgrade', `🔒 ${lock}`, false, 'action')
           : makeButton('panel.upgrade', rich('Upgrade ', costParts(cost, me.stock)), canAfford(cost, me.stock), 'action'),
     );
+    // Full reputation with the village (#24): its master builder upgrades once for free.
+    if (me.masterBuilder === 'ready' && !lock && b.level < maxLevel(b.type)) {
+      actions.push(makeButton('panel.upgradeFree', rich('Upgrade free ', text('master builder', 'muted')), true, 'primaryAction'));
+    }
     if (isProducer(b)) actions.push(makeButton('panel.toggle', rich(b.paused ? 'Resume' : 'Pause', ' ', key('P')), true, 'action'));
     if (b.type === 'woodcutter') {
       actions.push(makeButton('panel.fullCut', b.fullCut ? 'Switch to sustainable' : 'Switch to full cut', true, 'action'));

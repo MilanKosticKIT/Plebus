@@ -26,8 +26,9 @@ the corners itself), no transparency.
 | `goods-basics.webp` | see [goods](goods.md) | wood, stone, fish, bread, money | text icons | the browser's vector SVGs as asset-catalog images (`good-*.imageset`) | missing (same row as in goods.md) |
 
 Controls drawn as SF Symbols (no painting wanted): zoom `plus`/`minus`/`scope`, statistics
-`chart.bar.fill`, menu `line.3.horizontal`, stop placing `xmark`, pause/play, build bar
+`chart.bar.fill`, news `bell.fill` (the browser's 🔔, red capsule for the count), menu `line.3.horizontal`, stop placing `xmark`, pause/play, build bar
 `hammer.fill`/`chevron.down`, random seed `die.face.4`. Before the atlases have loaded:
 `house.fill` (building icons), `person.2.fill` (residents), `circle.fill` (goods). On the map,
 the browser's own drawn forest shapes stand in if `medieval-forest-regrowth.webp` cannot be
-read (`ForestNodes.swift`).
+read (`ForestNodes.swift`). The news center and village market show the emoji of
+`client/src/ui-icons.ts` until the painted interface icons of [ui.md](ui.md) exist.

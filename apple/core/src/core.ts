@@ -33,6 +33,7 @@ import {
   type GameInfo,
   type GameSettings,
   type Player,
+  type NewsKind,
   type Resource,
   type Result,
   type SaveInfo,
@@ -51,6 +52,7 @@ import { selectedTechFor } from './research.ts';
 import { buildView } from './appview.ts';
 import { SceneModel } from './scene.ts';
 import { NerdModel } from './nerd.ts';
+import { newsToast } from './news.ts';
 
 const TERRAIN = Object.fromEntries(Object.entries(TERRAIN_CODES).map(([terrain, code]) => [code, terrain])) as Record<string, Terrain | undefined>;
 export const CONFIRM_MS = 3000;
@@ -58,7 +60,7 @@ const TOAST_MS = 3000;
 export const ZOOM_STEP = 1.4;
 
 export type PanelAction =
-  | 'upgrade' | 'toggle' | 'demolish' | 'research' | 'market' | 'priority' | 'fullCut' | 'autoPlant' | 'digDeeper' | 'plant' | 'reserves' | 'help';
+  | 'upgrade' | 'upgradeFree' | 'toggle' | 'demolish' | 'research' | 'market' | 'priority' | 'fullCut' | 'autoPlant' | 'digDeeper' | 'plant' | 'reserves' | 'help';
 
 /** Frame rates the app offers for the map; 120 drains the battery, so 60 is the default. */
 export const FPS_OPTIONS = [30, 60, 120] as const;
@@ -92,6 +94,10 @@ export class ClientCore {
   myId: string | undefined;
   placing: BuildingType | null = null;
   statsFor: string | null = null;
+  /** news.ts / main.ts newsUnreadFrom: read up to this id when the list was opened; null = closed. */
+  newsUnreadFrom: number | null = null;
+  /** news.ts toastedUpTo: the last message that got its toast; undefined until the first state. */
+  newsToastedUpTo: number | undefined;
   book: 'research' | 'market' | null = null;
   plantFor: number | null = null;
   pending: { x: number; y: number } | null = null;
@@ -320,6 +326,7 @@ export class ClientCore {
     if (this.helpOpen) return this.closeHelp();
     if (this.menuOpen) return this.closeMenu();
     if (this.statsFor !== null) return this.closeStats();
+    if (this.newsUnreadFrom !== null) return this.closeNews();
     if (this.book !== null) return this.closeBook();
     if (this.plantFor !== null) this.setPlantFor(null);
     else if (this.openCategory !== null) this.closeBuildMenu();
@@ -531,6 +538,7 @@ export class ClientCore {
         if (changed) {
           this.gameId = msg.gameId;
           this.myId = undefined;
+          this.newsToastedUpTo = undefined;
           this.select(null);
           this.setPlacing(null);
           world.settings = msg.settings;
@@ -542,6 +550,7 @@ export class ClientCore {
           this.terrainKey = `${msg.gameId}/${msg.width}x${msg.height}`;
           this.out.terrainChanged = true;
         }
+        world.village = msg.village;
         this.switchedByMe = false;
         // Also after a reconnect: the server forgot which player this connection was.
         if (this.wantGame) this.enterGame();
@@ -568,6 +577,9 @@ export class ClientCore {
         if (this.selectedId !== null && !this.selected()) this.select(null);
         this.scene.setState();
         this.suggestMainBase();
+        // The news center (#22): toasts for what is new, the open list marks it read.
+        if (this.screen === 'game') this.toastNews();
+        this.markNewsRead();
         this.changed();
         break;
       case 'welcome': {
@@ -660,6 +672,11 @@ export class ClientCore {
       return this.render();
     }
     this.demolishArmedUntil = 0;
+    if (action === 'upgradeFree') {
+      this.send({ t: 'upgrade', id: b.id, free: true });
+      this.haptic('light');
+      return this.render();
+    }
     this.send({ t: action, id: b.id });
     if (action === 'upgrade') this.haptic('light');
     this.render();
@@ -703,6 +720,51 @@ export class ClientCore {
     if (this.statsFor === null) return;
     this.statsFor = null;
     this.changed();
+  }
+
+  // --- news center (#22, main.ts openNews / closeNews / renderNewsView, news.ts toastNew) ---
+
+  openNews(): void {
+    const player = this.me();
+    if (!player) return;
+    this.setPlacing(null);
+    this.closeBuildMenu();
+    this.closeBook();
+    this.closeStats();
+    this.newsUnreadFrom = player.newsRead ?? 0;
+    this.markNewsRead();
+    this.changed();
+  }
+
+  closeNews(): void {
+    if (this.newsUnreadFrom === null) return;
+    this.newsUnreadFrom = null;
+    this.changed();
+  }
+
+  /** Seen: everything in the list while it is open. */
+  private markNewsRead(): void {
+    const player = this.me();
+    if (this.newsUnreadFrom === null || !player) return;
+    const last = player.news?.at(-1)?.id ?? 0;
+    if (last > (player.newsRead ?? 0)) {
+      player.newsRead = last;
+      this.send({ t: 'newsRead', upTo: last });
+    }
+  }
+
+  /** A toast for each message that came in since the last state (not for those already there on joining). */
+  private toastNews(): void {
+    const player = this.me();
+    if (!player) return;
+    const news = player.news ?? [];
+    const last = news.at(-1)?.id ?? 0;
+    if (this.newsToastedUpTo === undefined) {
+      this.newsToastedUpTo = last;
+      return;
+    }
+    for (const n of news) if (n.id > this.newsToastedUpTo) this.toast(newsToast(n), n.kind === 'warning' ? 'error' : 'info');
+    this.newsToastedUpTo = Math.max(this.newsToastedUpTo, last);
   }
 
   // --- build bar (ui.ts) ---
@@ -853,7 +915,7 @@ export class ClientCore {
       // configurator
       case 'newgame.set': {
         const [key, value] = arg.split(':') as [keyof GameSettings, string];
-        const v = key === 'peopleGoal' || key === 'goldGoal' ? Number(value) : value;
+        const v = key === 'peopleGoal' || key === 'goldGoal' ? Number(value) : key === 'bot' && value === 'none' ? undefined : value;
         this.newSettings = { ...this.newSettings, [key]: v };
         return this.changed();
       }
@@ -911,6 +973,8 @@ export class ClientCore {
         return this.togglePause();
       case 'top.speed':
         return this.send({ t: 'setSpeed', speed: Number(arg) as Speed });
+      case 'top.news':
+        return this.newsUnreadFrom === null ? this.openNews() : this.closeNews();
       case 'top.stats':
         return this.openStats();
       case 'top.menu':
@@ -935,7 +999,7 @@ export class ClientCore {
       case 'zoom.home':
         return this.centerOnMine();
       // panel
-      case 'panel.upgrade': case 'panel.toggle': case 'panel.demolish': case 'panel.research': case 'panel.market':
+      case 'panel.upgrade': case 'panel.upgradeFree': case 'panel.toggle': case 'panel.demolish': case 'panel.research': case 'panel.market':
       case 'panel.priority': case 'panel.fullCut': case 'panel.autoPlant': case 'panel.digDeeper': case 'panel.plant':
       case 'panel.reserves': case 'panel.help':
         return this.act(name.slice('panel.'.length) as PanelAction, now);
@@ -978,6 +1042,36 @@ export class ClientCore {
         const player = this.me();
         if (!player) return;
         return this.sendAutoSell(rulesFrom(player, arg as Resource, name === 'market.up' ? { moveUp: true } : { toggle: true }));
+      }
+      case 'market.village': {
+        // village-market.ts: buy from (> 0) or sell to (< 0) the village's trader (#24).
+        const [resource, amount] = arg.split(':');
+        this.send({ t: 'villageTrade', resource: resource as Resource, amount: Number(amount) });
+        this.haptic('success');
+        return;
+      }
+      // news center (#22) and the village's quests (#25)
+      case 'news.close':
+        return this.closeNews();
+      case 'news.show': {
+        const [x, y] = arg.split(',').map(Number) as [number, number];
+        this.closeNews();
+        this.centerOn(x, y);
+        const b = buildingAt(this.world, x, y);
+        if (b) this.select(b.id);
+        return;
+      }
+      case 'news.quest': {
+        const [t, id] = arg.split(':') as ['questAccept' | 'questDecline' | 'questDeliver', string];
+        if (t !== 'questAccept' && t !== 'questDecline' && t !== 'questDeliver') return;
+        this.send({ t, id: Number(id) });
+        if (t === 'questDeliver') this.haptic('light');
+        return;
+      }
+      case 'news.mute': {
+        const kind = arg as NewsKind;
+        const muted = (this.me()?.newsMuted ?? []).includes(kind);
+        return this.send({ t: 'newsMute', kind, muted: !muted });
       }
       // pause menu
       case 'menu.save':

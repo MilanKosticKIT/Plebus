@@ -197,3 +197,104 @@ describe('market = market.ts renderMarket', () => {
     h.tap('market.close');
   });
 });
+
+// --- 2.0: the NPC village (#24), the news center (#22) and the village's quests (#25) -----------
+
+describe('village market = village-market.ts renderVillageMarket', () => {
+  it('title, status with reputation, and the rows, docked and away', async () => {
+    const vm = await import('../../../client/src/village-market.ts');
+    const world = h.core.world;
+    world.village = { name: 'Lindenau', x: 10, y: 10 };
+    me.reputation = 40;
+    me.masterBuilder = 'ready';
+    const post = world.buildings.find((b) => b.owner === me.id && (b.type === 'caravan' || b.type === 'harbor'))!;
+    for (const trader of [
+      { docked: true, timerMs: 42_000, stock: { fish: 15, bread: 3 }, budget: 120 },
+      { docked: false, timerMs: 61_000, stock: {}, budget: 0 },
+    ]) {
+      me.villageTrader = trader;
+      h.ev({ e: 'tapCell', x: post.x, y: post.y });
+      h.tap('panel.market');
+      const view = h.view().market!.village!;
+      vm.renderVillageMarket(world, me, storageCapacity(world, me.id));
+      expect(htmlText(byId('village-title').innerHTML)).toBe(squash(view.title));
+      // The browser writes the seconds once; the core's countdown ticks ({s}).
+      const status = htmlText(byId('village-status').innerHTML).replace(/(leavesin|Arrivesin)\d+s/, '$1{s}s');
+      expect(status).toBe(text(view.status) + text(view.reputation));
+      const rows = byId('village-goods')
+        .innerHTML.split('<div class="trade-row">')
+        .slice(1)
+        .map((r) => [htmlText(r), [...r.matchAll(/data-vtrade="([^"]+)"([^>]*)>/g)].map((m) => [`market.village:${m[1]}`, !/disabled/.test(m[2]!)])]);
+      expect(view.goods.map((g) => [squash(`[${g.resource}]${g.name}${g.have}${g.note}${plain(g.price)}${g.buttons.map((b) => plain(b.label)).join('')}`), g.buttons.map((b) => [b.id, b.enabled])])).toEqual(rows);
+      h.tap('market.close');
+    }
+  });
+
+  it('offers "Upgrade free" in the panel while the master builder is ready', () => {
+    me.masterBuilder = 'ready';
+    // One that can still be upgraded and has no lock.
+    const b = h.core.world.buildings.find((x) => {
+      if (x.owner !== me.id) return false;
+      h.ev({ e: 'tapCell', x: x.x, y: x.y });
+      return h.view().game!.panel!.actions.some((a) => a.id === 'panel.upgradeFree');
+    })!;
+    expect(b).toBeDefined();
+    h.ev({ e: 'tapCell', x: b.x, y: b.y });
+    const panel = h.view().game!.panel!;
+    browser.ui.renderPanel(h.core.world, h.core.selected(), me, me, storageCapacity(h.core.world, me.id), false);
+    const html = byId('panel').innerHTML;
+    const buttons = [...html.matchAll(/<button class="action[^"]*" data-action="(\w+)"([^>]*)>(.*?)<\/button>/gs)].map((m) => [`panel.${m[1]}`, htmlText(m[3]!)]);
+    expect(buttons.find(([id]) => id === 'panel.upgradeFree')).toBeDefined();
+    expect(panel.actions.map((a) => [a.id, text(a.label)])).toEqual(buttons);
+    h.last = h.tap('panel.upgradeFree');
+    expect(h.last.send).toContainEqual({ t: 'upgrade', id: b.id, free: true });
+    me.masterBuilder = undefined;
+  });
+});
+
+describe('news center = news.ts renderNews, renderQuests, renderBell', () => {
+  it('list, quests, kinds and the bell match the browser; opening marks read', async () => {
+    const news = await import('../../../client/src/news.ts');
+    const t = h.core.world.time;
+    me.news = [
+      { id: 1, time: t - 30 * 60_000, kind: 'milestone', text: '100 residents' },
+      { id: 2, time: t - 5 * 60_000, kind: 'warning', text: 'Houses go hungry', at: { x: 4, y: 5 } },
+      { id: 3, time: t - 60_000, kind: 'quest', text: 'The village asks for boards', expiresAt: t + 4 * 60_000 },
+      { id: 4, time: t, kind: 'trader', text: 'The trader is here' },
+    ];
+    me.newsRead = 1;
+    me.newsMuted = ['trader'];
+    me.quests = [
+      { id: 7, kind: 'deliver', state: 'offered', resource: 'boards', amount: 20, delivered: 0, until: t + 4 * 60_000, durationMs: 15 * 60_000, money: 300, reputation: 10, newsId: 3 },
+      { id: 8, kind: 'emergency', state: 'active', resource: 'fish', amount: 30, delivered: 12, until: t + 9 * 60_000, durationMs: 10 * 60_000, money: 200, reputation: 25 },
+    ];
+    // The bell before opening.
+    news.renderBell(me);
+    expect(h.view().game!.topBar.newsCount).toBe(byId('news-count').textContent);
+    h.last = h.tap('top.news');
+    expect(h.last.send).toContainEqual({ t: 'newsRead', upTo: 4 });
+    const view = h.view();
+    expect(view.overlay).toBe('news');
+    const nv = view.news!;
+    news.renderNews(me, t, 1);
+    const items = byId('news-list')
+      .innerHTML.split('<li class="news-item')
+      .slice(1)
+      .map((li) => [htmlText(li.slice(li.indexOf('>') + 1)), /unread/.test(li.slice(0, li.indexOf('>')))]);
+    expect(nv.items.map((n) => [squash(`${n.icon}${n.text}${n.small}${n.show ? plain(n.show.label) : ''}`), n.unread])).toEqual(items);
+    const quests = byId('quests')
+      .innerHTML.split('<div class="quest')
+      .slice(1)
+      .map((q) => htmlText(q.slice(q.indexOf('>') + 1)));
+    expect(nv.quests.map((q) => squash(`${q.icon}${plain(q.text)}${plain(q.small)}${q.buttons.map((b) => plain(b.label)).join('')}`))).toEqual(quests);
+    const kinds = [...byId('news-kinds').innerHTML.matchAll(/data-news-kind="(\w+)" (checked)? ?\/>(.*?)<\/label>/gs)].map((m) => [m[1], m[2] === 'checked', htmlText(m[3]!)]);
+    expect(nv.kinds.map((k) => [k.kind, k.on, text(k.label)])).toEqual(kinds);
+    // Buttons send what the browser sends.
+    expect(h.tap('news.quest:questAccept:7').send).toEqual([{ t: 'questAccept', id: 7 }]);
+    expect(h.tap('news.mute:trader').send).toEqual([{ t: 'newsMute', kind: 'trader', muted: false }]);
+    expect(h.tap('news.mute:warning').send).toEqual([{ t: 'newsMute', kind: 'warning', muted: true }]);
+    h.tap('news.close');
+    expect(h.view().overlay).not.toBe('news');
+    expect(h.view().news).toBeNull();
+  });
+});

@@ -172,7 +172,30 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Haptics decided by the core (02), played in `AppModel`.
 - Art requests: `art/areas/apple-app.md` (icon, launch image, trophy) and listed in art/README.
 
+### 2.0 in the app (2026-12-16, after merging develop 2.0.0-dev)
+- develop merged into `app/iphone` (0153101). Since then the app has the 2.0 features of the
+  browser, ported 1:1 and compared with the browser's own HTML in `view.test.ts`:
+  - **News center (#22)**: bell in the top bar with the unread count ("9+"), `NewsSheet`
+    (quests on top, messages newest first with Show, switches for warnings/trader/milestones).
+    Opening sends `newsRead`; new messages after joining come as toasts (warnings red).
+    `core.ts` openNews/closeNews/markNewsRead/toastNews, view model `apple/core/src/news.ts`.
+  - **Village quests (#25)**: Accept / No / Deliver (`news.quest:<t>:<id>`), progress bar.
+  - **NPC village (#24)**: village colour for its buildings and area, no bars on them, tip
+    "Bakery · village of Lindenau"; the village's trader as a section of the market
+    (`market.village:<resource>:<amount>`), reputation bar, master builder; "Upgrade free"
+    in the panel sends `upgrade` with `free: true`.
+  - **Computer opponent (#19)**: new-game setting None/Easy/Medium/Hard, the opponent in the
+    game description, nerd-mode section "Computer opponent".
+  - The emoji table of the interface icons moved from `client/src/ui-art.ts` (vite glob) to
+    `client/src/ui-icons.ts`, so the core can import it; ui-art.ts re-exports it.
+- Frame rate of the map selectable in the pause menu: 30 / 60 / 120 fps, default 60 (9b85093).
+  Grey texts brighter (`plebusMuted` #cbd5e1, c912675).
+
 ## Not verified / needs the Mac
+- 2.0 (news, quests, village market, Upgrade free, opponent): compiled for the device,
+  `swift test` and all fixtures green, installed on the iPhone "iP17" — **not looked at** yet
+  (the simulator hung under load). Please check: bell and badge in the top bar (portrait is
+  now four round buttons wide), the news sheet, the village section in the market.
 - 04–15: compiled and run in the iPhone 17 Pro Max simulator against **dev** (2026-12-16):
   main menu, server switch, new game, login, main base, build menu, woodcutter by two taps,
   panel, statistics, pause menu, landscape. Not tried yet: research, market, encyclopedia,

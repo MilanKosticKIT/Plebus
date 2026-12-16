@@ -305,6 +305,20 @@
           }
         ]
       },
+      "news": {
+        "id": "top.news",
+        "label": [
+          {
+            "text": "News"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "top.news"
+        }
+      },
+      "newsCount": null,
       "stats": {
         "id": "top.stats",
         "label": [
@@ -582,6 +596,24 @@
             "id": "panel.upgrade"
           },
           "tone": "action"
+        },
+        {
+          "id": "panel.upgradeFree",
+          "label": [
+            {
+              "text": "Upgrade free "
+            },
+            {
+              "text": "master builder",
+              "tone": "muted"
+            }
+          ],
+          "enabled": true,
+          "action": {
+            "e": "button",
+            "id": "panel.upgradeFree"
+          },
+          "tone": "primaryAction"
         },
         {
           "id": "panel.market",
@@ -1605,6 +1637,240 @@
       "max": "max",
       "all": "all"
     },
+    "village": {
+      "title": "🏘️ Trader of Lindenau",
+      "status": [
+        {
+          "text": "Here",
+          "tone": "good"
+        },
+        {
+          "text": ", leaves in "
+        },
+        {
+          "countdown": {
+            "untilMs": 42000,
+            "at": 1000,
+            "pace": 1
+          }
+        },
+        {
+          "text": " s · buys for "
+        },
+        {
+          "text": "120",
+          "bold": true
+        },
+        {
+          "text": " "
+        },
+        {
+          "good": "money"
+        },
+        {
+          "text": " more"
+        }
+      ],
+      "reputation": [
+        {
+          "text": "❤️ Reputation "
+        },
+        {
+          "text": "40",
+          "bold": true
+        },
+        {
+          "text": " / 100 · prices 8 % better · "
+        },
+        {
+          "text": "🛠️ master builder ready: “Upgrade free” in a building’s panel",
+          "tone": "good"
+        }
+      ],
+      "reputationFraction": 0.4,
+      "goods": [
+        {
+          "resource": "glass",
+          "name": "Glass",
+          "side": "sell",
+          "have": "6/160",
+          "note": "needed",
+          "price": [
+            {
+              "text": "Sell 16"
+            },
+            {
+              "good": "money"
+            }
+          ],
+          "buttons": [
+            {
+              "id": "market.village:glass:-1",
+              "label": [
+                {
+                  "text": "−1"
+                }
+              ],
+              "enabled": true,
+              "action": {
+                "e": "button",
+                "id": "market.village:glass:-1"
+              },
+              "tone": "action"
+            },
+            {
+              "id": "market.village:glass:-10",
+              "label": [
+                {
+                  "text": "−10"
+                }
+              ],
+              "enabled": false,
+              "action": {
+                "e": "button",
+                "id": "market.village:glass:-10"
+              },
+              "tone": "action"
+            }
+          ]
+        },
+        {
+          "resource": "iron",
+          "name": "Iron",
+          "side": "sell",
+          "have": "0/160",
+          "note": "needed",
+          "price": [
+            {
+              "text": "Sell 10"
+            },
+            {
+              "good": "money"
+            }
+          ],
+          "buttons": [
+            {
+              "id": "market.village:iron:-1",
+              "label": [
+                {
+                  "text": "−1"
+                }
+              ],
+              "enabled": false,
+              "action": {
+                "e": "button",
+                "id": "market.village:iron:-1"
+              },
+              "tone": "action"
+            },
+            {
+              "id": "market.village:iron:-10",
+              "label": [
+                {
+                  "text": "−10"
+                }
+              ],
+              "enabled": false,
+              "action": {
+                "e": "button",
+                "id": "market.village:iron:-10"
+              },
+              "tone": "action"
+            }
+          ]
+        },
+        {
+          "resource": "fish",
+          "name": "Fish",
+          "side": "buy",
+          "have": "85/160",
+          "note": "15 left",
+          "price": [
+            {
+              "text": "Buy 3"
+            },
+            {
+              "good": "money"
+            }
+          ],
+          "buttons": [
+            {
+              "id": "market.village:fish:1",
+              "label": [
+                {
+                  "text": "+1"
+                }
+              ],
+              "enabled": true,
+              "action": {
+                "e": "button",
+                "id": "market.village:fish:1"
+              },
+              "tone": "action"
+            },
+            {
+              "id": "market.village:fish:10",
+              "label": [
+                {
+                  "text": "+10"
+                }
+              ],
+              "enabled": true,
+              "action": {
+                "e": "button",
+                "id": "market.village:fish:10"
+              },
+              "tone": "action"
+            }
+          ]
+        },
+        {
+          "resource": "bread",
+          "name": "Bread",
+          "side": "buy",
+          "have": "85/160",
+          "note": "3 left",
+          "price": [
+            {
+              "text": "Buy 4"
+            },
+            {
+              "good": "money"
+            }
+          ],
+          "buttons": [
+            {
+              "id": "market.village:bread:1",
+              "label": [
+                {
+                  "text": "+1"
+                }
+              ],
+              "enabled": true,
+              "action": {
+                "e": "button",
+                "id": "market.village:bread:1"
+              },
+              "tone": "action"
+            },
+            {
+              "id": "market.village:bread:10",
+              "label": [
+                {
+                  "text": "+10"
+                }
+              ],
+              "enabled": false,
+              "action": {
+                "e": "button",
+                "id": "market.village:bread:10"
+              },
+              "tone": "action"
+            }
+          ]
+        }
+      ]
+    },
     "title": "Caravan post · Level 1",
     "status": [
       {
@@ -2357,6 +2623,7 @@
       }
     ]
   },
+  "news": null,
   "help": null,
   "victory": null
 }

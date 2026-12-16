@@ -358,7 +358,7 @@ describe('new game', () => {
     h.online();
     h.tap('main.new');
     let view = h.view().newGame!;
-    expect(view.groups.map((g) => g.key)).toEqual(['start', 'mapType', 'mapSize', 'peopleGoal', 'goldGoal']);
+    expect(view.groups.map((g) => g.key)).toEqual(['start', 'mapType', 'mapSize', 'peopleGoal', 'goldGoal', 'bot']);
     expect(view.preview.tiles).toHaveLength(view.preview.width * view.preview.height);
     h.tap('newgame.set:mapSize:medium');
     h.ev({ e: 'input', field: 'seed', value: '12a34' });
@@ -368,5 +368,48 @@ describe('new game', () => {
     expect(view.groups[2]!.options.find((o) => o.selected)!.label).toBe('Medium');
     h.tap('newgame.start');
     expect(h.last.send).toEqual([{ t: 'newGame', settings: expect.objectContaining({ seed: 1234, mapSize: 'medium' }) }]);
+  });
+
+  it('a computer opponent (#19): None sends no bot, the others their level', () => {
+    const h = new Harness();
+    h.online();
+    h.tap('main.new');
+    expect(h.view().newGame!.groups[5]!.options.find((o) => o.selected)!.label).toBe('None');
+    h.tap('newgame.set:bot:hard');
+    expect(h.view().newGame!.groups[5]!.options.find((o) => o.selected)!.label).toBe('Hard');
+    h.tap('newgame.start');
+    expect(h.last.send).toEqual([{ t: 'newGame', settings: expect.objectContaining({ bot: 'hard' }) }]);
+    h.tap('newgame.set:bot:none');
+    h.tap('newgame.start');
+    expect((h.last.send[0] as { settings: { bot?: string } }).settings.bot).toBeUndefined();
+  });
+});
+
+describe('news center (#22)', () => {
+  it('toasts only news that came after joining, warnings as errors; Show centres and selects', () => {
+    const world = midGame();
+    const me = world.players.find((p) => p.id === 'bot')!;
+    me.news = [{ id: 1, time: world.time, kind: 'milestone', text: '100 residents' }];
+    const h = new Harness().playAs(world, 'bot');
+    expect(h.view().toasts).toEqual([]);
+    expect(h.view().game!.topBar.newsCount).toBe('1');
+    const house = world.buildings.find((b) => b.owner === 'bot' && b.type === 'house')!;
+    me.news.push({ id: 2, time: world.time, kind: 'warning', text: 'Houses go hungry', at: { x: house.x, y: house.y } });
+    h.msg(stateMessage(world, 'bot'));
+    expect(h.view().toasts.map((t) => [t.text, t.kind])).toEqual([['⚠️ Houses go hungry', 'error']]);
+    h.tap('top.news');
+    expect(h.last.send).toEqual([{ t: 'newsRead', upTo: 2 }]);
+    expect(h.view().news!.items.map((n) => n.unread)).toEqual([true, true]);
+    h.tap(h.view().news!.items[0]!.show!.id);
+    expect(h.view().news).toBeNull();
+    expect(h.core.selected()?.id).toBe(house.id);
+  });
+
+  it('the back gesture closes the news first', () => {
+    const h = new Harness().playAs(midGame(), 'bot');
+    h.tap('top.news');
+    expect(h.view().overlay).toBe('news');
+    h.ev({ e: 'cancel' });
+    expect(h.view().news).toBeNull();
   });
 });
