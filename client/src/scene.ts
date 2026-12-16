@@ -1,4 +1,4 @@
-import { AlphaFilter, Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
+import { AlphaFilter, Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture, TextureSource, TilingSprite } from 'pixi.js';
 import oreUrl from './assets/terrain-ore.webp?url';
 import {
   FOOTPRINT,
@@ -40,6 +40,15 @@ const MAX_ZOOM = 3;
 
 /** The trader's ship or wagon comes into view this long before it arrives. */
 const SHIP_APPROACH_MS = 12_000;
+/** More frames than this only heat the computer: the map moves slowly (120/144 Hz screens). */
+const MAX_FPS = 60;
+
+/** A building's progress bar this frame, and the sign above it. */
+interface Bar {
+  fraction: number;
+  color: number;
+  status?: 'pause' | 'warning';
+}
 
 interface BuildingView {
   root: Container;
@@ -47,8 +56,12 @@ interface BuildingView {
   /** Harbor and caravan post: the trader's ship in the water, or its wagon beside the post. */
   ship?: Sprite;
   level: Text;
-  bar: Graphics;
+  /** Track and fill are drawn once; each frame only scales and tints the fill (no redraw). */
+  bar: Container;
+  fill: Graphics;
   status: Graphics;
+  /** The sign drawn in `status`, so it is only redrawn when it changes. */
+  statusKind: Bar['status'];
   key: string;
 }
 
@@ -82,6 +95,14 @@ export class Scene {
   private readonly selection = new Graphics();
   /** Stumps on clearings, seedlings, and young forest planted on meadow. */
   private readonly forestMarks = new Graphics();
+  /**
+   * What the Graphics below show, so a state message that changed nothing redraws nothing:
+   * every clear() makes Pixi rebuild the drawing list of the whole map.
+   */
+  private forestMarksKey = '';
+  private areaKey = '';
+  private selectionKey = '';
+  private ghostKey = '';
   /** Painted regrowth (#58): one sprite per changed forest cell, nearer cells in front. */
   private readonly regrowth = new Container({ sortableChildren: true });
   private readonly regrowthSprites = new Map<number, Sprite>();
@@ -153,6 +174,11 @@ export class Scene {
     this.ghost.addChild(this.ghostBerth, this.ghostPlate, this.ghostArt);
     this.ghost.visible = false;
     this.patchTints.addChild(...Object.values(this.patchHaze));
+    // The buildings change every frame (bars, ships): as their own render group, Pixi rebuilds
+    // only their drawing list then, not the whole map's thousands of trees and peaks.
+    this.buildingLayer.isRenderGroup = true;
+    // Panning and zooming then move one transform on the GPU instead of every sprite on the map.
+    this.camera.isRenderGroup = true;
     this.patches.addChild(this.patchGround, this.patchTints, this.patchDetails, this.patchSprites);
     this.grid.visible = false;
     this.camera.addChild(
@@ -160,12 +186,16 @@ export class Scene {
       this.buildingLayer, this.selection, this.ghost,
     );
     app.stage.addChild(this.camera);
+    app.ticker.maxFPS = MAX_FPS;
     app.ticker.add(() => this.animate());
     this.bindInput();
   }
 
   static async create(host: HTMLElement, handlers: SceneHandlers): Promise<Scene> {
     const app = new Application();
+    // Mipmaps for the painted art: zoomed out, the GPU reads small copies instead of whole
+    // atlases for every tree (less work, less shimmer). Render textures (text, filters) keep none.
+    TextureSource.defaultOptions.autoGenerateMipmaps = true;
     await app.init({ resizeTo: host, background: '#0b1220', antialias: true, autoDensity: true, resolution: devicePixelRatio });
     const [buildingArt, terrainArt, shipArt, ore, wild, ground, regrowth] = await Promise.all([
       loadBuildingArt(), loadTerrainArt(), loadTraderArt(), Assets.load<Texture>(oreUrl), loadWildArt(), loadGroundArt(), loadRegrowthArt(),
@@ -173,6 +203,8 @@ export class Scene {
     host.appendChild(app.canvas);
     const scene = new Scene(app, handlers, buildingArt, terrainArt, shipArt);
     scene.wildArt = wild;
+    // With painted wilds the tinted blobs stay empty; no filter pass for nothing.
+    scene.patchTints.visible = wild === undefined;
     scene.regrowthArt = regrowth;
     // The ground tiles repeat across the map like the meadow.
     for (const texture of Object.values(ground)) texture.source.addressMode = 'repeat';
@@ -200,6 +232,7 @@ export class Scene {
     this.coveredTrees.clear();
     this.forest = {};
     this.forestMarks.clear();
+    this.forestMarksKey = '';
     for (const sprite of this.regrowthSprites.values()) sprite.destroy();
     this.regrowthSprites.clear();
     this.patchCells = scatterPatches(width, height, tiles);
@@ -208,6 +241,7 @@ export class Scene {
     this.oreKey = '';
     for (const child of this.oreLayer.removeChildren()) child.destroy();
     this.area.clear();
+    this.areaKey = '';
     this.borders.clear();
     this.carpet.clear();
     this.territoryShapes = [];
@@ -415,8 +449,13 @@ export class Scene {
     this.forest = forest;
     for (const cell of changed) this.updateTree(cell);
     this.drawPatches();
-    const g = this.forestMarks.clear();
     if (this.regrowthArt) return this.placeRegrowth(this.regrowthArt);
+    const marksKey = Object.entries(forest)
+      .map(([cell, e]) => `${cell}:${this.coveredTrees.has(Number(cell)) ? 'c' : e.plantMs !== undefined ? 'p' : e.wood}`)
+      .join(',');
+    if (marksKey === this.forestMarksKey) return;
+    this.forestMarksKey = marksKey;
+    const g = this.forestMarks.clear();
     for (const key of Object.keys(forest)) {
       const cell = Number(key);
       if (this.coveredTrees.has(cell)) continue;
@@ -510,6 +549,9 @@ export class Scene {
 
   /** Highlights cells: the selected woodcutter's reach (`plant` marks where it can plant). */
   setArea(cells: number[] | null, plant = false): void {
+    const key = cells ? `${plant}|${cells.join(',')}` : '';
+    if (key === this.areaKey) return;
+    this.areaKey = key;
     const g = this.area.clear();
     if (!cells) return;
     for (const cell of cells) {
@@ -550,11 +592,14 @@ export class Scene {
   }
 
   private drawSelection(): void {
-    this.selection.clear();
     const b = this.buildings.find((x) => x.id === this.selectedId);
-    if (!b) return;
     // Around the whole footprint, a berth included.
-    const cells = footprintCells(b);
+    const cells = b ? footprintCells(b) : [];
+    const key = cells.join(';');
+    if (key === this.selectionKey) return;
+    this.selectionKey = key;
+    this.selection.clear();
+    if (!b) return;
     const xs = cells.map(([x]) => x);
     const ys = cells.map(([, y]) => y);
     const x0 = Math.min(...xs) * TILE;
@@ -571,6 +616,12 @@ export class Scene {
     if (!placing || !cell) return;
     const ok = this.handlers.canPlace(placing, cell.x, cell.y).ok;
     this.ghost.position.set(cell.x * TILE, cell.y * TILE);
+    const dir = hasBerth(placing) ? this.handlers.berthFor(placing, cell.x, cell.y) : undefined;
+    const hints = this.handlers.hintsFor(placing, cell.x, cell.y);
+    // Only the look counts: the position is the container's, and moving it rebuilds nothing.
+    const key = `${ok}|${dir}|${hints.map((h) => `${h.x - cell.x},${h.y - cell.y},${h.ok}`).join(';')}`;
+    if (key === this.ghostKey) return;
+    this.ghostKey = key;
     this.ghostPlate
       .clear()
       .roundRect(1, 1, SIZE - 2, SIZE - 2, 10)
@@ -578,7 +629,6 @@ export class Scene {
       .stroke({ width: 2, color: ok ? 0x4ade80 : 0xf87171 });
     // A trade post shows the berth it would keep free for the ship or wagon.
     this.ghostBerth.clear();
-    const dir = hasBerth(placing) ? this.handlers.berthFor(placing, cell.x, cell.y) : undefined;
     if (dir) {
       const [dx, dy] = DIR_STEP[dir];
       this.ghostBerth
@@ -587,7 +637,7 @@ export class Scene {
         .stroke({ width: 2, color: 0x4ade80, alpha: 0.8 });
     }
     // Water or mountains a fishery or quarry needs next to it; red ring when there are none.
-    for (const hint of this.handlers.hintsFor(placing, cell.x, cell.y)) {
+    for (const hint of hints) {
       const hx = (hint.x - cell.x) * TILE;
       const hy = (hint.y - cell.y) * TILE;
       this.ghostBerth
@@ -623,39 +673,53 @@ export class Scene {
     for (const b of this.buildings) {
       const view = this.views.get(b.id);
       if (!view) continue;
-      view.bar.clear();
-      view.status.clear();
-      if (b.type === 'warehouse' || b.type === 'library') continue;
-      let fraction: number;
-      let color: number;
-      if (b.type === 'house') {
-        fraction = Math.min(1, (b.timerMs + elapsed) / HOUSE_INTERVAL_MS);
-        color = b.lastMeal === 'hungry' ? 0xf87171 : b.lastMeal === 'both-kinds' ? 0xfacc15 : 0x4ade80;
-        if (b.lastMeal === 'hungry') drawWarning(view.status);
-      } else if (b.type === 'harbor' || b.type === 'caravan') {
-        const trader = this.players.get(b.owner)?.traders[b.type];
-        if (view.ship) view.ship.visible = false;
-        if (!trader) continue;
-        fraction = this.animateTrader(b, view, elapsed);
-        color = trader.docked ? 0xfacc15 : 0x94a3b8;
-      } else if (isProducer(b)) {
-        const duration = productionMs(b.type, b.level);
-        const running = !b.paused && !b.unpaid && !b.blocked && !b.starved && !b.plantingMs;
-        const batch = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : duration;
-        // Orchards and sheep farms run as fast as their meadow allows (#42).
-        const pace = b.meadow !== undefined ? meadowFactor(b.meadow, meadowFullFor(this.players.get(b.owner)?.research ?? [])) : 1;
-        fraction = Math.min(1, (b.progressMs + (running ? elapsed * pace : 0)) / batch);
-        const stuck = b.blocked || b.starved || b.unpaid || b.noOre || b.meadow === 0;
-        color = stuck ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8;
-        if (b.paused) drawPause(view.status);
-        else if (stuck) drawWarning(view.status);
-      } else {
-        continue;
+      // Only what changed is touched: a Graphics redraw or a visibility flip makes Pixi rebuild
+      // the buildings' drawing list, scale and tint do not.
+      const bar = this.barFor(b, view, elapsed);
+      view.bar.visible = bar !== undefined;
+      if (view.statusKind !== bar?.status) {
+        view.statusKind = bar?.status;
+        view.status.clear();
+        if (bar?.status === 'pause') drawPause(view.status);
+        else if (bar?.status === 'warning') drawWarning(view.status);
       }
-      const x = (SIZE - BAR_W) / 2;
-      view.bar.roundRect(x, SIZE - 9, BAR_W, 5, 2.5).fill({ color: 0x000000, alpha: 0.55 });
-      if (fraction > 0) view.bar.roundRect(x, SIZE - 9, BAR_W * fraction, 5, 2.5).fill(color);
+      if (!bar) continue;
+      view.fill.visible = bar.fraction > 0;
+      view.fill.scale.x = bar.fraction;
+      view.fill.tint = bar.color;
     }
+  }
+
+  /** The progress bar of a building this frame; undefined for buildings without one. */
+  private barFor(b: Building, view: BuildingView, elapsed: number): Bar | undefined {
+    if (b.type === 'warehouse' || b.type === 'library') return undefined;
+    if (b.type === 'house') {
+      return {
+        fraction: Math.min(1, (b.timerMs + elapsed) / HOUSE_INTERVAL_MS),
+        color: b.lastMeal === 'hungry' ? 0xf87171 : b.lastMeal === 'both-kinds' ? 0xfacc15 : 0x4ade80,
+        status: b.lastMeal === 'hungry' ? 'warning' : undefined,
+      };
+    }
+    if (b.type === 'harbor' || b.type === 'caravan') {
+      const trader = this.players.get(b.owner)?.traders[b.type];
+      if (!trader) {
+        if (view.ship) view.ship.visible = false;
+        return undefined;
+      }
+      return { fraction: this.animateTrader(b, view, elapsed), color: trader.docked ? 0xfacc15 : 0x94a3b8 };
+    }
+    if (!isProducer(b)) return undefined;
+    const duration = productionMs(b.type, b.level);
+    const running = !b.paused && !b.unpaid && !b.blocked && !b.starved && !b.plantingMs;
+    const batch = b.type === 'woodcutter' && b.slow ? SLOW_GATHER_MS : duration;
+    // Orchards and sheep farms run as fast as their meadow allows (#42).
+    const pace = b.meadow !== undefined ? meadowFactor(b.meadow, meadowFullFor(this.players.get(b.owner)?.research ?? [])) : 1;
+    const stuck = b.blocked || b.starved || b.unpaid || b.noOre || b.meadow === 0;
+    return {
+      fraction: Math.min(1, (b.progressMs + (running ? elapsed * pace : 0)) / batch),
+      color: stuck ? 0xf87171 : b.paused ? 0x94a3b8 : 0x38bdf8,
+      status: b.paused ? 'pause' : stuck ? 'warning' : undefined,
+    };
   }
 
   /** Shows the ship at the quay, or sailing in shortly before it arrives; returns the bar's fill. */
@@ -815,10 +879,15 @@ function createBuildingView(texture: Texture, color: string, key: string): Build
   });
   level.anchor.set(0.5);
   level.position.set(SIZE - 10, 10);
-  const bar = new Graphics();
+  // The bar: a dark track and a white fill at full width, tinted and scaled per frame.
+  const x = (SIZE - BAR_W) / 2;
+  const fill = new Graphics().roundRect(0, 0, BAR_W, 5, 2.5).fill(0xffffff);
+  fill.position.set(x, SIZE - 9);
+  const bar = new Container({ visible: false });
+  bar.addChild(new Graphics().roundRect(x, SIZE - 9, BAR_W, 5, 2.5).fill({ color: 0x000000, alpha: 0.55 }), fill);
   const status = new Graphics();
   root.addChild(drawPlate(new Graphics(), color), art, badge, level, bar, status);
-  return { root, art, level, bar, status, key };
+  return { root, art, level, bar, fill, status, statusKind: undefined, key };
 }
 
 function drawPause(g: Graphics): void {
