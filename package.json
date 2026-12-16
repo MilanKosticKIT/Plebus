@@ -14,9 +14,10 @@
     "start": "node --disable-warning=ExperimentalWarning server/src/main.ts",
     "test": "vitest run",
     "test:balance": "BALANCE=1 vitest run",
-    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json && tsc -p apple/core/tsconfig.json && tsc -p apple/core/tsconfig.test.json",
     "up": "npm run build && docker compose up -d --build",
-    "down": "docker compose down"
+    "down": "docker compose down",
+    "build:core": "node --disable-warning=ExperimentalWarning apple/core/build.ts"
   },
   "dependencies": {
     "ws": "8.22.2"

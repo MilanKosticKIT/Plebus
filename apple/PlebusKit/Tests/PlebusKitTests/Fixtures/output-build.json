@@ -1,0 +1,17 @@
+{
+  "send": [
+    {
+      "t": "build",
+      "type": "woodcutter",
+      "x": 18,
+      "y": 41
+    }
+  ],
+  "store": [],
+  "haptic": "light",
+  "open": null,
+  "camera": null,
+  "viewChanged": true,
+  "sceneChanged": true,
+  "terrainChanged": false
+}

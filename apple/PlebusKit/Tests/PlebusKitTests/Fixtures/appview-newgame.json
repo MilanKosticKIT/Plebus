@@ -1,0 +1,282 @@
+{
+  "screen": "newgame",
+  "overlay": null,
+  "version": "1.8.1",
+  "offline": false,
+  "toasts": [],
+  "mainMenu": null,
+  "newGame": {
+    "title": "New game",
+    "groups": [
+      {
+        "key": "start",
+        "label": "Starting resources",
+        "options": [
+          {
+            "label": "Little",
+            "small": "50",
+            "selected": true,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:start:little"
+            }
+          },
+          {
+            "label": "Middle",
+            "small": "75",
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:start:middle"
+            }
+          },
+          {
+            "label": "Much",
+            "small": "100",
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:start:much"
+            }
+          }
+        ]
+      },
+      {
+        "key": "mapType",
+        "label": "Map type",
+        "options": [
+          {
+            "label": "Island",
+            "small": null,
+            "selected": true,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapType:island"
+            }
+          },
+          {
+            "label": "Coast",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapType:coast"
+            }
+          },
+          {
+            "label": "Lakes",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapType:lakes"
+            }
+          },
+          {
+            "label": "Land",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapType:land"
+            }
+          }
+        ]
+      },
+      {
+        "key": "mapSize",
+        "label": "Map size",
+        "options": [
+          {
+            "label": "Small",
+            "small": "128×80",
+            "selected": true,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapSize:small"
+            }
+          },
+          {
+            "label": "Medium",
+            "small": "192×120",
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapSize:medium"
+            }
+          },
+          {
+            "label": "Large",
+            "small": "256×160",
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapSize:large"
+            }
+          },
+          {
+            "label": "Huge",
+            "small": "384×240",
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:mapSize:huge"
+            }
+          }
+        ]
+      },
+      {
+        "key": "peopleGoal",
+        "label": "Victory: people",
+        "options": [
+          {
+            "label": "Off",
+            "small": null,
+            "selected": true,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:peopleGoal:0"
+            }
+          },
+          {
+            "label": "500",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:peopleGoal:500"
+            }
+          },
+          {
+            "label": "1000",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:peopleGoal:1000"
+            }
+          },
+          {
+            "label": "1500",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:peopleGoal:1500"
+            }
+          }
+        ]
+      },
+      {
+        "key": "goldGoal",
+        "label": "Victory: gold",
+        "options": [
+          {
+            "label": "Off",
+            "small": null,
+            "selected": true,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:goldGoal:0"
+            }
+          },
+          {
+            "label": "5k",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:goldGoal:5000"
+            }
+          },
+          {
+            "label": "35k",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:goldGoal:35000"
+            }
+          },
+          {
+            "label": "125k",
+            "small": null,
+            "selected": false,
+            "action": {
+              "e": "button",
+              "id": "newgame.set:goldGoal:125000"
+            }
+          }
+        ]
+      }
+    ],
+    "seedLabel": "Seed",
+    "seed": "439961",
+    "randomSeed": {
+      "id": "newgame.random",
+      "label": [
+        {
+          "text": "Random seed"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "newgame.random"
+      },
+      "tone": "action"
+    },
+    "hint": "Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. The same seed, type and size always give the same map.",
+    "preview": {
+      "width": 128,
+      "height": 80,
+      "tiles": "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosffsssoooooooooooooooooooooooooooooooooooooooooossssooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosooooooooosffffffsssssoooooooooooooooooooooooosssssssooooosggggssssoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosgsoooooosssffffffffffgssoooooooooooooooooooossgffffffsssssgggggggggsssssooooooooooooooooooooooooooooooooooooooooooooooooossssssgggsoooosggggfffffmffffggsoooooooooooooooooosgggfffffffffffggggggggggggggsoooooooooooooooooooooooooooooooooooooooooooooossgggggggggsooosggggfffffffmmffggsooooooooooooooooosgggfffffmmffgggggggggggggggggsooooooooooooooooooooooooooooooooooooooooooooosggggggggggggsssgggfffffffffmmmfgggsooooooooooooooosgggffggggmmfgggggggggggmggggggsooooooooooooooooooooooooooooooooooooooooooossgggggggggggggggggggfffffffgmmmmmggggsooooooooooooosggggfgggggmmggggmggggggggmgggggsoooooooooooooooooooooooooooooooooooooooosssgggggffgggggggggggggggffffgggmmmmgggggsooooooooooooosgggfffggggmmggggmggggggggmggggsooooooooooooooooooooooooossssssssssssssssgggggggffffffffgggggggggggggggggggmgggggggsooooooooooosffffffffmmmmmgggmmgggggggggggggsoooooooooooooooooossssossggggggggggggggggggggggffffffffffffggggggggggggggggggggggggsooooooooooosffmmmmmmfmmmggggmmgggggggggggggfsoooooooooooooooosggggsgggggggggggggggggggggggfffffffffffffffgggggggggggggggggggggggsoooooooooosggmmmmfgggffgggmmggggggggggggggffsooooooooooooooosggggggggmmgggggggggggfffggggfffffffffssssssssggggggggggggggggggggggsooooooooosgmmmmffgggfffgmmmggggggggggggggfffsooooooooooooosffgggggmmmgggggggggggffffgggffffffffssoooooooossssggggggsggggggggggggsoooooooosgmggfffgggfffgmmgggggggggggggggmmffsoooooooooooosffffgggmmmgggggggggggffffggffffffffsooooooooooooosggggssossgggggggggggssssooosgggggffggggggggmggggggggggggggggmmmffsooooooooooosffffggmmmmgggggggggggffffffffffffffsooooooooooooosgggsooooossgggggggggggggssssgggggggggggggggmggggggggggggggggmmmgffooooooooooosffffffmmmmgggggggggggffffffffffffffsooooooooooooosgggsooooooosgggggggggggggggggggggggggggggggmggggggggggggggggmmmgggoooooooooosfffffffmmmgggggggggggfffffffffffffffsooooooooooossggggsooooooosgggggggggggggggggggggggggggggggmmmggggggggggggggmmmmggoooooooooosfffffffmmmggggggggggfffffffffffffffffsooooooooosffggggsoooooosffgggffffffgggggggggggggggggggggggmmmmgggggggggmmmmmmggoooooooooosfffffffmmggggggggggffffffffffffffffffsoooooooosfffffffsoooooosffffffffffffggggggggggggggggggggggggmmmgggggggmmmmmmgggoooooooooosfffffffmfffffgggggffffffffffffffffffffssssoooosfffffffssssssoosfffffffffffggggggggggggggggggggggggggmmmmmmmmmmmmgggggooooooooosfffffffmmffffffggggffffffffffffffffffffffffssssffffffffffffffsosffffffssfffggggggggggggmmmmggggggggggggggmmmmmmmgggggsoooooooosffffffffmffffffffffffffffffffffffffffffffffffffffffffffffffffffsfffffffssffggggggggggggmmmmmmgggggggggggggggmmmmmgggssooooooooosffffffffmffffffffffffffffffffffffffffmmmffmffffffffffffffffffffffffffffffffggggggggggggmmggmmggggggggggggggggmmmgggsoooooooooosgffffffffmmffffffffffffffmmmmmfffffffmmmffffmmmfffffffffffffffffffffffffffffggggggggggggmggggmmggggggggggggggggmggggsoooooooooosgffffffffmmffffffffmmmmmmmmmmmmmmmmmmmmmfffffmmmmmmmmmffffffffffffffffffffffggggggggggggggggggmggggggggggggggggggggsooooooooooosgmmggmmmffmmfffffffmmmmmmmmffffmmmmmmmmffffffmmmmmmmffffffffffffffffffffffffggggggggggggggggggmmgggggggggggggggggggsooooooooooosgmmmmmmmmfmmfffffmmmmmmmmmgfffffmmmmmmffffffffmmmmmmffffffffffffffffffffffffgggggggggggggggggggmmggggggggggggggggggsoooooooooosgggmmmmmmmmmmmmmmmmmmmmmmmgggfffmmmffffffffffffmmmmmmmgggfffffffffffffffffffgggggggggggggggggggggmmmgggggggggggggggsoooooooooooosgggmmmmmmmmmmmmmgffmmmmmmgggggfmmmffffggggffggmmmgmmmggggffffffffffffffffffggggggggggggggggggggggmmmmgggggggggggggsoooooooooooosgggmmmmmmmmmmmmmgffmmmmmmgggggfmfmffggggggggggmmmgmmmggggfffffffffffffffffgggggggggggggggggggggggmmmggggggggggggggsoooooooooooosggggmmmmmmmmmmmmgfffmmmmmggggggffffmmmggggggggmmggmmmggggffffffffffffggggggggggggggggggggggmgggggmmmggggfffffffggfsooooooooooosgggggggmmmmmmmmmmgmffgmmmmmmgggggfggggmmmmmmgggmmgggmmmgggffffffffffffggggggggggggggggggggmmmmmmmmmmmgggffffffffffsoooooooooooosggggggggggmmmmmmmmmggggggmmmmmmgggggggmmmmmmmggmmggggmmgggfffffffffffggggggggggggggggggggmmggggmmmmmmggfffffffffffsoooooooooooosggggggggggggmmmmmmmggggggggggggggggsggmmmmmmmmmmggggggmmmggffffffffffgmmgggggggggggmmmmmmmggggggmmmmmggfffffffffffsoooooooooooosgggggggggggggmmmmgggggggggggggggggssgggggmmmmmmgggggggmmmmmfffffffffgmmmmmggggggggmmmmmgggggggggggmmmggfffffffffffsoooooooooooosggggggggggggggmmgggggggggggggggggggggggggmmmmmmgggggggggggmmffffffffmmmmmmmmgggggmmmgggggggggggggggmggffffffffffffsoooooooooooosggggggggggggggggggggggggggggggggggggggggggmmmmggggggggggggfmmfmmmmmmmmgggmmmggggmmmgggggggggggggggggggffffffffffffsoooooooooooosggggggggggggggggggggggggggggggggggggggggggmmmgggggggggggggffmmmmmmmggggggggmmgggmmmgggggggggggggggggggfffffffffffsooooooooooooosggggggggggggggggggggggggggggggggggggggggggmmggggggggggggggffffffffgggggggggmmgggmmggggggggggggggggggggffffffffffsoooooooooooooosgggggggggggggggggggggggggggggggggggggggggmmmggggggggggggggfffffffgggggggggggmmmmmgggggggggggggggggggggfffffffffsooooooooooooooosgggggggggggggggggggggggggggggggggggggggggmmgggggggggggggggfffffffggggggggggggmmgggggggggggggggggggggggffffffffsoooooooooooooooosgggggggggggggggggggggggggggsgggggggggggggmggggggggggggggggffffffggggggggggggggggggggggggggggggggggggggfffffffsooooooooooooooooosggggggggggggggggggggggggggsosgggggggggggmmggggggggggggggggfffffggggggggggggggggggggfffggggggggggggggggfffffffsoooooooooooooooosgggggggggggggggggggggggggggssggggggggggggmmgggggggggggggggfffgggggggggggggggggggggggffffffffggggggggggggfffffsoooooooooooooooooosggggggggggggggggggggggggggggggggggggggffmmmggggggmmgggggfffggggggggggggggggggggggggfffffffffggggggggggggfffsooooooooooooooooooosfgggggggggggggggggggggggggggggmggggggfffgmmmmggmmmmgggggfffggggggggggggggggggggggggfffffffffggggggggggggggsoooooooooooooooooooosggggggggggggggggggggggggggggggmgggggggffgggmmmmmmmmmgggggffggggggggggggggggggggggggfffffffffgggssssssssggsooooooooooooooooooooosgggggggggggggggggggggggggggggggggggggggggggggmmmmmmggggggggggggggggggggggggggggggggffffffffggssoooooooossoooooooooooooooooooooosgggggggggggggggggggggggggggggggggggggggggggggmmmggggggggggggggggggggggggggggggggggggggggggggsooooooooooooooooooooooooooooooooooosggggggggggggmmmmggggggggggggggggggggggggggggmmgggggggggggggggggggggggggggggggggggggmgggggssooooooooooooooooooooooooooooooooooooosggggggggggmmmmmmggggggggmgggfggggggggggfgggmmgggggggggggggggggggffgggggggggggggggmmggggsooooooooooooooooooooooooooooooooooooooosggggggggggmmmmmmmmmmmmmmmfffffgggfggggfffgmmmggggggggggggggggggfffgggggggggggggggmmgggsooooooooooooooooooooooooooooooooooooooossgggggggggggmmmggggmmmmmmfffffffffffffffmmmmmggggggggggggggggggggffgggggggggggggggggggggsoooooooooooooooooooooooooooooooooooossgggggggggggggggggggggmmmffffffffffffffffmmggggggggggggggggggggggggggggggfgggggggggggggggggssooooooooooooooooooooooooooooooooosgggggggggggggggggggggggggffffffffffffffffmmfgggggggggggggggggggggggggggggmmmmgggggggggggggggggsooooooooooooooooooooooooooooooosggggggggggggggggggggggggggfffffffffffffffmmffgggggggggggggggggggggggggggmmmmmfggggggggggggggggggssssoooooooooooooosoooooooooossggggggggggggggggmggggggggggfffffffffffffffmmffggggggggggggggmmgggggggggggmmfmmffgggggggggggggggggggffssooooooooooosgssooooooosgggggggggggggggggmmggggggggggfffffffffffffffmmffggggggggggggggmmgggggggggggmmfmmffggggggggggggggggggggfffsooooooooosggggsooooooggggggggggggggggggmmgggggggggggfffffffffffffmmmfffgggggggggggggmmmggggggggggmmffffgggggggggggggggggggffffffsooooooosfgggggsooooogggggggggggmggggggmmmmmmgggggggfffffffffffmmmmffffggggggggggggmmmmggggggggggmmffffgggggggggggggggggffffmmmffsooooosffgggggsooooogggggggggggmmggggmmmggggggggggggffffffggfmmmmmfmmmmmggggggggggmmmmmggggggggfffffffggggggggggggggggffffmmmmmffsooosfffmmmgggsoooogggggggggggmmmfgmmmmggggggggggggffffffggfmmmmffmmmmmmgggggggggmmmmmggggggggfffffsssssssgggggggggffffffmmmmmffsoosffffmgggggsooooggggggggggggmmmmmmmgggggggmmmmggffffffgggfffffmmmffmmgggggggffmmmmmmgggggggffffsooooooossggggggfffffffmmmmmmffssggggggggggsoooooggggggggggggmmmmmmmmgggggggmmmmggggggggggffffffmfffmmgggggffffmmmmmmmmmmmmgfffsoooooooooosgggggffffffmmfffffffggggggggggggsooooogggggggggggggfgmmmmmggggggggmmmmgggggggggffffffmffffmfffffffffmmmmmmmmmmmmmfffsooooooooooosgggfffmmmmmfffffffgggggggggggffsoooooggggggggggggggggggmmggggggggggggggggggggggfffffmffffmfffffffmmmfgmmmmmmmmmggffsooooooooooosggfmmmmmmmfffffffgggggggggggfffsooooogggggggggggggggggggmmggggggggggggggggggggffffffmffffmmmfffmmmfffggmmmmggggggffsooooooooooosfffmfffffffffffffgggggggggggfffsoooooggggggggggggggggggggmgggggggggggggggggggfffffffmfffffmmmmmmfffggggmmggggggggggsooooooooooosfffffffffffffffffggggggggggfffffsooooggggggggggggggggggggmggggggggggggggggggfffffffffmffffmmmmfffffgggfmmfgggggggggsoooooooooooosfffffffffffffffffgggggggggfffffsoooogggggggggggggggggggmmgggggggggggggggggggffffffffmfffffffffffffgggmmmgmmmmgggggsoooooooooooosffffffffffffffffggggggggggfffffsooooggggggggggggggggggmmmgggggggggggggggggggffffffffmfffffffffffffgmmmmgmmmmmgggggsooooooooooooosfffffffffffffffgggggggggggffffsooooggggggggggggggggggmmmgggggggggggggggggggffffffffffffffffffffffmmmmmgmmmmmgggggsooooooooooooosffffffffffffffggggggggggggffffsoooosgggggggggggggggggmmggggggggggsgggggggggfffffffffffffffffffffffmmmmmmmmgmgggggsooooooooooooosfffffffffffffggggggggggggggfffsoooosgggggggggggggffggmggggggggggsosgggggggssffffffffffsffffffffffffgmmmmmgggggggfsoooooooooooooosffffffggggggggggggggggggggggsoooooosggggggmmgggfffggggggggggggsooosssssssoossssffffssosfffffffffffgggmmgggggggffsooooooooooooooosffffggggggggggggggggggggggsoooooooosgggggmffgfffffggssssggggsooooooooooooooooosffsooosffffffffffggggggggggggffsoooooooooooooooosffffggggggggggggggssssssssooooooooosgggggffffffsssssoooossssooooooooooooooooooossooooosfffffffffgggggggggggffsoooooooooooooooooosfffgggggggggggggsooooooooooooooooosggggffffsssoooooooooooooooooooooooooooooooooooooooosffffffffgggggggggggfsooooooooooooooooooosffmmmmmggggggggsooooooooooooooooooossssssssoooooooooooooooooooooooooooooooooooooooooooosffffffffggsssssssssooooooooooooooooooooosfggggmggggssssooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosssffffsssoooooooooooooooooooooooooooooosggggggggggsoooooooooooooooooooo",
+      "key": "439961/island/small"
+    },
+    "colors": {
+      "g": "#6d9041",
+      "f": "#365c30",
+      "s": "#3ca7a6",
+      "o": "#1f6fa8",
+      "m": "#7b8794"
+    },
+    "sizeText": "Small: 128 × 80 cells",
+    "back": {
+      "id": "newgame.back",
+      "label": [
+        {
+          "text": "Back"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "newgame.back"
+      },
+      "tone": "action"
+    },
+    "start": {
+      "id": "newgame.start",
+      "label": [
+        {
+          "text": "Start game"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "newgame.start"
+      },
+      "tone": "primary"
+    }
+  },
+  "load": null,
+  "login": null,
+  "game": null,
+  "menu": null,
+  "stats": null,
+  "research": null,
+  "market": null,
+  "help": null,
+  "victory": null
+}

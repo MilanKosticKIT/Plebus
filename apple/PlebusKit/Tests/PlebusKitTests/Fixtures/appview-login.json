@@ -1,0 +1,68 @@
+{
+  "screen": "main",
+  "overlay": null,
+  "version": "1.8.1",
+  "offline": false,
+  "toasts": [],
+  "mainMenu": {
+    "title": "Plebus",
+    "subtitle": "Build a small economy on a shared island.",
+    "continue": null,
+    "current": [],
+    "gamesTitle": "Running games",
+    "games": [],
+    "newGame": {
+      "id": "main.new",
+      "label": [
+        {
+          "text": "New game"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.new"
+      },
+      "tone": "action"
+    },
+    "loadGame": {
+      "id": "main.load",
+      "label": [
+        {
+          "text": "Load game"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.load"
+      },
+      "tone": "action"
+    },
+    "encyclopedia": {
+      "id": "main.help",
+      "label": [
+        {
+          "text": "Encyclopedia"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.help"
+      },
+      "tone": "action"
+    },
+    "version": "Version 1.8.1"
+  },
+  "newGame": null,
+  "load": null,
+  "login": null,
+  "game": null,
+  "menu": null,
+  "stats": null,
+  "research": null,
+  "market": null,
+  "help": null,
+  "victory": null
+}

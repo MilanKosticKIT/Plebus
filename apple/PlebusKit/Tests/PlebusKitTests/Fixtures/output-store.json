@@ -1,0 +1,15 @@
+{
+  "send": [],
+  "store": [
+    {
+      "set": "buildBarOpen",
+      "value": false
+    }
+  ],
+  "haptic": null,
+  "open": null,
+  "camera": null,
+  "viewChanged": true,
+  "sceneChanged": false,
+  "terrainChanged": false
+}

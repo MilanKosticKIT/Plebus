@@ -1,0 +1,567 @@
+// THE CONTRACT between the TypeScript core and the Swift app: every type the Swift side decodes
+// (apple/PlebusKit/Sources/PlebusKit/View/*.swift mirrors this file field by field). Plain JSON
+// only. Change both sides together and regenerate the fixtures (`npx vitest run apple/core`).
+import type { BuildingType, ClientMessage, Resource } from '../../../shared/src/index.ts';
+import type { CoreEvent } from './events.ts';
+
+export type Tone = 'good' | 'bad' | 'muted' | 'accent';
+
+/** One piece of rich text. Swift looks at which key is present. */
+export type Part =
+  | { text: string; bold?: boolean; tone?: Tone }
+  /** A good's icon (painted or vector, `ArtCatalog.goods`). */
+  | { good: Resource }
+  /** A building's picture at a level (`ArtCatalog.buildings`). */
+  | { building: BuildingType; level: number }
+  /** The residents icon. */
+  | { people: true }
+  /** A coloured dot, a player's colour. */
+  | { dot: string }
+  /** Seconds left, ticking: `ceil(max(0, untilMs − (now − at) · pace) / 1000)`. */
+  | { countdown: { untilMs: number; at: number; pace: number } }
+  /** A keyboard hint; hidden on a phone, kept for a later iPad/Mac keyboard. */
+  | { key: string };
+export type Rich = Part[];
+
+export type ButtonTone = 'primary' | 'danger' | 'action' | 'primaryAction';
+
+/** Every button carries the complete event it sends: Swift calls `event(button.action)`. */
+export interface Button {
+  id: string;
+  label: Rich;
+  enabled: boolean;
+  tone?: ButtonTone;
+  action: CoreEvent;
+}
+
+export interface Row {
+  label: string;
+  value: Rich;
+}
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'error' | 'info';
+  /** `now` when it disappears (3 s after it came, like ui.ts toast). */
+  until: number;
+}
+
+export type Screen = 'main' | 'newgame' | 'load' | 'login' | 'game';
+export type Overlay = 'menu' | 'stats' | 'research' | 'market' | 'help' | 'victory';
+
+export interface AppView {
+  screen: Screen;
+  /** The overlay on top, the browser's `hidden` flags reduced to one (only one is open at a time). */
+  overlay: Overlay | null;
+  /** E.g. "1.8.1". */
+  version: string;
+  offline: boolean;
+  toasts: Toast[];
+  mainMenu: MainMenuView | null;
+  newGame: NewGameView | null;
+  load: LoadView | null;
+  login: LoginView | null;
+  game: GameHud | null;
+  menu: PauseMenuView | null;
+  stats: StatsView | null;
+  research: ResearchView | null;
+  market: MarketView | null;
+  /** The encyclopedia page to show (absolute URL); kept while closed so the page survives. */
+  help: { url: string; open: boolean; close: Button } | null;
+  victory: VictoryView | null;
+}
+
+// --- Screens before the game ---------------------------------------------------------------
+
+export interface GameEntry {
+  id: string;
+  /** "2 players" / "No players yet". */
+  title: string;
+  /** "paused · played 1 h 5 min". */
+  date: string;
+  /** Map text and the players with their colour dots. */
+  meta: Rich;
+  open: Button;
+}
+
+export interface MainMenuView {
+  title: string;
+  subtitle: string;
+  continue: Button | null;
+  /** "Your game: …", empty when there is none. */
+  current: Rich;
+  /** "Running games" heading, shown when `games` is not empty. */
+  gamesTitle: string;
+  games: GameEntry[];
+  newGame: Button;
+  loadGame: Button;
+  encyclopedia: Button;
+  /** "Version 1.8.1". */
+  version: string;
+}
+
+export interface SegmentOption {
+  label: string;
+  small: string | null;
+  selected: boolean;
+  action: CoreEvent;
+}
+
+export interface SegmentGroup {
+  key: string;
+  label: string;
+  options: SegmentOption[];
+}
+
+export interface NewGameView {
+  title: string;
+  groups: SegmentGroup[];
+  seedLabel: string;
+  seed: string;
+  randomSeed: Button;
+  hint: string;
+  /** One character per cell (`g f s o m`), drawn with `colors`, one pixel per cell. */
+  preview: { width: number; height: number; tiles: string; key: string };
+  /** preview.ts COLORS: terrain code → '#rrggbb'. */
+  colors: Record<string, string>;
+  sizeText: string;
+  back: Button;
+  start: Button;
+}
+
+export interface SaveEntry {
+  id: string;
+  name: string;
+  /** Saved at, in the device's locale (toLocaleString). */
+  date: string;
+  meta: Rich;
+  load: Button;
+}
+
+export interface LoadView {
+  title: string;
+  loading: boolean;
+  /** "Loading…" while loading, else the text for an empty list. */
+  empty: string;
+  saves: SaveEntry[];
+  back: Button;
+}
+
+export interface ColorSwatch {
+  color: string;
+  selected: boolean;
+  enabled: boolean;
+  action: CoreEvent;
+}
+
+export interface LoginView {
+  title: string;
+  /** "Join this game: …". */
+  game: Rich;
+  continueAs: Button[];
+  nameLabel: string;
+  name: string;
+  namePlaceholder: string;
+  nameMax: number;
+  colorLabel: string;
+  colors: ColorSwatch[];
+  error: string;
+  join: Button;
+  back: Button;
+}
+
+// --- In the game ---------------------------------------------------------------------------
+
+export interface Chip {
+  icon: Part;
+  amount: string;
+  /** "/ 60", "/ 5k"; null without a limit. */
+  cap: string | null;
+  full: boolean;
+  /** Tooltip / accessibility text: "Wood 12 of 60". */
+  title: string;
+}
+
+export interface GoodGroup {
+  id: string;
+  name: string;
+  open: boolean;
+  full: boolean;
+  head: Chip;
+  chips: Chip[];
+  toggle: Button;
+}
+
+export interface TopBarView {
+  me: Button;
+  money: Chip;
+  groups: GoodGroup[];
+  people: Chip;
+  players: Button[];
+  speed: {
+    paused: boolean;
+    pause: Button;
+    canPause: boolean;
+    options: { label: string; active: boolean; action: CoreEvent }[];
+  };
+  stats: Button;
+  menu: Button;
+}
+
+export interface BuildTab {
+  id: string;
+  key: string;
+  name: string;
+  icon: { building: BuildingType; level: number };
+  active: boolean;
+  open: boolean;
+  action: CoreEvent;
+}
+
+export interface BuildBarView {
+  open: boolean;
+  toggle: Button;
+  tabs: BuildTab[];
+}
+
+export interface BuildCard {
+  type: BuildingType;
+  key: string;
+  name: string;
+  icon: { building: BuildingType; level: number };
+  cost: Rich;
+  yield: Rich;
+  /** The needs text, or "🔒 reason". */
+  needs: Rich;
+  /** "2/4" built / allowed, or "". */
+  cap: string;
+  locked: boolean;
+  poor: boolean;
+  active: boolean;
+  action: CoreEvent;
+}
+
+export interface BuildMenuView {
+  title: string;
+  cards: BuildCard[];
+  /** The category's about text, or the details of the card last touched (title, chain, text, needs, lock). */
+  info: { title: string | null; chain: Rich; text: Rich[] };
+}
+
+export interface PanelView {
+  /** "Woodcutter · Level 1/5". */
+  title: string;
+  type: BuildingType;
+  level: number;
+  help: Button;
+  owner: { name: string; color: string; you: boolean };
+  rows: Row[];
+  actions: Button[];
+}
+
+export interface GameHud {
+  topBar: TopBarView;
+  buildBar: BuildBarView;
+  buildMenu: BuildMenuView | null;
+  placingPill: { type: BuildingType; what: Rich; cost: Rich; stop: Button } | null;
+  confirm: { text: string; ok: boolean; cancel: Button; build: Button } | null;
+  panel: PanelView | null;
+  pauseBanner: { text: Rich; resume: Button | null } | null;
+  /** The long-press tip at a cell; Swift places it over that cell. */
+  tip: { text: string; x: number; y: number } | null;
+  nerd: NerdView | null;
+  zoom: { home: Button };
+}
+
+// --- Overlays ------------------------------------------------------------------------------
+
+export interface PauseMenuView {
+  title: string;
+  saveTitle: string;
+  saveName: string;
+  saveMax: number;
+  save: Button;
+  controlsTitle: string;
+  controls: { term: string; text: string }[];
+  encyclopedia: Button;
+  nerd: Button;
+  loadGame: Button;
+  mainMenu: Button;
+  hint: string;
+  endGame: Button;
+  /** The browser asks with confirm(); the app shows this text in an alert before sending. */
+  endGameConfirm: string;
+  close: Button;
+  version: string;
+}
+
+export interface StatsRow {
+  resource: Resource;
+  name: string;
+  stock: string;
+  cap: string | null;
+  full: boolean;
+  made: string;
+  used: string;
+  net: string;
+  netTone: Tone | null;
+}
+
+export interface StatsView {
+  title: string;
+  players: Button[];
+  residents: number;
+  status: { text: string; tone: Tone }[];
+  columns: string[];
+  rows: StatsRow[];
+  buildingsTitle: string;
+  buildings: { type: BuildingType; count: string; name: string; level: string; title: string }[];
+  /** "No buildings yet." when empty. */
+  buildingsEmpty: string;
+  reserves: { title: string; hint: string; goods: { resource: Resource; name: string; value: string }[] } | null;
+  hint: string;
+  close: Button;
+}
+
+export interface TechCard {
+  id: string;
+  name: string;
+  icon: { building: BuildingType; level: number };
+  state: 'done' | 'open' | 'locked';
+  stateText: string;
+  selected: boolean;
+  action: CoreEvent;
+}
+
+export interface ResearchView {
+  kicker: string;
+  title: string;
+  stock: Chip[];
+  head: {
+    icon: { building: BuildingType; level: number } | null;
+    title: string;
+    text: string;
+    next: { title: string; cost: Rich; text: string; missing: string | null; upgrade: Button } | { title: string; highest: true } | null;
+  };
+  tiers: { label: string; icon: { building: BuildingType; level: number }; lines: string[]; state: 'current' | 'reached' | 'later' }[];
+  groups: { title: string; techs: TechCard[] }[];
+  detail: {
+    kicker: string;
+    icon: { building: BuildingType; level: number };
+    title: string;
+    text: string;
+    facts: { value: Rich; label: string }[];
+    requires: Rich;
+    cost: Rich;
+    note: { text: string; tone: Tone | null } | null;
+    research: Button;
+  };
+  close: Button;
+}
+
+export interface MarketGood {
+  resource: Resource;
+  name: string;
+  /** "12/60": the player's stock and storage. */
+  have: string;
+  open: boolean;
+  /** Not traded at this level: "From harbor level 3". */
+  later: string | null;
+  offer: string;
+  buyPrice: Rich;
+  buy: Button[];
+  sellPrice: Rich;
+  sell: Button[];
+  auto: {
+    enabled: boolean;
+    toggle: Button;
+    keep: string;
+    max: string;
+    order: string;
+    up: Button | null;
+    note: string | null;
+  } | null;
+}
+
+export interface MarketView {
+  title: string;
+  status: Rich;
+  routes: Button[];
+  goods: MarketGood[];
+  logTitle: string;
+  totals: Rich | null;
+  log: { ago: string; text: Rich; money: Rich; tone: Tone }[];
+  logEmpty: string;
+  hint: string;
+  close: Button;
+}
+
+export interface VictoryView {
+  title: string;
+  text: string;
+  close: Button;
+}
+
+export interface NerdRow {
+  label: string;
+  value: string;
+  tone: 'bad' | 'warn' | null;
+}
+
+export interface NerdView {
+  title: string;
+  sections: { title: string; rows: NerdRow[]; table?: { head: string[]; rows: { cells: string[]; tone: 'bad' | 'warn' | null }[] }; notes?: string[] }[];
+}
+
+// --- Map -----------------------------------------------------------------------------------
+
+export interface ArtCell {
+  file: string;
+  col: number;
+  row: number;
+}
+
+export interface SceneBuilding {
+  id: number;
+  type: BuildingType;
+  level: number;
+  x: number;
+  y: number;
+  color: string;
+  /** Rebuild the node only when this changes (`type|color`, like scene.ts). */
+  key: string;
+  art: ArtCell;
+  /** fraction(t) = clamp(a + b·t, 0, 1), t = game-ms since `SceneView.at` (= (now − at) · pace). */
+  bar: { a: number; b: number; color: string } | null;
+  status: 'pause' | 'warning' | null;
+  /** Harbor and caravan post: inputs of scene.ts animateTrader. */
+  trader: { docked: boolean; timerMs: number; approachMs: number } | null;
+  /** The side of the berth (unit step), trade posts only. */
+  berth: [number, number] | null;
+}
+
+export interface GhostView {
+  x: number;
+  y: number;
+  ok: boolean;
+  berth: [number, number] | null;
+  hints: { dx: number; dy: number; ok: boolean }[];
+  art: ArtCell;
+}
+
+export interface ForestMark {
+  cell: number;
+  /** Painted regrowth (art set) or the drawn fallback shapes of scene.ts setForest. */
+  art: ArtCell | null;
+  shape: 'seedlings' | 'stumps' | 'young' | null;
+  wood: number;
+}
+
+export interface WildSprite {
+  art: ArtCell;
+  /** World px; anchor (0.5, anchorY) with y down. */
+  x: number;
+  y: number;
+  size: number;
+  flipX: boolean;
+  anchorY: number;
+}
+
+export interface GroundLayer {
+  alpha: number;
+  /** Outer loops with their holes, cell units. */
+  shapes: { outer: [number, number][]; holes: [number, number][][] }[];
+}
+
+export interface SceneView {
+  /** Bumps whenever anything below changed. */
+  version: number;
+  /** Bump per part, so Swift rebuilds only the part that changed. */
+  versions: { buildings: number; territories: number; forest: number; ore: number; patches: number; area: number; selection: number; placing: number };
+  myId: string | null;
+  width: number;
+  height: number;
+  buildings: SceneBuilding[];
+  // The parts below are null when Swift already has their version (scene(known)): keep the old one.
+  /** Calm outlines in cell units; `own` = the viewer's territory (carpet while placing). */
+  territories: { color: string; own: boolean; loops: [number, number][][]; outer: boolean[] }[] | null;
+  /** With `trees`: version `forest`. */
+  forest: ForestMark[] | null;
+  /** Map trees whose look differs from full: hidden or thinner. */
+  trees: { cell: number; visible: boolean; factor: number }[] | null;
+  ore: { cell: number; full: boolean; variant: number }[] | null;
+  /** Wild plants and animals on the meadow (fields.ts placeWild). With `ground`: version `patches`. */
+  wilds: WildSprite[] | null;
+  /** Painted patch ground per kind (scene.ts drawGround). */
+  ground: { kind: 'wheat' | 'flowers' | 'pasture'; file: string; layers: GroundLayer[] }[] | null;
+  area: { cells: number[]; plant: boolean } | null;
+  /** Cells, inclusive, of the selected building's footprint (berth included). */
+  selection: { x0: number; y0: number; x1: number; y1: number } | null;
+  placing: { type: BuildingType; ghost: GhostView | null } | null;
+  /** Game speed; 0 while paused. */
+  pace: number;
+  /** `now` when the last state arrived. */
+  at: number;
+}
+
+export interface TerrainView {
+  key: string;
+  width: number;
+  height: number;
+  /** One character per cell: g f s o m. */
+  tiles: string;
+  seed: number;
+}
+
+export interface ArtCatalog {
+  cell: number;
+  atlases: Record<string, { cols: number; rows: number; cell: number }>;
+  buildings: Record<string, { file: string; row: number; stages: number }>;
+  trader: { shipComing: ArtCell; shipHere: ArtCell; wagonComing: ArtCell; wagonHere: ArtCell };
+  /** Painted goods: an atlas cell (inset 8 px like atlasSvg); vector goods: an SVG string. */
+  goods: Record<string, { file: string; col: number; row: number; inset: number } | { svg: string }>;
+  people: string;
+}
+
+// --- Output of every call ------------------------------------------------------------------
+
+export type StoreOp =
+  | { set: 'known'; value: KnownSession[] }
+  | { set: 'current'; value: { token: string; gameId: string | null } | null }
+  | { set: 'nerd'; value: boolean }
+  | { set: 'buildBarOpen'; value: boolean };
+
+export interface KnownSession {
+  token: string;
+  name: string;
+  gameId?: string;
+}
+
+export type Haptic = 'light' | 'success' | 'warning' | 'error';
+
+export interface Output {
+  send: ClientMessage[];
+  store: StoreOp[];
+  haptic: Haptic | null;
+  open: { url: string } | null;
+  camera: { centerOn: { x: number; y: number } | null; zoomBy: number | null; seq: number } | null;
+  viewChanged: boolean;
+  sceneChanged: boolean;
+  terrainChanged: boolean;
+}
+
+/** What Swift passes to `create`. */
+export interface InitData {
+  version: string;
+  known: KnownSession[];
+  current: { token: string; gameId: string | null } | null;
+  nerd: boolean;
+  buildBarOpen: boolean;
+  /** E.g. "https://plebus.milan-kostic.ch/manual/". */
+  manualBase: string;
+  randomSeed: number;
+  /** Wall clock (ms since 1970) and `now` at the same moment, for the default save name. */
+  epochMs: number;
+  nowMs: number;
+}

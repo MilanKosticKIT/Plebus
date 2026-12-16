@@ -1,0 +1,14 @@
+{
+  "send": [
+    {
+      "t": "listGames"
+    }
+  ],
+  "store": [],
+  "haptic": null,
+  "open": null,
+  "camera": null,
+  "viewChanged": true,
+  "sceneChanged": false,
+  "terrainChanged": false
+}

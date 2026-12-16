@@ -1,0 +1,109 @@
+// Writes the contract fixtures: one JSON file per view type and scenario into
+// apple/PlebusKit/Tests/PlebusKitTests/Fixtures/. The Swift tests decode every one of them.
+// Deterministic: fixed seed, fixed clock, UTC.
+process.env.TZ = 'UTC';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { artCatalog } from '../src/art.ts';
+import type { TerrainView } from '../src/view.ts';
+import { GAME_ID, Harness, mapMessage, midGame, stateMessage, withHuman } from './helpers.ts';
+
+const DIR = fileURLToPath(new URL('../../PlebusKit/Tests/PlebusKitTests/Fixtures/', import.meta.url));
+
+const written = new Set<string>();
+function write(name: string, value: unknown): void {
+  writeFileSync(`${DIR}${name}.json`, `${JSON.stringify(value, null, 2)}\n`);
+  written.add(`${name}.json`);
+}
+
+describe('fixtures for PlebusKit', () => {
+  it('writes every view type', () => {
+    mkdirSync(DIR, { recursive: true });
+    for (const f of readdirSync(DIR)) if (f.endsWith('.json')) rmSync(`${DIR}${f}`);
+    const world = midGame(120);
+    const bot = world.players[0]!;
+
+    // Before the game.
+    const m = new Harness();
+    write('output-connection', m.online());
+    m.msg({ t: 'games', games: [{ id: GAME_ID, settings: world.settings, players: [{ name: bot.name, color: bot.color }], time: world.time, paused: true }] });
+    write('appview-main', m.view());
+    m.tap('main.new');
+    write('appview-newgame', m.view());
+    m.tap('newgame.back');
+    m.tap('main.load');
+    m.msg({ t: 'saves', saves: [{ id: 's1', name: 'Coast 12/16/26, 6:00 PM', savedAt: '2026-12-16T18:00:00.000Z', settings: world.settings, players: [{ name: 'Bot', color: '#f5a524' }], time: 600_000 }] });
+    write('appview-load', m.view());
+
+    const l = new Harness({ known: [{ token: 'tok-bot', name: 'Bot', gameId: GAME_ID }] });
+    l.online();
+    l.msg(mapMessage(world));
+    l.msg(stateMessage(withHuman(midGame(120)), 'bot'));
+    l.tap('game.open:g1');
+    write('appview-login', l.view());
+
+    // In the game.
+    const h = new Harness().playAs(world, 'bot');
+    write('terrain-small', JSON.parse(JSON.stringify({ key: h.core.terrainKey, width: world.width, height: world.height, tiles: h.core.scene.tilesText(), seed: world.settings.seed } satisfies TerrainView)));
+    write('art', artCatalog());
+    write('appview-game', h.view());
+    const wc = world.buildings.find((b) => b.type === 'woodcutter')!;
+    h.ev({ e: 'tapCell', x: wc.x, y: wc.y });
+    write('appview-game-woodcutter-selected', h.view());
+    write('scene-midgame', h.core.scene.view());
+    const house = world.buildings.find((b) => b.type === 'house')!;
+    h.ev({ e: 'tapCell', x: house.x, y: house.y });
+    h.tap('panel.demolish');
+    write('appview-game-house-demolish', h.view());
+    h.ev({ e: 'cancel' });
+    h.tap('build.tab:workshops');
+    h.tap('build.pick:sawmill');
+    write('appview-game-buildmenu', h.view());
+    h.tap('build.pick:woodcutter');
+    const spot = (() => {
+      for (let y = 0; y < world.height - 1; y++) for (let x = 0; x < world.width - 1; x++) if (h.core.canPlace('woodcutter', x, y).ok) return { x, y };
+      return { x: 0, y: 0 };
+    })();
+    h.ev({ e: 'tapCell', ...spot });
+    write('appview-game-placing', h.view());
+    // Swift passes the versions it has: the heavy parts stay out.
+    write('scene-placing', h.core.scene.view(h.core.scene.view().versions));
+    write('output-build', h.ev({ e: 'tapCell', ...spot }));
+    h.ev({ e: 'pressCell', x: wc.x, y: wc.y });
+    h.ev({ e: 'nerdClient', fps: 119.6, frameMs: 11, nodes: 5123, jsMs: 0.8 });
+    h.tap('top.menu');
+    h.tap('menu.nerd');
+    h.tap('menu.close');
+    write('appview-game-nerd-tip', h.view());
+    h.ev({ e: 'pressEnd' });
+    h.tap('top.menu');
+    write('appview-menu', h.view());
+    h.tap('menu.close');
+    h.tap('top.stats');
+    write('appview-stats', h.view());
+    h.tap('stats.close');
+    const library = world.buildings.find((b) => b.type === 'library')!;
+    h.ev({ e: 'tapCell', x: library.x, y: library.y });
+    h.tap('panel.research');
+    write('appview-research', h.view());
+    h.tap('research.close');
+    const post = world.buildings.find((b) => b.type === 'caravan' || b.type === 'harbor')!;
+    h.ev({ e: 'tapCell', x: post.x, y: post.y });
+    h.tap('panel.market');
+    write('appview-market', h.view());
+    h.tap('market.close');
+    h.tap('panel.help');
+    write('appview-help', h.view());
+    h.tap('help.close');
+    world.pausedBy = 'bot';
+    world.winner = { playerId: 'bot', name: 'Bot', color: '#f5a524', goal: 'people', time: 7_000_000 };
+    h.msg(stateMessage(world, 'bot'));
+    write('appview-victory-paused', h.view());
+    write('output-store', h.tap('build.toggle'));
+    h.online(false);
+    write('appview-offline', h.view());
+
+    expect(written.size).toBeGreaterThanOrEqual(20);
+  }, 60_000);
+});

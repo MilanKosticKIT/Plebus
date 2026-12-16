@@ -1,0 +1,257 @@
+// Builds the AppView: the screens before the game (main.ts renderMain, renderConfigurator,
+// renderSaves, renderLogin; client/index.html), the pause menu, victory, help, and the HUD.
+import {
+  MAP_SIZES,
+  PLAYER_COLORS,
+  TERRAIN_CODES,
+  generateTiles,
+  type GameSettings,
+  type Terrain,
+} from '../../../shared/src/index.ts';
+import { MAP_TYPE_NAMES, type ClientCore } from './core.ts';
+import { button } from './events.ts';
+import { buildBarView, buildMenuView, confirmView, placingPillView } from './buildbar.ts';
+import { marketView } from './market.ts';
+import { panelView } from './panel.ts';
+import { researchView } from './research.ts';
+import { dot, formatPlayTime, formatTimes, makeButton, rich } from './rich.ts';
+import { statsView } from './stats.ts';
+import { tipView } from './tips.ts';
+import { pauseBannerView, topBarView } from './topbar.ts';
+import type { AppView, GameHud, LoadView, LoginView, MainMenuView, NewGameView, Part, PauseMenuView, Rich, SegmentGroup, VictoryView } from './view.ts';
+
+/** preview.ts COLORS. */
+const COLORS: Record<Terrain, [number, number, number]> = {
+  grass: [109, 144, 65],
+  forest: [54, 92, 48],
+  shallow: [60, 167, 166],
+  ocean: [31, 111, 168],
+  mountain: [123, 135, 148],
+};
+const cssColor = ([r, g, b]: [number, number, number]) => `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+
+export function describeGoals(settings: GameSettings): string {
+  const goals = [
+    settings.peopleGoal ? `${settings.peopleGoal} people` : '',
+    settings.goldGoal ? `${settings.goldGoal.toLocaleString('en-US')} gold` : '',
+  ].filter(Boolean);
+  return goals.length ? `goal ${goals.join(' or ')}` : 'endless';
+}
+
+export function describeGame(settings: GameSettings, players: { name: string; color: string }[]): Rich {
+  const { width, height } = MAP_SIZES[settings.mapSize];
+  const map = `${MAP_TYPE_NAMES[settings.mapType]} ${width}×${height} · seed ${settings.seed} · ${describeGoals(settings)}`;
+  const dots: Part[] = players.flatMap((p, i) => [...(i ? [{ text: ' ' }] : []), dot(p.color), { text: p.name }]);
+  return dots.length ? rich(`${map} · `, dots) : rich(map);
+}
+
+function mainMenu(c: ClientCore): MainMenuView {
+  // Continue: this app's own game, if it still runs (sessions from older versions name no game).
+  const tabGame = c.current?.gameId ?? null;
+  const own = tabGame ? c.games.find((g) => g.id === tabGame) : undefined;
+  const canContinue = c.current !== null && (own !== undefined || (!tabGame && c.games.length > 0));
+  const others = c.games.filter((g) => g !== own);
+  return {
+    title: 'Plebus',
+    subtitle: 'Build a small economy on a shared island.',
+    continue: canContinue ? makeButton('main.continue', 'Continue', true, 'primary') : null,
+    current: own ? rich('Your game: ', describeGame(own.settings, own.players)) : [],
+    gamesTitle: 'Running games',
+    games: others.map((g) => ({
+      id: g.id,
+      title: g.players.length ? `${g.players.length} player${g.players.length === 1 ? '' : 's'}` : 'No players yet',
+      date: `${g.paused ? 'paused · ' : ''}played ${formatPlayTime(g.time)}`,
+      meta: describeGame(g.settings, g.players),
+      open: makeButton(`game.open:${g.id}`, 'Open'),
+    })),
+    newGame: makeButton('main.new', 'New game', true, 'action'),
+    loadGame: makeButton('main.load', 'Load game', true, 'action'),
+    encyclopedia: makeButton('main.help', 'Encyclopedia', true, 'action'),
+    version: `Version ${c.version}`,
+  };
+}
+
+/** The segmented controls of index.html #newgame, in their order. */
+const SETTINGS: { key: keyof GameSettings; label: string; options: { value: string; label: string; small?: string }[] }[] = [
+  { key: 'start', label: 'Starting resources', options: [{ value: 'little', label: 'Little', small: '50' }, { value: 'middle', label: 'Middle', small: '75' }, { value: 'much', label: 'Much', small: '100' }] },
+  { key: 'mapType', label: 'Map type', options: [{ value: 'island', label: 'Island' }, { value: 'coast', label: 'Coast' }, { value: 'lakes', label: 'Lakes' }, { value: 'land', label: 'Land' }] },
+  {
+    key: 'mapSize',
+    label: 'Map size',
+    options: [{ value: 'small', label: 'Small', small: '128×80' }, { value: 'medium', label: 'Medium', small: '192×120' }, { value: 'large', label: 'Large', small: '256×160' }, { value: 'huge', label: 'Huge', small: '384×240' }],
+  },
+  { key: 'peopleGoal', label: 'Victory: people', options: [{ value: '0', label: 'Off' }, { value: '500', label: '500' }, { value: '1000', label: '1000' }, { value: '1500', label: '1500' }] },
+  { key: 'goldGoal', label: 'Victory: gold', options: [{ value: '0', label: 'Off' }, { value: '5000', label: '5k' }, { value: '35000', label: '35k' }, { value: '125000', label: '125k' }] },
+];
+
+let previewCache: { key: string; tiles: string } = { key: '', tiles: '' };
+
+function newGame(c: ClientCore): NewGameView {
+  const s = c.newSettings;
+  const { width, height } = MAP_SIZES[s.mapSize];
+  const small = MAP_SIZES.small;
+  const times = (width * height) / (small.width * small.height);
+  const size = s.mapSize[0]!.toUpperCase() + s.mapSize.slice(1);
+  // On a phone the frame is small: the map fills it (toScale = false); the size is in the text below.
+  const key = `${s.seed}/${s.mapType}/${s.mapSize}`;
+  if (previewCache.key !== key) previewCache = { key, tiles: generateTiles(s).map((t) => TERRAIN_CODES[t]).join('') };
+  const groups: SegmentGroup[] = SETTINGS.map((g) => ({
+    key: g.key,
+    label: g.label,
+    options: g.options.map((o) => ({
+      label: o.label,
+      small: o.small ?? null,
+      selected: o.value === String(s[g.key]),
+      action: button(`newgame.set:${g.key}:${o.value}`),
+    })),
+  }));
+  return {
+    title: 'New game',
+    groups,
+    seedLabel: 'Seed',
+    seed: String(s.seed),
+    randomSeed: makeButton('newgame.random', 'Random seed', true, 'action'),
+    hint: 'Starting resources: wood, stone and money, and your storage before warehouses. The first player to reach a victory goal wins; with both goals off the game is endless. The same seed, type and size always give the same map.',
+    preview: { width, height, tiles: previewCache.tiles, key },
+    colors: Object.fromEntries((Object.keys(COLORS) as Terrain[]).map((t) => [TERRAIN_CODES[t], cssColor(COLORS[t])])),
+    sizeText: `${size}: ${width} × ${height} cells${times > 1 ? ` · ${formatTimes(times)}× the area of Small` : ''}`,
+    back: makeButton('newgame.back', 'Back', true, 'action'),
+    start: makeButton('newgame.start', 'Start game', true, 'primary'),
+  };
+}
+
+function load(c: ClientCore): LoadView {
+  return {
+    title: 'Load game',
+    loading: c.savesLoading,
+    empty: c.savesLoading ? 'Loading…' : 'No saved games yet. Save one from the menu while playing.',
+    saves: c.saves.map((s) => ({
+      id: s.id,
+      name: s.name,
+      date: new Date(s.savedAt).toLocaleString(),
+      meta: rich(describeGame(s.settings, s.players), ` · played ${formatPlayTime(s.time)}`),
+      load: makeButton(`load.open:${s.id}`, s.name),
+    })),
+    back: makeButton('load.back', 'Back', true, 'action'),
+  };
+}
+
+function login(c: ClientCore): LoginView {
+  const { world } = c;
+  const taken = new Set(world.players.map((p) => p.color));
+  if (!c.chosenColor || taken.has(c.chosenColor)) c.chosenColor = PLAYER_COLORS.find((col) => !taken.has(col));
+  return {
+    title: 'Plebus',
+    game: rich('Join this game: ', describeGame(world.settings, world.players)),
+    continueAs: c.known
+      .filter((s) => (s.gameId ? s.gameId === c.gameId : true) && world.players.some((p) => p.name === s.name))
+      .map((s) => makeButton(`login.continue:${s.token}`, `Continue as ${s.name}`, true, 'action')),
+    nameLabel: 'Your name',
+    name: c.name,
+    namePlaceholder: 'e.g. Milan',
+    nameMax: 16,
+    colorLabel: 'Colour',
+    colors: PLAYER_COLORS.map((col) => ({ color: col, selected: col === c.chosenColor, enabled: !taken.has(col), action: button(`login.color:${col}`) })),
+    error: c.loginError,
+    join: makeButton('login.join', 'Join the game', true, 'primary'),
+    back: makeButton('login.back', 'Main menu', true, 'action'),
+  };
+}
+
+function pauseMenu(c: ClientCore): PauseMenuView {
+  return {
+    title: 'Menu',
+    saveTitle: 'Save game',
+    saveName: c.saveName,
+    saveMax: 40,
+    save: makeButton('menu.save', 'Save', true, 'action'),
+    controlsTitle: 'Touch',
+    // index.html .for-touch: the phone shows the touch list, not the keyboard one.
+    controls: [
+      { term: 'Tap', text: 'Open a category and pick a building; tap the map to show the spot, tap again or Build to place it; ✕ stops' },
+      { term: 'Tap a building', text: 'Details, upgrade, pause and demolish in the panel; the library opens the research book, the harbor the market' },
+      { term: 'Drag, pinch', text: 'Move and zoom the map; the buttons on the right zoom and centre' },
+      { term: 'Long press', text: 'What is on a cell: forest, ore, water, a building, or why a building fits or not' },
+    ],
+    encyclopedia: makeButton('menu.help', 'Encyclopedia', true, 'action'),
+    nerd: makeButton('menu.nerd', `Nerd mode: ${c.nerdOn ? 'on' : 'off'}`, true, 'action'),
+    loadGame: makeButton('menu.load', 'Load game', true, 'action'),
+    mainMenu: makeButton('menu.main', 'Main menu', true, 'action'),
+    hint: 'Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.',
+    endGame: makeButton('menu.end', 'End game for everyone', true, 'danger'),
+    endGameConfirm: 'End this game for everyone? It is kept as “Autosave” in Load game.',
+    close: makeButton('menu.close', 'Back to the game', true, 'primary'),
+    version: `Version ${c.version}`,
+  };
+}
+
+function victory(c: ClientCore): VictoryView | null {
+  const { winner } = c.world;
+  if (!c.victoryOpen || !winner) return null;
+  const goal = winner.goal === 'people' ? `${c.world.settings.peopleGoal} people` : `${c.world.settings.goldGoal.toLocaleString('en-US')} gold`;
+  return {
+    title: winner.playerId === c.myId ? 'You win!' : `${winner.name} wins!`,
+    text: `Reached ${goal} after ${formatPlayTime(winner.time)} of play. The game goes on.`,
+    close: makeButton('victory.close', 'Play on', true, 'primary'),
+  };
+}
+
+function hud(c: ClientCore, now: number): GameHud | null {
+  const topBar = topBarView(c);
+  if (c.screen !== 'game' || !topBar) return null;
+  return {
+    topBar,
+    buildBar: buildBarView(c),
+    buildMenu: buildMenuView(c),
+    placingPill: placingPillView(c),
+    confirm: confirmView(c),
+    panel: panelView(c, now),
+    pauseBanner: pauseBannerView(c),
+    tip: tipView(c),
+    nerd: c.nerdOn ? c.nerd.view(c, now) : null,
+    zoom: { home: makeButton('zoom.home', 'Centre on my buildings') },
+  };
+}
+
+export function buildView(c: ClientCore, now: number): AppView {
+  const inGame = c.screen === 'game';
+  const research = inGame ? researchView(c) : null;
+  const market = inGame ? marketView(c) : null;
+  // main.ts renderBook closes the market when the last post is gone.
+  if (c.book === 'market' && !market && inGame) c.book = null;
+  const stats = inGame ? statsView(c) : null;
+  if (c.statsFor !== null && !stats && inGame) c.statsFor = null;
+  const menu = inGame && c.menuOpen ? pauseMenu(c) : null;
+  const victoryView = inGame ? victory(c) : null;
+  const overlay: AppView['overlay'] = c.helpOpen
+    ? 'help'
+    : menu
+      ? 'menu'
+      : stats
+        ? 'stats'
+        : research
+          ? 'research'
+          : market
+            ? 'market'
+            : victoryView
+              ? 'victory'
+              : null;
+  return {
+    screen: c.screen,
+    overlay,
+    version: c.version,
+    offline: !c.online,
+    toasts: c.toasts.filter((t) => t.until > now),
+    mainMenu: c.screen === 'main' ? mainMenu(c) : null,
+    newGame: c.screen === 'newgame' ? newGame(c) : null,
+    load: c.screen === 'load' ? load(c) : null,
+    login: c.screen === 'login' ? login(c) : null,
+    game: hud(c, now),
+    menu,
+    stats,
+    research,
+    market,
+    help: c.helpPage ? { url: `${c.manualBase}${c.helpPage}`, open: c.helpOpen, close: makeButton('help.close', 'Close encyclopedia') } : null,
+    victory: victoryView,
+  };
+}

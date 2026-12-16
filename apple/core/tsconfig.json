@@ -1,0 +1,10 @@
+{
+  // The core itself: no DOM types, so it cannot use the DOM by accident (JavaScriptCore has none).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "lib": ["es2023"],
+    "types": ["node"]
+  },
+  "include": ["src", "build.ts"]
+}

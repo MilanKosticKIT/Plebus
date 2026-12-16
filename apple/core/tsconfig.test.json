@@ -1,0 +1,11 @@
+{
+  // The tests: they also load the browser's ui.ts, library.ts and market.ts into a fake DOM.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["node", "vite/client"]
+  },
+  "include": ["test", "../../client/src/env.d.ts"]
+}

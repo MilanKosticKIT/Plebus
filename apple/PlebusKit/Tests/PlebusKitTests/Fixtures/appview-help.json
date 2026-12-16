@@ -1,0 +1,964 @@
+{
+  "screen": "game",
+  "overlay": "help",
+  "version": "1.8.1",
+  "offline": false,
+  "toasts": [],
+  "mainMenu": null,
+  "newGame": null,
+  "load": null,
+  "login": null,
+  "game": {
+    "topBar": {
+      "me": {
+        "id": "top.me",
+        "label": [
+          {
+            "dot": "#f5a524"
+          },
+          {
+            "text": "Bot"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "top.me"
+        }
+      },
+      "money": {
+        "icon": {
+          "good": "money"
+        },
+        "amount": "8483",
+        "cap": "/ 5k",
+        "full": false,
+        "title": "Money 8483 (victory at 5,000)"
+      },
+      "groups": [
+        {
+          "id": "food",
+          "name": "Food",
+          "open": false,
+          "full": false,
+          "head": {
+            "icon": {
+              "good": "fish"
+            },
+            "amount": "2",
+            "cap": "Food",
+            "full": false,
+            "title": "Food"
+          },
+          "chips": [
+            {
+              "icon": {
+                "good": "fish"
+              },
+              "amount": "85",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Fish 85 of 160"
+            },
+            {
+              "icon": {
+                "good": "bread"
+              },
+              "amount": "85",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Bread 85 of 160"
+            }
+          ],
+          "toggle": {
+            "id": "top.group:food",
+            "label": [
+              {
+                "text": "Food"
+              }
+            ],
+            "enabled": true,
+            "action": {
+              "e": "button",
+              "id": "top.group:food"
+            }
+          }
+        },
+        {
+          "id": "materials",
+          "name": "Building materials",
+          "open": false,
+          "full": true,
+          "head": {
+            "icon": {
+              "good": "wood"
+            },
+            "amount": "9",
+            "cap": "Building",
+            "full": true,
+            "title": "Building materials"
+          },
+          "chips": [
+            {
+              "icon": {
+                "good": "wood"
+              },
+              "amount": "7",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Wood 7 of 160"
+            },
+            {
+              "icon": {
+                "good": "stone"
+              },
+              "amount": "152",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Stone 152 of 160"
+            },
+            {
+              "icon": {
+                "good": "boards"
+              },
+              "amount": "126",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Boards 126 of 160"
+            },
+            {
+              "icon": {
+                "good": "iron"
+              },
+              "amount": "0",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Iron 0 of 160"
+            },
+            {
+              "icon": {
+                "good": "nails"
+              },
+              "amount": "14",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Nails 14 of 160"
+            },
+            {
+              "icon": {
+                "good": "paper"
+              },
+              "amount": "160",
+              "cap": "/ 160",
+              "full": true,
+              "title": "Paper 160 of 160"
+            },
+            {
+              "icon": {
+                "good": "tiles"
+              },
+              "amount": "159",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Roof tiles 159 of 160"
+            },
+            {
+              "icon": {
+                "good": "glass"
+              },
+              "amount": "6",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Glass 6 of 160"
+            },
+            {
+              "icon": {
+                "good": "windows"
+              },
+              "amount": "2",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Windows 2 of 160"
+            }
+          ],
+          "toggle": {
+            "id": "top.group:materials",
+            "label": [
+              {
+                "text": "Building materials"
+              }
+            ],
+            "enabled": true,
+            "action": {
+              "e": "button",
+              "id": "top.group:materials"
+            }
+          }
+        },
+        {
+          "id": "luxury",
+          "name": "Luxury goods",
+          "open": false,
+          "full": false,
+          "head": {
+            "icon": {
+              "good": "cider"
+            },
+            "amount": "2",
+            "cap": "Luxury",
+            "full": false,
+            "title": "Luxury goods"
+          },
+          "chips": [
+            {
+              "icon": {
+                "good": "cider"
+              },
+              "amount": "81",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Cider 81 of 160"
+            },
+            {
+              "icon": {
+                "good": "cloth"
+              },
+              "amount": "0",
+              "cap": "/ 160",
+              "full": false,
+              "title": "Cloth 0 of 160"
+            }
+          ],
+          "toggle": {
+            "id": "top.group:luxury",
+            "label": [
+              {
+                "text": "Luxury goods"
+              }
+            ],
+            "enabled": true,
+            "action": {
+              "e": "button",
+              "id": "top.group:luxury"
+            }
+          }
+        }
+      ],
+      "people": {
+        "icon": {
+          "people": true
+        },
+        "amount": "670",
+        "cap": "/ 500",
+        "full": false,
+        "title": "Residents 670 (victory at 500)"
+      },
+      "players": [],
+      "speed": {
+        "paused": false,
+        "pause": {
+          "id": "top.pause",
+          "label": [
+            {
+              "text": "Pause"
+            }
+          ],
+          "enabled": true,
+          "action": {
+            "e": "button",
+            "id": "top.pause"
+          }
+        },
+        "canPause": true,
+        "options": [
+          {
+            "label": "1×",
+            "active": true,
+            "action": {
+              "e": "button",
+              "id": "top.speed:1"
+            }
+          },
+          {
+            "label": "2×",
+            "active": false,
+            "action": {
+              "e": "button",
+              "id": "top.speed:2"
+            }
+          },
+          {
+            "label": "5×",
+            "active": false,
+            "action": {
+              "e": "button",
+              "id": "top.speed:5"
+            }
+          }
+        ]
+      },
+      "stats": {
+        "id": "top.stats",
+        "label": [
+          {
+            "text": "Statistics"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "top.stats"
+        }
+      },
+      "menu": {
+        "id": "top.menu",
+        "label": [
+          {
+            "text": "Menu"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "top.menu"
+        }
+      }
+    },
+    "buildBar": {
+      "open": true,
+      "toggle": {
+        "id": "build.toggle",
+        "label": [
+          {
+            "text": "Hide the build bar"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "build.toggle"
+        }
+      },
+      "tabs": [
+        {
+          "id": "raw",
+          "key": "1",
+          "name": "Raw materials",
+          "icon": {
+            "building": "woodcutter",
+            "level": 1
+          },
+          "active": false,
+          "open": false,
+          "action": {
+            "e": "button",
+            "id": "build.tab:raw"
+          }
+        },
+        {
+          "id": "food",
+          "key": "2",
+          "name": "Food",
+          "icon": {
+            "building": "fishery",
+            "level": 1
+          },
+          "active": false,
+          "open": false,
+          "action": {
+            "e": "button",
+            "id": "build.tab:food"
+          }
+        },
+        {
+          "id": "living",
+          "key": "3",
+          "name": "Living",
+          "icon": {
+            "building": "house",
+            "level": 1
+          },
+          "active": false,
+          "open": false,
+          "action": {
+            "e": "button",
+            "id": "build.tab:living"
+          }
+        },
+        {
+          "id": "storage",
+          "key": "4",
+          "name": "Storage",
+          "icon": {
+            "building": "warehouse",
+            "level": 1
+          },
+          "active": false,
+          "open": false,
+          "action": {
+            "e": "button",
+            "id": "build.tab:storage"
+          }
+        },
+        {
+          "id": "workshops",
+          "key": "5",
+          "name": "Workshops",
+          "icon": {
+            "building": "sawmill",
+            "level": 1
+          },
+          "active": false,
+          "open": false,
+          "action": {
+            "e": "button",
+            "id": "build.tab:workshops"
+          }
+        },
+        {
+          "id": "town",
+          "key": "6",
+          "name": "Library & trade",
+          "icon": {
+            "building": "library",
+            "level": 1
+          },
+          "active": false,
+          "open": false,
+          "action": {
+            "e": "button",
+            "id": "build.tab:town"
+          }
+        }
+      ]
+    },
+    "buildMenu": null,
+    "placingPill": null,
+    "confirm": null,
+    "panel": {
+      "title": "Caravan post · Level 1/5",
+      "type": "caravan",
+      "level": 1,
+      "help": {
+        "id": "panel.help",
+        "label": [
+          {
+            "text": "Caravan post in the encyclopedia"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "panel.help"
+        }
+      },
+      "owner": {
+        "name": "Bot",
+        "color": "#f5a524",
+        "you": true
+      },
+      "rows": [
+        {
+          "label": "Trader",
+          "value": [
+            {
+              "text": "Arrives in "
+            },
+            {
+              "countdown": {
+                "untilMs": 240000,
+                "at": 1000,
+                "pace": 1
+              }
+            },
+            {
+              "text": " s"
+            }
+          ]
+        },
+        {
+          "label": "Budget",
+          "value": [
+            {
+              "text": "65 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": " per visit"
+            }
+          ]
+        },
+        {
+          "label": "Trades",
+          "value": [
+            {
+              "good": "wood"
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "good": "fish"
+            },
+            {
+              "good": "bread"
+            },
+            {
+              "good": "boards"
+            }
+          ]
+        },
+        {
+          "label": "Upkeep",
+          "value": [
+            {
+              "text": "2 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": " / min"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "panel.upgrade",
+          "label": [
+            {
+              "text": "Upgrade "
+            },
+            {
+              "good": "wood"
+            },
+            {
+              "text": "20",
+              "tone": "bad"
+            },
+            {
+              "text": " "
+            },
+            {
+              "good": "stone"
+            },
+            {
+              "text": "18 "
+            },
+            {
+              "good": "money"
+            },
+            {
+              "text": "12 "
+            },
+            {
+              "good": "boards"
+            },
+            {
+              "text": "3 "
+            },
+            {
+              "good": "nails"
+            },
+            {
+              "text": "2"
+            }
+          ],
+          "enabled": false,
+          "action": {
+            "e": "button",
+            "id": "panel.upgrade"
+          },
+          "tone": "action"
+        },
+        {
+          "id": "panel.market",
+          "label": [
+            {
+              "text": "Market "
+            },
+            {
+              "key": "M"
+            }
+          ],
+          "enabled": true,
+          "action": {
+            "e": "button",
+            "id": "panel.market"
+          },
+          "tone": "primaryAction"
+        },
+        {
+          "id": "panel.demolish",
+          "label": [
+            {
+              "text": "Demolish"
+            }
+          ],
+          "enabled": true,
+          "action": {
+            "e": "button",
+            "id": "panel.demolish"
+          },
+          "tone": "danger"
+        }
+      ]
+    },
+    "pauseBanner": null,
+    "tip": null,
+    "nerd": {
+      "title": "Nerd mode",
+      "sections": [
+        {
+          "title": "Client",
+          "rows": [
+            {
+              "label": "FPS",
+              "value": "120 (slowest frame 11 ms)",
+              "tone": null
+            },
+            {
+              "label": "Nodes",
+              "value": "5123",
+              "tone": null
+            },
+            {
+              "label": "Core call",
+              "value": "0.8 ms",
+              "tone": null
+            },
+            {
+              "label": "Updates",
+              "value": "0.0/s (longest gap 0 ms)",
+              "tone": null
+            },
+            {
+              "label": "Update size",
+              "value": "22.5 KB (0.0 KB/s)",
+              "tone": null
+            },
+            {
+              "label": "Last update",
+              "value": "0 ms ago",
+              "tone": null
+            },
+            {
+              "label": "Reconnects",
+              "value": "0",
+              "tone": null
+            }
+          ]
+        },
+        {
+          "title": "Game",
+          "rows": [
+            {
+              "label": "Game time",
+              "value": "2:00:00 at 1×",
+              "tone": null
+            },
+            {
+              "label": "Map",
+              "value": "128×80, seed 4242",
+              "tone": null
+            },
+            {
+              "label": "Buildings",
+              "value": "113 yours / 113 all, 1 players",
+              "tone": null
+            },
+            {
+              "label": "Forest cells",
+              "value": "173 changed",
+              "tone": null
+            },
+            {
+              "label": "Next meal",
+              "value": "in 10 s",
+              "tone": null
+            },
+            {
+              "label": "Next upkeep",
+              "value": "in 30 s",
+              "tone": null
+            },
+            {
+              "label": "Trader caravan",
+              "value": "away, arrives in 4:00",
+              "tone": null
+            }
+          ]
+        },
+        {
+          "title": "Economy of Bot",
+          "rows": [],
+          "table": {
+            "head": [
+              "per min",
+              "made",
+              "used",
+              "net",
+              "real",
+              "stock",
+              ""
+            ],
+            "rows": [
+              {
+                "cells": [
+                  "Wood",
+                  "42.0",
+                  "108.0",
+                  "-66.0",
+                  "–",
+                  "7/160",
+                  "empty in 0:06"
+                ],
+                "tone": "bad"
+              },
+              {
+                "cells": [
+                  "Stone",
+                  "48.0",
+                  "4.0",
+                  "+44.0",
+                  "–",
+                  "152/160",
+                  "full in 0:10"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Fish",
+                  "348.0",
+                  "335.0",
+                  "+13.0",
+                  "–",
+                  "85/160",
+                  "full in 5:45"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Bread",
+                  "348.0",
+                  "335.0",
+                  "+13.0",
+                  "–",
+                  "85/160",
+                  "full in 5:45"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Boards",
+                  "30.0",
+                  "0.0",
+                  "+30.0",
+                  "–",
+                  "126/160",
+                  "full in 1:08"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Iron",
+                  "10.0",
+                  "6.0",
+                  "+4.0",
+                  "–",
+                  "0/160",
+                  "full in 40:00"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Nails",
+                  "12.0",
+                  "0.0",
+                  "+12.0",
+                  "–",
+                  "14/160",
+                  "full in 12:10"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Paper",
+                  "0.0",
+                  "0.0",
+                  "0.0",
+                  "–",
+                  "160/160",
+                  ""
+                ],
+                "tone": "warn"
+              },
+              {
+                "cells": [
+                  "Roof tiles",
+                  "40.0",
+                  "0.0",
+                  "+40.0",
+                  "–",
+                  "159/160",
+                  "full in 0:01"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Glass",
+                  "4.0",
+                  "0.0",
+                  "+4.0",
+                  "–",
+                  "6/160",
+                  "full in 38:30"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Windows",
+                  "0.0",
+                  "0.0",
+                  "0.0",
+                  "–",
+                  "2/160",
+                  ""
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Cider",
+                  "66.0",
+                  "57.0",
+                  "+9.0",
+                  "–",
+                  "81/160",
+                  "full in 8:46"
+                ],
+                "tone": null
+              },
+              {
+                "cells": [
+                  "Money",
+                  "1290.0",
+                  "244.8",
+                  "+1045.2",
+                  "–",
+                  "8483",
+                  ""
+                ],
+                "tone": null
+              }
+            ]
+          },
+          "notes": [
+            "670/160 residents · library 5 · 23 researched",
+            "1 blocked · 2 starved · 0 unpaid · 0 paused · 0 hungry houses"
+          ]
+        },
+        {
+          "title": "Under the finger",
+          "rows": [
+            {
+              "label": "Cell",
+              "value": "–",
+              "tone": null
+            }
+          ]
+        },
+        {
+          "title": "Selected #77",
+          "rows": [
+            {
+              "label": "id",
+              "value": "77",
+              "tone": null
+            },
+            {
+              "label": "level",
+              "value": "1",
+              "tone": null
+            },
+            {
+              "label": "type",
+              "value": "\"caravan\"",
+              "tone": null
+            },
+            {
+              "label": "dir",
+              "value": "\"w\"",
+              "tone": null
+            }
+          ]
+        }
+      ]
+    },
+    "zoom": {
+      "home": {
+        "id": "zoom.home",
+        "label": [
+          {
+            "text": "Centre on my buildings"
+          }
+        ],
+        "enabled": true,
+        "action": {
+          "e": "button",
+          "id": "zoom.home"
+        }
+      }
+    }
+  },
+  "menu": null,
+  "stats": null,
+  "research": null,
+  "market": null,
+  "help": {
+    "url": "https://plebus.milan-kostic.ch/manual/building-caravan.html",
+    "open": true,
+    "close": {
+      "id": "help.close",
+      "label": [
+        {
+          "text": "Close encyclopedia"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "help.close"
+      }
+    }
+  },
+  "victory": {
+    "title": "You win!",
+    "text": "Reached 500 people after 1 h 39 min of play. The game goes on.",
+    "close": {
+      "id": "victory.close",
+      "label": [
+        {
+          "text": "Play on"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "victory.close"
+      },
+      "tone": "primary"
+    }
+  }
+}

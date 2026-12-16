@@ -1,0 +1,98 @@
+{
+  "screen": "main",
+  "overlay": null,
+  "version": "1.8.1",
+  "offline": false,
+  "toasts": [],
+  "mainMenu": {
+    "title": "Plebus",
+    "subtitle": "Build a small economy on a shared island.",
+    "continue": null,
+    "current": [],
+    "gamesTitle": "Running games",
+    "games": [
+      {
+        "id": "g1",
+        "title": "1 player",
+        "date": "paused · played 2 h 0 min",
+        "meta": [
+          {
+            "text": "Coast 128×80 · seed 4242 · goal 500 people or 5,000 gold · "
+          },
+          {
+            "dot": "#f5a524"
+          },
+          {
+            "text": "Bot"
+          }
+        ],
+        "open": {
+          "id": "game.open:g1",
+          "label": [
+            {
+              "text": "Open"
+            }
+          ],
+          "enabled": true,
+          "action": {
+            "e": "button",
+            "id": "game.open:g1"
+          }
+        }
+      }
+    ],
+    "newGame": {
+      "id": "main.new",
+      "label": [
+        {
+          "text": "New game"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.new"
+      },
+      "tone": "action"
+    },
+    "loadGame": {
+      "id": "main.load",
+      "label": [
+        {
+          "text": "Load game"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.load"
+      },
+      "tone": "action"
+    },
+    "encyclopedia": {
+      "id": "main.help",
+      "label": [
+        {
+          "text": "Encyclopedia"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.help"
+      },
+      "tone": "action"
+    },
+    "version": "Version 1.8.1"
+  },
+  "newGame": null,
+  "load": null,
+  "login": null,
+  "game": null,
+  "menu": null,
+  "stats": null,
+  "research": null,
+  "market": null,
+  "help": null,
+  "victory": null
+}

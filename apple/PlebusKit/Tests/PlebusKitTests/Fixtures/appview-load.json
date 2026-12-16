@@ -1,0 +1,67 @@
+{
+  "screen": "load",
+  "overlay": null,
+  "version": "1.8.1",
+  "offline": false,
+  "toasts": [],
+  "mainMenu": null,
+  "newGame": null,
+  "load": {
+    "title": "Load game",
+    "loading": false,
+    "empty": "No saved games yet. Save one from the menu while playing.",
+    "saves": [
+      {
+        "id": "s1",
+        "name": "Coast 12/16/26, 6:00 PM",
+        "date": "12/16/2026, 6:00:00 PM",
+        "meta": [
+          {
+            "text": "Coast 128×80 · seed 4242 · goal 500 people or 5,000 gold · "
+          },
+          {
+            "dot": "#f5a524"
+          },
+          {
+            "text": "Bot · played 10 min"
+          }
+        ],
+        "load": {
+          "id": "load.open:s1",
+          "label": [
+            {
+              "text": "Coast 12/16/26, 6:00 PM"
+            }
+          ],
+          "enabled": true,
+          "action": {
+            "e": "button",
+            "id": "load.open:s1"
+          }
+        }
+      }
+    ],
+    "back": {
+      "id": "load.back",
+      "label": [
+        {
+          "text": "Back"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "load.back"
+      },
+      "tone": "action"
+    }
+  },
+  "login": null,
+  "game": null,
+  "menu": null,
+  "stats": null,
+  "research": null,
+  "market": null,
+  "help": null,
+  "victory": null
+}

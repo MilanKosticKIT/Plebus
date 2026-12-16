@@ -1,0 +1,2495 @@
+{
+  "version": 21,
+  "versions": {
+    "buildings": 3,
+    "territories": 3,
+    "forest": 2,
+    "ore": 1,
+    "patches": 2,
+    "area": 3,
+    "selection": 3,
+    "placing": 4
+  },
+  "myId": "bot",
+  "width": 128,
+  "height": 80,
+  "buildings": [
+    {
+      "id": 1,
+      "type": "warehouse",
+      "level": 1,
+      "x": 10,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "warehouse|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 5
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 2,
+      "type": "woodcutter",
+      "level": 5,
+      "x": 17,
+      "y": 58,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 4,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.18333333333333332,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 3,
+      "type": "quarry",
+      "level": 2,
+      "x": 11,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "quarry|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 1
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 4,
+      "type": "fishery",
+      "level": 3,
+      "x": 14,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 5,
+      "type": "farm",
+      "level": 3,
+      "x": 8,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 6,
+      "type": "house",
+      "level": 3,
+      "x": 12,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 7,
+      "type": "house",
+      "level": 3,
+      "x": 10,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 8,
+      "type": "fishery",
+      "level": 3,
+      "x": 14,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 9,
+      "type": "farm",
+      "level": 3,
+      "x": 9,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 10,
+      "type": "house",
+      "level": 3,
+      "x": 8,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 11,
+      "type": "fishery",
+      "level": 3,
+      "x": 16,
+      "y": 67,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.30033003300330036,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 12,
+      "type": "farm",
+      "level": 3,
+      "x": 12,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 13,
+      "type": "house",
+      "level": 3,
+      "x": 7,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 14,
+      "type": "fishery",
+      "level": 3,
+      "x": 15,
+      "y": 62,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.30033003300330036,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 15,
+      "type": "house",
+      "level": 3,
+      "x": 6,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 16,
+      "type": "farm",
+      "level": 3,
+      "x": 10,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 17,
+      "type": "fishery",
+      "level": 3,
+      "x": 17,
+      "y": 69,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.30033003300330036,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 18,
+      "type": "woodcutter",
+      "level": 5,
+      "x": 18,
+      "y": 73,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 4,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.7,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 19,
+      "type": "woodcutter",
+      "level": 5,
+      "x": 18,
+      "y": 61,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 4,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.55,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 20,
+      "type": "quarry",
+      "level": 2,
+      "x": 13,
+      "y": 61,
+      "color": "#f5a524",
+      "key": "quarry|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 1
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 21,
+      "type": "quarry",
+      "level": 2,
+      "x": 10,
+      "y": 60,
+      "color": "#f5a524",
+      "key": "quarry|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 1
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 22,
+      "type": "library",
+      "level": 5,
+      "x": 6,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "library|#f5a524",
+      "art": {
+        "file": "medieval-library.webp",
+        "col": 4,
+        "row": 0
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 23,
+      "type": "quarry",
+      "level": 2,
+      "x": 10,
+      "y": 58,
+      "color": "#f5a524",
+      "key": "quarry|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 1
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 24,
+      "type": "woodcutter",
+      "level": 5,
+      "x": 15,
+      "y": 56,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 4,
+        "row": 0
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 25,
+      "type": "woodcutter",
+      "level": 4,
+      "x": 20,
+      "y": 62,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.9166666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 26,
+      "type": "woodcutter",
+      "level": 4,
+      "x": 19,
+      "y": 71,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.08333333333333333,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 27,
+      "type": "woodcutter",
+      "level": 4,
+      "x": 4,
+      "y": 62,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.25,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 28,
+      "type": "sawmill",
+      "level": 1,
+      "x": 14,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "sawmill|#f5a524",
+      "art": {
+        "file": "medieval-workshops.webp",
+        "col": 0,
+        "row": 1
+      },
+      "bar": {
+        "a": 0.125,
+        "b": 0.000125,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 29,
+      "type": "sawmill",
+      "level": 1,
+      "x": 8,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "sawmill|#f5a524",
+      "art": {
+        "file": "medieval-workshops.webp",
+        "col": 0,
+        "row": 1
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000125,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 30,
+      "type": "sawmill",
+      "level": 1,
+      "x": 12,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "sawmill|#f5a524",
+      "art": {
+        "file": "medieval-workshops.webp",
+        "col": 0,
+        "row": 1
+      },
+      "bar": {
+        "a": 0.75,
+        "b": 0.000125,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 31,
+      "type": "sawmill",
+      "level": 1,
+      "x": 6,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "sawmill|#f5a524",
+      "art": {
+        "file": "medieval-workshops.webp",
+        "col": 0,
+        "row": 1
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000125,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 32,
+      "type": "woodcutter",
+      "level": 4,
+      "x": 21,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 33,
+      "type": "woodcutter",
+      "level": 4,
+      "x": 3,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.9333333333333333,
+        "b": 0.000033333333333333335,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 34,
+      "type": "house",
+      "level": 3,
+      "x": 14,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.5,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 35,
+      "type": "farm",
+      "level": 3,
+      "x": 4,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 36,
+      "type": "warehouse",
+      "level": 1,
+      "x": 17,
+      "y": 71,
+      "color": "#f5a524",
+      "key": "warehouse|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 5
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 37,
+      "type": "fishery",
+      "level": 3,
+      "x": 21,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.30033003300330036,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 38,
+      "type": "house",
+      "level": 3,
+      "x": 10,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 39,
+      "type": "farm",
+      "level": 3,
+      "x": 4,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 40,
+      "type": "house",
+      "level": 3,
+      "x": 8,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.5,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 41,
+      "type": "fishery",
+      "level": 3,
+      "x": 23,
+      "y": 71,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 42,
+      "type": "farm",
+      "level": 3,
+      "x": 12,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 43,
+      "type": "house",
+      "level": 3,
+      "x": 4,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.6666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 44,
+      "type": "warehouse",
+      "level": 1,
+      "x": 12,
+      "y": 55,
+      "color": "#f5a524",
+      "key": "warehouse|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 5
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 45,
+      "type": "fishery",
+      "level": 3,
+      "x": 13,
+      "y": 51,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 46,
+      "type": "farm",
+      "level": 3,
+      "x": 6,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 47,
+      "type": "house",
+      "level": 3,
+      "x": 14,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 48,
+      "type": "fishery",
+      "level": 3,
+      "x": 14,
+      "y": 49,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 49,
+      "type": "farm",
+      "level": 3,
+      "x": 12,
+      "y": 59,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 50,
+      "type": "house",
+      "level": 3,
+      "x": 2,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 51,
+      "type": "fishery",
+      "level": 3,
+      "x": 15,
+      "y": 52,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 52,
+      "type": "house",
+      "level": 3,
+      "x": 10,
+      "y": 74,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 53,
+      "type": "farm",
+      "level": 3,
+      "x": 6,
+      "y": 59,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 54,
+      "type": "fishery",
+      "level": 3,
+      "x": 17,
+      "y": 52,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 55,
+      "type": "house",
+      "level": 3,
+      "x": 14,
+      "y": 59,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 56,
+      "type": "farm",
+      "level": 3,
+      "x": 2,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 57,
+      "type": "house",
+      "level": 3,
+      "x": 8,
+      "y": 74,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 58,
+      "type": "warehouse",
+      "level": 1,
+      "x": 19,
+      "y": 53,
+      "color": "#f5a524",
+      "key": "warehouse|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 5
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 59,
+      "type": "fishery",
+      "level": 3,
+      "x": 19,
+      "y": 49,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 60,
+      "type": "farm",
+      "level": 3,
+      "x": 12,
+      "y": 74,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 61,
+      "type": "house",
+      "level": 3,
+      "x": 4,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 62,
+      "type": "fishery",
+      "level": 3,
+      "x": 16,
+      "y": 47,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 63,
+      "type": "farm",
+      "level": 3,
+      "x": 2,
+      "y": 62,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 64,
+      "type": "house",
+      "level": 3,
+      "x": 2,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 65,
+      "type": "fishery",
+      "level": 3,
+      "x": 26,
+      "y": 54,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 66,
+      "type": "farm",
+      "level": 3,
+      "x": 6,
+      "y": 74,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 67,
+      "type": "house",
+      "level": 3,
+      "x": 14,
+      "y": 74,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 68,
+      "type": "smithy",
+      "level": 1,
+      "x": 4,
+      "y": 59,
+      "color": "#f5a524",
+      "key": "smithy|#f5a524",
+      "art": {
+        "file": "medieval-workshops.webp",
+        "col": 0,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.4,
+        "b": 0.0001,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 69,
+      "type": "warehouse",
+      "level": 1,
+      "x": 8,
+      "y": 49,
+      "color": "#f5a524",
+      "key": "warehouse|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 5
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 70,
+      "type": "mine",
+      "level": 2,
+      "x": 1,
+      "y": 47,
+      "color": "#f5a524",
+      "key": "mine|#f5a524",
+      "art": {
+        "file": "medieval-workshops.webp",
+        "col": 1,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.6666666666666666,
+        "b": 0.00016666666666666666,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 71,
+      "type": "papermill",
+      "level": 1,
+      "x": 12,
+      "y": 57,
+      "color": "#f5a524",
+      "key": "papermill|#f5a524",
+      "art": {
+        "file": "medieval-papermill.webp",
+        "col": 0,
+        "row": 0
+      },
+      "bar": {
+        "a": 1,
+        "b": 0,
+        "color": "#f87171"
+      },
+      "status": "warning",
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 72,
+      "type": "orchard",
+      "level": 4,
+      "x": 1,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "orchard|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.0002666666666669698,
+        "b": 0.0001333333333333333,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 73,
+      "type": "market",
+      "level": 1,
+      "x": 4,
+      "y": 74,
+      "color": "#f5a524",
+      "key": "market|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 0,
+        "row": 3
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 74,
+      "type": "market",
+      "level": 1,
+      "x": 5,
+      "y": 64,
+      "color": "#f5a524",
+      "key": "market|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 0,
+        "row": 3
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 75,
+      "type": "market",
+      "level": 1,
+      "x": 14,
+      "y": 76,
+      "color": "#f5a524",
+      "key": "market|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 0,
+        "row": 3
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 76,
+      "type": "market",
+      "level": 1,
+      "x": 16,
+      "y": 60,
+      "color": "#f5a524",
+      "key": "market|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 0,
+        "row": 3
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 77,
+      "type": "caravan",
+      "level": 1,
+      "x": 7,
+      "y": 57,
+      "color": "#f5a524",
+      "key": "caravan|#f5a524",
+      "art": {
+        "file": "medieval-caravan.webp",
+        "col": 0,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.19999999999999996,
+        "b": 0.0000033333333333333333,
+        "color": "#94a3b8"
+      },
+      "status": null,
+      "trader": {
+        "docked": false,
+        "timerMs": 240000,
+        "approachMs": 12000
+      },
+      "berth": [
+        -1,
+        0
+      ]
+    },
+    {
+      "id": 78,
+      "type": "fishery",
+      "level": 3,
+      "x": 19,
+      "y": 51,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 79,
+      "type": "house",
+      "level": 3,
+      "x": 10,
+      "y": 56,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.3333333333333333,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 80,
+      "type": "farm",
+      "level": 2,
+      "x": 2,
+      "y": 60,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 81,
+      "type": "woodcutter",
+      "level": 4,
+      "x": 21,
+      "y": 55,
+      "color": "#f5a524",
+      "key": "woodcutter|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.0004,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 82,
+      "type": "house",
+      "level": 3,
+      "x": 0,
+      "y": 66,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 83,
+      "type": "fishery",
+      "level": 3,
+      "x": 24,
+      "y": 52,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 84,
+      "type": "farm",
+      "level": 2,
+      "x": 2,
+      "y": 72,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 85,
+      "type": "house",
+      "level": 3,
+      "x": 11,
+      "y": 76,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.3333333333333333,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 86,
+      "type": "fishery",
+      "level": 3,
+      "x": 23,
+      "y": 50,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.8001800180018002,
+        "b": 0.00030003000300030005,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 87,
+      "type": "brickworks",
+      "level": 3,
+      "x": 0,
+      "y": 68,
+      "color": "#f5a524",
+      "key": "brickworks|#f5a524",
+      "art": {
+        "file": "medieval-kilns.webp",
+        "col": 2,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.25,
+        "b": 0.00025,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 88,
+      "type": "brickworks",
+      "level": 1,
+      "x": 0,
+      "y": 62,
+      "color": "#f5a524",
+      "key": "brickworks|#f5a524",
+      "art": {
+        "file": "medieval-kilns.webp",
+        "col": 0,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.4166666666666667,
+        "b": 0.00008333333333333333,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 89,
+      "type": "house",
+      "level": 3,
+      "x": 0,
+      "y": 70,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 2,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.3333333333333333,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 90,
+      "type": "fishery",
+      "level": 2,
+      "x": 24,
+      "y": 48,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 91,
+      "type": "farm",
+      "level": 2,
+      "x": 7,
+      "y": 55,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 92,
+      "type": "house",
+      "level": 2,
+      "x": 16,
+      "y": 76,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.5,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 93,
+      "type": "warehouse",
+      "level": 1,
+      "x": 22,
+      "y": 47,
+      "color": "#f5a524",
+      "key": "warehouse|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 5
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 94,
+      "type": "fishery",
+      "level": 2,
+      "x": 20,
+      "y": 41,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 95,
+      "type": "farm",
+      "level": 2,
+      "x": 10,
+      "y": 54,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 96,
+      "type": "house",
+      "level": 2,
+      "x": 5,
+      "y": 55,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 4
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 97,
+      "type": "fishery",
+      "level": 2,
+      "x": 21,
+      "y": 45,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 98,
+      "type": "farm",
+      "level": 2,
+      "x": 12,
+      "y": 53,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 99,
+      "type": "house",
+      "level": 2,
+      "x": 6,
+      "y": 53,
+      "color": "#f5a524",
+      "key": "house|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 4
+      },
+      "bar": {
+        "a": 0.16666666666666666,
+        "b": 0.000033333333333333335,
+        "color": "#facc15"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 100,
+      "type": "farm",
+      "level": 2,
+      "x": 3,
+      "y": 54,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 101,
+      "type": "farm",
+      "level": 2,
+      "x": 10,
+      "y": 52,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 102,
+      "type": "glassworks",
+      "level": 1,
+      "x": 8,
+      "y": 51,
+      "color": "#f5a524",
+      "key": "glassworks|#f5a524",
+      "art": {
+        "file": "medieval-kilns.webp",
+        "col": 0,
+        "row": 1
+      },
+      "bar": {
+        "a": 0,
+        "b": 0.00006666666666666667,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 103,
+      "type": "farm",
+      "level": 2,
+      "x": 3,
+      "y": 52,
+      "color": "#f5a524",
+      "key": "farm|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 1,
+        "row": 3
+      },
+      "bar": {
+        "a": 0.2,
+        "b": 0.0002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 104,
+      "type": "fishery",
+      "level": 1,
+      "x": 20,
+      "y": 43,
+      "color": "#f5a524",
+      "key": "fishery|#f5a524",
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 2
+      },
+      "bar": {
+        "a": 0.6,
+        "b": 0.0001,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 105,
+      "type": "windowworks",
+      "level": 2,
+      "x": 10,
+      "y": 50,
+      "color": "#f5a524",
+      "key": "windowworks|#f5a524",
+      "art": {
+        "file": "medieval-windowworks.webp",
+        "col": 1,
+        "row": 0
+      },
+      "bar": {
+        "a": 1,
+        "b": 0,
+        "color": "#f87171"
+      },
+      "status": "warning",
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 106,
+      "type": "orchard",
+      "level": 4,
+      "x": 22,
+      "y": 59,
+      "color": "#f5a524",
+      "key": "orchard|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.0003999999999796273,
+        "b": 0.00036666666666666667,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 107,
+      "type": "orchard",
+      "level": 4,
+      "x": 23,
+      "y": 57,
+      "color": "#f5a524",
+      "key": "orchard|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 3,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.0004,
+        "b": 0.0004,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 108,
+      "type": "orchard",
+      "level": 3,
+      "x": 6,
+      "y": 50,
+      "color": "#f5a524",
+      "key": "orchard|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 2,
+        "row": 0
+      },
+      "bar": {
+        "a": 0.006400640064000443,
+        "b": 0.0002000200020002,
+        "color": "#38bdf8"
+      },
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 109,
+      "type": "weavery",
+      "level": 1,
+      "x": 12,
+      "y": 49,
+      "color": "#f5a524",
+      "key": "weavery|#f5a524",
+      "art": {
+        "file": "medieval-wool.webp",
+        "col": 0,
+        "row": 1
+      },
+      "bar": {
+        "a": 1,
+        "b": 0,
+        "color": "#f87171"
+      },
+      "status": "warning",
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 110,
+      "type": "market",
+      "level": 1,
+      "x": 14,
+      "y": 54,
+      "color": "#f5a524",
+      "key": "market|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 0,
+        "row": 3
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 111,
+      "type": "market",
+      "level": 1,
+      "x": 4,
+      "y": 49,
+      "color": "#f5a524",
+      "key": "market|#f5a524",
+      "art": {
+        "file": "medieval-needs.webp",
+        "col": 0,
+        "row": 3
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 112,
+      "type": "chapel",
+      "level": 1,
+      "x": 6,
+      "y": 62,
+      "color": "#f5a524",
+      "key": "chapel|#f5a524",
+      "art": {
+        "file": "medieval-wool.webp",
+        "col": 0,
+        "row": 2
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    },
+    {
+      "id": 113,
+      "type": "chapel",
+      "level": 1,
+      "x": 16,
+      "y": 73,
+      "color": "#f5a524",
+      "key": "chapel|#f5a524",
+      "art": {
+        "file": "medieval-wool.webp",
+        "col": 0,
+        "row": 2
+      },
+      "bar": null,
+      "status": null,
+      "trader": null,
+      "berth": null
+    }
+  ],
+  "territories": null,
+  "forest": null,
+  "trees": null,
+  "ore": null,
+  "wilds": null,
+  "ground": null,
+  "area": {
+    "cells": [
+      5265,
+      5138,
+      5139,
+      5393,
+      5522,
+      5523,
+      5264,
+      5137,
+      5010,
+      5140,
+      5011,
+      5392,
+      5521,
+      5650,
+      5651
+    ],
+    "plant": false
+  },
+  "selection": null,
+  "placing": {
+    "type": "woodcutter",
+    "ghost": {
+      "x": 18,
+      "y": 41,
+      "ok": true,
+      "berth": null,
+      "hints": [],
+      "art": {
+        "file": "medieval-buildings.webp",
+        "col": 0,
+        "row": 0
+      }
+    }
+  },
+  "pace": 1,
+  "at": 1000
+}
