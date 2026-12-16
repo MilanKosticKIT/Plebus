@@ -59,6 +59,8 @@ export interface AppView {
   offline: boolean;
   /** index.html `#offline`: "Connection lost, reconnecting…". */
   offlineText: string;
+  /** Frames per second of the map (app setting, not in the browser): 30, 60 or 120. */
+  fps: number;
   toasts: Toast[];
   mainMenu: MainMenuView | null;
   newGame: NewGameView | null;
@@ -299,6 +301,8 @@ export interface PauseMenuView {
   controls: { term: string; text: string }[];
   encyclopedia: Button;
   nerd: Button;
+  /** The map's frame rate (app only): "Frame rate" and the options 30, 60, 120. */
+  fps: SegmentGroup;
   loadGame: Button;
   mainMenu: Button;
   hint: string;
@@ -547,6 +551,7 @@ export type StoreOp =
   | { set: 'known'; value: KnownSession[] }
   | { set: 'current'; value: { token: string; gameId: string | null } | null }
   | { set: 'nerd'; value: boolean }
+  | { set: 'fps'; value: number }
   | { set: 'buildBarOpen'; value: boolean };
 
 export interface KnownSession {
@@ -574,6 +579,8 @@ export interface InitData {
   known: KnownSession[];
   current: { token: string; gameId: string | null } | null;
   nerd: boolean;
+  /** The saved frame rate; missing or unknown means the default. */
+  fps?: number;
   buildBarOpen: boolean;
   /** E.g. "https://plebus.milan-kostic.ch/manual/". */
   manualBase: string;

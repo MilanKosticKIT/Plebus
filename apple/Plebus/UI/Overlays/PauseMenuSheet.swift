@@ -56,6 +56,17 @@ struct PauseMenuSheet: View {
                     menuButton(menu.nerd, systemImage: "gauge.with.dots.needle.33percent")
                 }
 
+                // App only: the map's frame rate (120 Hz uses the most battery).
+                Section {
+                    CoreSegmentedPicker(model: model, group: menu.fps, idPrefix: "menu")
+                } header: {
+                    Text(verbatim: menu.fps.label)
+                } footer: {
+                    if let small = menu.fps.options.first(where: { $0.selected })?.small {
+                        Text(verbatim: small)
+                    }
+                }
+
                 Section {
                     menuButton(menu.loadGame, systemImage: "tray.and.arrow.up")
                     menuButton(menu.mainMenu, systemImage: "house")

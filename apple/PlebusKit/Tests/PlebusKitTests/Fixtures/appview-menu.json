@@ -4,6 +4,7 @@
   "version": "1.8.1",
   "offline": false,
   "offlineText": "Connection lost, reconnecting…",
+  "fps": 60,
   "toasts": [],
   "mainMenu": null,
   "newGame": null,
@@ -801,6 +802,39 @@
         "id": "menu.nerd"
       },
       "tone": "action"
+    },
+    "fps": {
+      "key": "fps",
+      "label": "Frame rate",
+      "options": [
+        {
+          "label": "30 fps",
+          "small": null,
+          "selected": false,
+          "action": {
+            "e": "button",
+            "id": "menu.fps:30"
+          }
+        },
+        {
+          "label": "60 fps",
+          "small": null,
+          "selected": true,
+          "action": {
+            "e": "button",
+            "id": "menu.fps:60"
+          }
+        },
+        {
+          "label": "120 fps",
+          "small": "Smoothest, uses the most battery",
+          "selected": false,
+          "action": {
+            "e": "button",
+            "id": "menu.fps:120"
+          }
+        }
+      ]
     },
     "loadGame": {
       "id": "menu.load",

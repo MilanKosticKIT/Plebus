@@ -4152,6 +4152,16 @@ var PlebusCoreBundle = (function(exports) {
 			],
 			encyclopedia: makeButton("menu.help", "Encyclopedia", true, "action"),
 			nerd: makeButton("menu.nerd", `Nerd mode: ${c.nerdOn ? "on" : "off"}`, true, "action"),
+			fps: {
+				key: "fps",
+				label: "Frame rate",
+				options: FPS_OPTIONS.map((f) => ({
+					label: `${f} fps`,
+					small: f === 120 ? "Smoothest, uses the most battery" : null,
+					selected: f === c.fps,
+					action: button(`menu.fps:${f}`)
+				}))
+			},
 			loadGame: makeButton("menu.load", "Load game", true, "action"),
 			mainMenu: makeButton("menu.main", "Main menu", true, "action"),
 			hint: "Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.",
@@ -4208,6 +4218,7 @@ var PlebusCoreBundle = (function(exports) {
 			version: c.version,
 			offline: !c.online,
 			offlineText: "Connection lost, reconnecting…",
+			fps: c.fps,
 			toasts: c.toasts.filter((t) => t.until > now),
 			mainMenu: c.screen === "main" ? mainMenu(c) : null,
 			newGame: c.screen === "newgame" ? newGame(c) : null,
@@ -4991,6 +5002,12 @@ var PlebusCoreBundle = (function(exports) {
 	var TERRAIN = Object.fromEntries(Object.entries(TERRAIN_CODES).map(([terrain, code]) => [code, terrain]));
 	var CONFIRM_MS = 3e3;
 	var TOAST_MS = 3e3;
+	/** Frame rates the app offers for the map; 120 drains the battery, so 60 is the default. */
+	var FPS_OPTIONS = [
+		30,
+		60,
+		120
+	];
 	var ClientCore = class ClientCore {
 		world = {
 			settings: {
@@ -5038,6 +5055,8 @@ var PlebusCoreBundle = (function(exports) {
 		savesLoading = false;
 		openGroups = /* @__PURE__ */ new Set();
 		buildBarOpen;
+		/** The map's frame rate (app setting). */
+		fps;
 		openCategory = null;
 		/** The card touched last in the build menu (the browser's mouse hover; touch shows the category). */
 		hovered = null;
@@ -5074,6 +5093,7 @@ var PlebusCoreBundle = (function(exports) {
 			this.current = init.current ?? null;
 			this.nerdOn = init.nerd ?? false;
 			this.buildBarOpen = init.buildBarOpen ?? true;
+			this.fps = FPS_OPTIONS.includes(init.fps) ? init.fps : 60;
 			this.seedCounter = init.randomSeed ?? 0;
 			this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
 			this.wantGame = this.current !== null;
@@ -5908,6 +5928,16 @@ var PlebusCoreBundle = (function(exports) {
 						name: this.saveName
 					});
 				case "menu.nerd": return this.setNerd(!this.nerdOn);
+				case "menu.fps": {
+					const fps = Number(arg);
+					if (!FPS_OPTIONS.includes(fps) || fps === this.fps) return;
+					this.fps = fps;
+					this.store({
+						set: "fps",
+						value: fps
+					});
+					return this.changed();
+				}
 				case "menu.load": return this.openLoad("menu");
 				case "menu.end":
 					this.switchedByMe = true;

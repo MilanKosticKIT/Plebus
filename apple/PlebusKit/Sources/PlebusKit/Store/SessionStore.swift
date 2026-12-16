@@ -6,6 +6,7 @@ public final class SessionStore {
         public static let known = "plebus.known"
         public static let current = "plebus.current"
         public static let nerd = "plebus.nerd"
+        public static let fps = "plebus.fps"
         public static let buildBar = "plebus.buildbar"
         public static let server = "plebus.server"
     }
@@ -28,6 +29,8 @@ public final class SessionStore {
     public var known: [KnownSession] { read([KnownSession].self, Key.known) ?? [] }
     public var current: CurrentSession? { read(CurrentSession.self, Key.current) }
     public var nerd: Bool { read(Bool.self, Key.nerd) ?? false }
+    /// nil until the player picks one; the core then uses its default.
+    public var fps: Int? { read(Int.self, Key.fps) }
     /// The browser's build bar starts open.
     public var buildBarOpen: Bool { read(Bool.self, Key.buildBar) ?? true }
 
@@ -42,12 +45,13 @@ public final class SessionStore {
         case .current(let v):
             if let v { write(v, Key.current) } else { store.set(nil, forKey: Key.current) }
         case .nerd(let v): write(v, Key.nerd)
+        case .fps(let v): write(v, Key.fps)
         case .buildBarOpen(let v): write(v, Key.buildBar)
         case .unknown: break
         }
     }
 
     public func initData(version: String, randomSeed: Int, epochMs: Double, nowMs: Double) -> InitData {
-        InitData(version: version, known: known, current: current, nerd: nerd, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs)
+        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs)
     }
 }

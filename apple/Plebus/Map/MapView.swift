@@ -8,9 +8,11 @@ struct MapView: View {
     let model: AppModel
     /// The core's accessibility label of the map.
     let label: String
+    /// The core's frame rate setting (30, 60, 120).
+    let fps: Int
 
     var body: some View {
-        MapSpriteView(model: model, label: label)
+        MapSpriteView(model: model, label: label, fps: fps)
             .ignoresSafeArea()
     }
 }
@@ -20,10 +22,11 @@ struct MapView: View {
 private struct MapSpriteView: UIViewRepresentable {
     let model: AppModel
     let label: String
+    let fps: Int
 
     func makeUIView(context: Context) -> SKView {
         let view = SKView()
-        view.preferredFramesPerSecond = 120
+        view.preferredFramesPerSecond = fps
         view.ignoresSiblingOrder = true
         view.shouldCullNonVisibleNodes = true
         view.isMultipleTouchEnabled = true
@@ -40,5 +43,6 @@ private struct MapSpriteView: UIViewRepresentable {
 
     func updateUIView(_ uiView: SKView, context: Context) {
         uiView.accessibilityLabel = label
+        if uiView.preferredFramesPerSecond != fps { uiView.preferredFramesPerSecond = fps }
     }
 }

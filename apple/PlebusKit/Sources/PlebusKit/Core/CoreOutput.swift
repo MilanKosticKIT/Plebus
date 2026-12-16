@@ -37,6 +37,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
     case known([KnownSession])
     case current(CurrentSession?)
     case nerd(Bool)
+    case fps(Int)
     case buildBarOpen(Bool)
     case unknown(String)
 
@@ -49,6 +50,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case "known": self = .known(try c.decode([KnownSession].self, forKey: .value))
         case "current": self = .current(try c.decodeIfPresent(CurrentSession.self, forKey: .value))
         case "nerd": self = .nerd(try c.decode(Bool.self, forKey: .value))
+        case "fps": self = .fps(try c.decode(Int.self, forKey: .value))
         case "buildBarOpen": self = .buildBarOpen(try c.decode(Bool.self, forKey: .value))
         default: self = .unknown(set)
         }
@@ -60,6 +62,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case .known(let v): try c.encode("known", forKey: .set); try c.encode(v, forKey: .value)
         case .current(let v): try c.encode("current", forKey: .set); try c.encode(v, forKey: .value)
         case .nerd(let v): try c.encode("nerd", forKey: .set); try c.encode(v, forKey: .value)
+        case .fps(let v): try c.encode("fps", forKey: .set); try c.encode(v, forKey: .value)
         case .buildBarOpen(let v): try c.encode("buildBarOpen", forKey: .set); try c.encode(v, forKey: .value)
         case .unknown(let s): try c.encode(s, forKey: .set)
         }
@@ -112,17 +115,20 @@ public struct InitData: Codable, Equatable, Sendable {
     public var known: [KnownSession]
     public var current: CurrentSession?
     public var nerd: Bool
+    /// The saved frame rate; nil lets the core choose its default.
+    public var fps: Int?
     public var buildBarOpen: Bool
     public var manualBase: String
     public var randomSeed: Int
     public var epochMs: Double
     public var nowMs: Double
 
-    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
+    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
         self.version = version
         self.known = known
         self.current = current
         self.nerd = nerd
+        self.fps = fps
         self.buildBarOpen = buildBarOpen
         self.manualBase = manualBase
         self.randomSeed = randomSeed
@@ -136,6 +142,7 @@ public struct InitData: Codable, Equatable, Sendable {
         try c.encode(known, forKey: .known)
         try c.encode(current, forKey: .current)
         try c.encode(nerd, forKey: .nerd)
+        try c.encodeIfPresent(fps, forKey: .fps)
         try c.encode(buildBarOpen, forKey: .buildBarOpen)
         try c.encode(manualBase, forKey: .manualBase)
         try c.encode(randomSeed, forKey: .randomSeed)

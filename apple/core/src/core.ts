@@ -60,6 +60,11 @@ export const ZOOM_STEP = 1.4;
 export type PanelAction =
   | 'upgrade' | 'toggle' | 'demolish' | 'research' | 'market' | 'priority' | 'fullCut' | 'autoPlant' | 'digDeeper' | 'plant' | 'reserves' | 'help';
 
+/** Frame rates the app offers for the map; 120 drains the battery, so 60 is the default. */
+export const FPS_OPTIONS = [30, 60, 120] as const;
+export type Fps = (typeof FPS_OPTIONS)[number];
+export const DEFAULT_FPS: Fps = 60;
+
 export class ClientCore {
   // --- the browser's state (main.ts) ---
   readonly world: World = {
@@ -106,6 +111,8 @@ export class ClientCore {
   // --- ui.ts state ---
   openGroups = new Set<string>();
   buildBarOpen: boolean;
+  /** The map's frame rate (app setting). */
+  fps: Fps;
   openCategory: Category | null = null;
   /** The card touched last in the build menu (the browser's mouse hover; touch shows the category). */
   hovered: BuildingType | null = null;
@@ -146,6 +153,7 @@ export class ClientCore {
     this.current = init.current ?? null;
     this.nerdOn = init.nerd ?? false;
     this.buildBarOpen = init.buildBarOpen ?? true;
+    this.fps = FPS_OPTIONS.includes(init.fps as Fps) ? (init.fps as Fps) : DEFAULT_FPS;
     this.seedCounter = init.randomSeed ?? 0;
     this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
     this.wantGame = this.current !== null;
@@ -978,6 +986,13 @@ export class ClientCore {
         return this.send({ t: 'saveGame', name: this.saveName });
       case 'menu.nerd':
         return this.setNerd(!this.nerdOn);
+      case 'menu.fps': {
+        const fps = Number(arg) as Fps;
+        if (!FPS_OPTIONS.includes(fps) || fps === this.fps) return;
+        this.fps = fps;
+        this.store({ set: 'fps', value: fps });
+        return this.changed();
+      }
       case 'menu.load':
         return this.openLoad('menu');
       case 'menu.end':

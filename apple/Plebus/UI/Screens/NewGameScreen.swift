@@ -88,23 +88,7 @@ struct NewGameScreen: View {
         }
     }
 
-    /// A native segmented picker; choosing a segment sends that option's action to the core,
-    /// the selection shown is always the core's.
     private func segmented(_ group: SegmentGroup) -> some View {
-        let selection = Binding<Int>(
-            get: { group.options.firstIndex(where: { $0.selected }) ?? 0 },
-            set: { index in
-                if index >= 0 && index < group.options.count { model.send(group.options[index].action) }
-            })
-        return Picker(group.label, selection: selection) {
-            ForEach(Array(group.options.enumerated()), id: \.offset) { index, option in
-                Text(option.label)
-                    .accessibilityIdentifier(option.action.actionId)
-                    .tag(index)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .accessibilityIdentifier("newgame.\(group.key)")
+        CoreSegmentedPicker(model: model, group: group, idPrefix: "newgame")
     }
 }

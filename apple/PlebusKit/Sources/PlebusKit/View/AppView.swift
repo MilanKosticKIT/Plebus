@@ -17,6 +17,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let offline: Bool
     /// "Connection lost, reconnecting…".
     public let offlineText: String
+    /// Frames per second of the map: 30, 60 or 120.
+    public let fps: Int
     public let toasts: [Toast]
     public let mainMenu: MainMenuView?
     public let newGame: NewGameView?

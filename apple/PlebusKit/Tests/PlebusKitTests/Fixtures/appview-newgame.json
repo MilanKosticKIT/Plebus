@@ -4,6 +4,7 @@
   "version": "1.8.1",
   "offline": false,
   "offlineText": "Connection lost, reconnecting…",
+  "fps": 60,
   "toasts": [],
   "mainMenu": null,
   "newGame": {

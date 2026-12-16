@@ -174,6 +174,18 @@ describe('placing and building', () => {
     expect(h.last.store).toContainEqual({ set: 'buildBarOpen', value: false });
     expect(h.view().game!.buildBar.open).toBe(false);
   });
+
+  it('sets and remembers the frame rate of the map (app only, default 60)', () => {
+    const h = new Harness().playAs(midGame(), 'bot');
+    expect(h.view().fps).toBe(60);
+    h.tap('top.menu');
+    expect(h.view().menu!.fps.options.map((o) => [o.label, o.selected])).toEqual([['30 fps', false], ['60 fps', true], ['120 fps', false]]);
+    h.tap('menu.fps:120');
+    expect(h.last.store).toContainEqual({ set: 'fps', value: 120 });
+    expect(h.view().fps).toBe(120);
+    expect(new Harness({ fps: 30 }).view().fps).toBe(30);
+    expect(new Harness({ fps: 45 }).view().fps).toBe(60);
+  });
 });
 
 describe('panel actions', () => {
