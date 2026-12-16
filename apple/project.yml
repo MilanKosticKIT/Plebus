@@ -1,0 +1,73 @@
+name: Plebus
+options:
+  bundleIdPrefix: ch.milan-kostic
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+packages:
+  PlebusKit:
+    path: PlebusKit
+targets:
+  Plebus:
+    type: application
+    platform: iOS
+    sources:
+      - path: Plebus
+        excludes: ["Resources/Assets.xcassets/README.md"]
+      - path: ../client/src/assets        # the browser's painted art, single source
+        type: folder                       # → Plebus.app/assets/*.webp
+        buildPhase: resources
+    dependencies:
+      - package: PlebusKit
+      - sdk: JavaScriptCore.framework
+      - sdk: SpriteKit.framework
+      - sdk: WebKit.framework
+    info:
+      path: Plebus/Info.plist
+      properties:
+        CFBundleDisplayName: Plebus
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: false
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ch.milan-kostic.plebus
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+  PlebusUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PlebusUITests]
+    dependencies:
+      - target: Plebus
+    settings:
+      base:
+        TEST_TARGET_NAME: Plebus
+        SWIFT_VERSION: "5.0"
+schemes:
+  Plebus:
+    build:
+      targets:
+        Plebus: all
+        PlebusUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [PlebusUITests]
