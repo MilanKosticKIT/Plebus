@@ -9,17 +9,17 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 02 | #78 | core (TypeScript) | [x] |
 | 03 | #79 | PlebusKit | [x] |
 | 04 | #80 | app glue | [~] |
-| 05 | #81 | menus | [ ] |
+| 05 | #81 | menus | [~] |
 | 06 | #82 | terrain + camera | [~] |
 | 07 | #83 | map objects | [~] |
-| 08 | #84 | building | [ ] |
-| 09 | #85 | panel | [ ] |
-| 10 | #86 | top bar | [ ] |
-| 11 | #87 | research | [ ] |
-| 12 | #88 | market | [ ] |
-| 13 | #89 | stats, menu, encyclopedia | [ ] |
-| 14 | #90 | nerd, tooltips | [ ] |
-| 15 | #91 | polish | [ ] |
+| 08 | #84 | building | [~] |
+| 09 | #85 | panel | [~] |
+| 10 | #86 | top bar | [~] |
+| 11 | #87 | research | [~] |
+| 12 | #88 | market | [~] |
+| 13 | #89 | stats, menu, encyclopedia | [~] |
+| 14 | #90 | nerd, tooltips | [~] |
+| 15 | #91 | polish | [~] |
 | 16 | #92 | Mac tests | [~] |
 | 17 | #93 | Mac setup | [ ] |
 
@@ -117,10 +117,57 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - `scripts/test.sh`, `scripts/shots.sh`, `ExportOptions.plist`, `PrivacyInfo.xcprivacy`
   (UserDefaults CA92.1, no tracking). TestFlight steps in README.
 
+### Design: native Liquid Glass (Milan, 2026-12-16)
+- Everything native with Apple's Liquid Glass look, Apple components wherever possible,
+  instead of copying the browser's CSS. `UI/Glass.swift` is the one place with the
+  `#available(iOS 26)` check (`glassEffect`, `.glass`/`.glassProminent` button styles,
+  `GlassEffectContainer`); iOS 18 falls back to materials. Deployment target stays iOS 18.
+- Screens before the game: `NavigationStack` + `Form`/`List`, segmented pickers, toolbar back
+  buttons, the primary action pinned at the bottom as a prominent glass button.
+- Overlays are native sheets (`RootView`: `.sheet(item:)`); swiping one away sends the core's
+  close action. Each sheet: NavigationStack, inline title, ✕ in the toolbar, detents.
+- HUD: floating glass capsules/circles/cards grouped in `GlassGroup`s over the map.
+- The research book lost the browser's parchment look (now a glass List).
+
+### 05 menus
+- `UI/Screens/`: MainMenuScreen, NewGameScreen (segmented pickers; the option's small text is
+  the section footer; preview one pixel per cell), LoadScreen, LoginScreen, EntryRow,
+  MapPreviewImage, BackToolbarButton. Hidden prod/dev switch: long press on the version.
+
+### 08 building · 09 panel · 10 top bar
+- `UI/Game/`: BuildBar, BuildMenuSheet, BuildCardButton, BuildingIconImage, PlacingPillBar,
+  ConfirmBar; PanelCard (two button columns in portrait, 340 pt right column in landscape),
+  FitOrScroll; GameScreen, TopBar, ChipLabel, GoodGroupChips, SpeedControl, PauseBannerBar,
+  ZoomButtons (+/− zoom locally via `AppModel.zoom(by:)`, ZOOM_STEP 1.4), ToastsList,
+  OfflineBanner.
+- Texts still written in Swift (not in a view model): "Connection lost, reconnecting…"
+  (index.html) and the panel's " (you)". Better moved into the core later.
+
+### 11 research · 12 market · 13 stats, menu, encyclopedia · 14 nerd, tooltips
+- `UI/Overlays/`: ResearchBook (List, detail pushed), MarketSheet (section per good, auto-sell
+  Toggle), StatsSheet, PauseMenuSheet (Form; End game behind an alert), VictorySheet (trophy
+  drawn in Canvas), EncyclopediaSheet (one shared WKWebView keeps page and scroll position),
+  CommitNumberField (sends `input` with `commit` and `key` on leaving the field, like the
+  browser's change event), SheetCloseButton. `UI/Game/`: TipBubble (placed over its cell via
+  `AppModel.mapCamera`), NerdPanel.
+- Static texts in Swift: market "keep", "max", "all"; statistics " residents";
+  "Encyclopedia", "Open in Safari", "Cancel", "Done".
+
+### 15 polish
+- Vector good icons and the residents icon as SVG imagesets (`good-*.imageset`, from
+  atlas.ts); painted goods are cut from their atlases at runtime (`ArtStore`).
+- App icon `icon-1024.png` rasterised by `node apple/scripts/icon.ts` from `apple/art/icon.svg`
+  (favicon motif, no alpha). Launch screen = `LaunchBackground` colour.
+- Haptics decided by the core (02), played in `AppModel`.
+- Art requests: `art/areas/apple-app.md` (icon, launch image, trophy) and listed in art/README.
+
 ## Not verified / needs the Mac
 - 01: `xcodegen` and the first app build.
 - 04–15: no Swift of the app target is compiled (no SwiftUI/UIKit/SpriteKit on Linux).
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
 ## Questions for Milan
--
+- Liquid Glass: deployment target stays iOS 18 with a material fallback. Raise it to iOS 26
+  (simpler code, only glass) if no older iPhone needs to run it?
+- Should the remaining static texts ("Connection lost, reconnecting…", " (you)", market
+  "keep"/"max") move into the core's view models?

@@ -1,1 +1,1 @@
-Vector good icons and the app icon land here in task 15.
+Vector good icons (`good-*.imageset`, from client/src/atlas.ts) and the app icon (`node apple/scripts/icon.ts`).

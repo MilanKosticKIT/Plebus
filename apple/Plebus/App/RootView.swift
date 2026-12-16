@@ -1,7 +1,7 @@
 import PlebusKit
 import SwiftUI
 
-/// Shows the screen the core asks for, the overlay on top, toasts and the offline banner.
+/// Shows the screen the core asks for, the overlay as a sheet, toasts and the offline banner.
 /// App views are named `…Screen`, `…Sheet`, `…Bar`, `…Card` so they never clash with the
 /// view-model types of PlebusKit (`MainMenuView`, `PanelView`, …).
 struct RootView: View {
@@ -12,7 +12,6 @@ struct RootView: View {
             Color.plebusBg.ignoresSafeArea()
             if let view = model.view {
                 screen(view)
-                overlays(view)
                 ToastsList(toasts: view.toasts)
                 if view.offline { OfflineBanner() }
             } else if let error = model.coreError {
@@ -20,6 +19,12 @@ struct RootView: View {
             } else {
                 ProgressView().tint(.plebusMuted)
             }
+        }
+        // Overlays are native sheets (Liquid Glass on iOS 26). Swiping one away sends the
+        // core's close action, so the core stays the only owner of what is open.
+        .sheet(item: sheetBinding) { sheet in
+            sheetContent(sheet)
+                .presentationDragIndicator(.visible)
         }
         .preferredColorScheme(.dark)
     }
@@ -42,27 +47,70 @@ struct RootView: View {
         }
     }
 
-    @ViewBuilder
-    private func overlays(_ view: AppView) -> some View {
-        // The encyclopedia stays alive while closed, so its page and scroll position survive.
-        if let help = view.help {
-            EncyclopediaSheet(model: model, help: help)
-                .opacity(help.open ? 1 : 0)
-                .allowsHitTesting(help.open)
-        }
+    // MARK: - Sheets
+
+    enum Sheet: String, Identifiable {
+        case menu, stats, research, market, help, victory
+        var id: String { rawValue }
+    }
+
+    /// The open overlay as a sheet; the encyclopedia counts as open when `help.open`.
+    private var currentSheet: Sheet? {
+        guard let view = model.view else { return nil }
         switch view.overlay {
-        case .menu:
-            if let menu = view.menu { PauseMenuSheet(model: model, menu: menu) }
-        case .stats:
-            if let stats = view.stats { StatsSheet(model: model, stats: stats) }
-        case .research:
-            if let research = view.research { ResearchBook(model: model, book: research) }
-        case .market:
-            if let market = view.market { MarketSheet(model: model, market: market) }
-        case .victory:
-            if let victory = view.victory { VictorySheet(model: model, victory: victory) }
-        case .help, .unknown, nil:
-            EmptyView()
+        case .menu: return view.menu == nil ? nil : .menu
+        case .stats: return view.stats == nil ? nil : .stats
+        case .research: return view.research == nil ? nil : .research
+        case .market: return view.market == nil ? nil : .market
+        case .victory: return view.victory == nil ? nil : .victory
+        case .help: return view.help?.open == true ? .help : nil
+        case .unknown, nil: return view.help?.open == true ? .help : nil
+        }
+    }
+
+    /// The close button of the open overlay (sent when the sheet is swiped away).
+    private func closeAction(_ sheet: Sheet) -> JSONValue? {
+        guard let view = model.view else { return nil }
+        switch sheet {
+        case .menu: return view.menu?.close.action
+        case .stats: return view.stats?.close.action
+        case .research: return view.research?.close.action
+        case .market: return view.market?.close.action
+        case .help: return view.help?.close.action
+        case .victory: return view.victory?.close.action
+        }
+    }
+
+    private var sheetBinding: Binding<Sheet?> {
+        Binding(
+            get: { currentSheet },
+            set: { newValue in
+                // Dismissed by the user (swipe): tell the core. Changes by the core itself
+                // arrive through `get` and never land here.
+                if newValue == nil, let open = currentSheet, let action = closeAction(open) {
+                    model.send(action)
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: Sheet) -> some View {
+        if let view = model.view {
+            switch sheet {
+            case .menu:
+                if let menu = view.menu { PauseMenuSheet(model: model, menu: menu) }
+            case .stats:
+                if let stats = view.stats { StatsSheet(model: model, stats: stats) }
+            case .research:
+                if let research = view.research { ResearchBook(model: model, book: research) }
+            case .market:
+                if let market = view.market { MarketSheet(model: model, market: market) }
+            case .help:
+                if let help = view.help { EncyclopediaSheet(model: model, help: help) }
+            case .victory:
+                if let victory = view.victory { VictorySheet(model: model, victory: victory) }
+            }
         }
     }
 }

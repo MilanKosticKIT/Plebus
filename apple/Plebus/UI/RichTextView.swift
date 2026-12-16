@@ -76,8 +76,8 @@ enum RichText {
     }
 }
 
-/// A button of the core: its label as rich text, its action into the core. Looks like the
-/// browser's `button.action` / `button.primary` (gradient) / `.danger`.
+/// A button of the core as a native glass button: its label as rich text, its action into the
+/// core. `primary` → prominent glass in the accent colour, `danger` → red tint.
 struct CoreButtonView: View {
     let button: CoreButton
     let model: AppModel
@@ -90,31 +90,16 @@ struct CoreButtonView: View {
         Button {
             model.send(button.action)
         } label: {
-            RichTextView(rich: button.label, size: size, color: foreground)
-                .fontWeight(isPrimary ? .bold : .regular)
-                .padding(.horizontal, isPrimary ? 10 : 10)
-                .padding(.vertical, isPrimary ? 10 : 8)
+            RichTextView(rich: button.label, size: size, color: isPrimary ? .white : (button.tone == .danger ? .plebusBad : .plebusText))
+                .fontWeight(isPrimary ? .semibold : .regular)
                 .frame(maxWidth: fill || isPrimary ? .infinity : nil)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(background))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(isPrimary ? Color.clear : Color.plebusBorder, lineWidth: 1))
-                .contentShape(Rectangle())
+                .padding(.vertical, 2)
         }
-        .buttonStyle(.plain)
+        .glassButtonStyle(prominent: isPrimary)
+        .tint(isPrimary ? Color.plebusAccent : (button.tone == .danger ? Color.plebusBad : nil))
+        .controlSize(.large)
         .disabled(!button.enabled)
-        .opacity(button.enabled ? 1 : 0.5)
         .accessibilityLabel(Text(button.label.plainText()))
         .accessibilityIdentifier(button.id)
-    }
-
-    private var foreground: Color {
-        if isPrimary { return Color(hex: 0x04121f) }
-        return button.tone == .danger ? .plebusBad : .plebusText
-    }
-
-    private var background: AnyShapeStyle {
-        if isPrimary {
-            return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x22c55e), Color(hex: 0x0ea5e9)], startPoint: .leading, endPoint: .trailing))
-        }
-        return AnyShapeStyle(Color.white.opacity(0.08))
     }
 }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 16 16">
+  <!-- ART-FALLBACK: the browser's favicon motif (client/index.html) until a painted icon exists
+       (art/areas/apple-app.md). Full square: iOS rounds the corners itself. -->
+  <rect width="16" height="16" fill="#38a169"/>
+  <path d="M3 12 8 4l5 8z" fill="#f5e6c8"/>
+</svg>
