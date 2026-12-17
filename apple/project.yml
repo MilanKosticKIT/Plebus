@@ -5,6 +5,8 @@ options:
     iOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
+  # The shown version like the browser's (2.0.0-dev.257) into Config/Version.xcconfig.
+  preGenCommand: node --disable-warning=ExperimentalWarning scripts/version.ts
 configFiles:
   Debug: Config/Base.xcconfig
   Release: Config/Base.xcconfig
@@ -31,6 +33,7 @@ targets:
       properties:
         CFBundleDisplayName: Plebus
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        PlebusVersionLabel: "$(PLEBUS_VERSION_LABEL)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen:
           UIColorName: LaunchBackground

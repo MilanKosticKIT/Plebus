@@ -12,21 +12,34 @@ struct TopBar: View {
 
     var body: some View {
         if landscape {
-            GlassGroup(spacing: 8) {
-                HStack(spacing: 8) {
+            // Three glass containers, not one: a container around the scroll view drew the
+            // chips' glass outside the scroll view, over and under the name and the buttons (#28).
+            HStack(spacing: 8) {
+                // As wide as the name needs, at most 150 pt (the container alone is greedy).
+                GlassGroup(spacing: 8) {
                     meButton
-                    ScrollView(.horizontal, showsIndicators: false) {
+                        .frame(maxWidth: 150, alignment: .leading)
+                }
+                .fixedSize()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    GlassGroup(spacing: 6) {
                         HStack(spacing: 6) {
                             goods
                             players
                         }
-                        .padding(.vertical, 4)
                     }
-                    SpeedControl(model: model, speed: top.speed)
-                    newsButton
-                    statsButton
-                    menuButton
+                    .padding(.vertical, 4)
                 }
+                .clipShape(Rectangle())
+                GlassGroup(spacing: 8) {
+                    HStack(spacing: 8) {
+                        SpeedControl(model: model, speed: top.speed)
+                        newsButton
+                        statsButton
+                        menuButton
+                    }
+                }
+                .fixedSize()
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {
@@ -111,20 +124,10 @@ struct TopBar: View {
 
     private var newsButton: some View {
         // ART-FALLBACK: SF Symbol bell for the browser's 🔔 news button (#22).
-        circleButton(top.news, symbol: "bell.fill")
-            .overlay(alignment: .topTrailing) {
-                if let count = top.newsCount {
-                    Text(verbatim: count)
-                        .font(.system(size: 10, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 16, minHeight: 16)
-                        .background(Capsule().fill(Color.plebusBad))
-                        .offset(x: 4, y: -4)
-                        .allowsHitTesting(false)
-                }
-            }
+        // The count is part of the button's content, like the symbol: an overlay outside the glass
+        // ends up behind it, because the GlassEffectContainer draws its glass over overlays.
+        // VoiceOver hears it in the label: "News, 3 unread" (#100).
+        circleButton(top.news, symbol: "bell.fill", badge: top.newsCount)
     }
 
     private var statsButton: some View {
@@ -138,7 +141,8 @@ struct TopBar: View {
     }
 
     /// A round glass icon button; its core label is the accessibility label.
-    private func circleButton(_ button: CoreButton, symbol: String) -> some View {
+    /// `badge`: a red count at the top right, drawn in front of the glass.
+    private func circleButton(_ button: CoreButton, symbol: String, badge: String? = nil) -> some View {
         Button {
             model.send(button.action)
         } label: {
@@ -146,6 +150,20 @@ struct TopBar: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.plebusText)
                 .frame(width: 34, height: 34)
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        Text(verbatim: badge)
+                            .font(.system(size: 10, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(Capsule().fill(Color.plebusBad))
+                            .fixedSize()
+                            .offset(x: 5, y: -5)
+                            .allowsHitTesting(false)
+                    }
+                }
                 // A 44 pt hit target around the 34 pt circle (#100).
                 .contentShape(Circle().inset(by: -5))
         }

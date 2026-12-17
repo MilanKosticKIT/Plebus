@@ -306,10 +306,15 @@ the committed file differs — so it can never be stale.
 | 25 | #102 | robustness: lifecycle, network changes, memory | to verify |
 | 26 | #103 | measuring tools: signposts, part timings, fewer core calls | to verify |
 | 27 | #104 | more core tests: 2.0 features, scene deltas | no |
+| 28 | #105 (bug) | resource bar slides over/under the controls (landscape) | yes |
+| 29 | #106 (bug) | build menu cuts off its last row (LazyVGrid in FitOrScroll) | yes |
+| 30 | #107 (bug) | research detail: square corners above the Research button | yes |
+| 31 | #108 | offline play: the game server inside the app, single player vs. computer | to verify |
+| 32 | #109 | news filters (show / receive) and delete — after the browser has it | to verify |
 
 **Roles since 17.12.2026** (details in `AUFTRAG.md`): the **Schreib-Session** (cloud, no Xcode)
 writes the tasks marked "Schreib" in `STATUS.md` on branch `app/cloud`, testing what can be
 tested without a Mac; the **Prüf-Session** (Milan's MacBook) builds `app/iphone`, fixes compile
 errors and checks on the simulator and the iPhone; the **NUC session** merges `app/cloud` into
 `app/iphone` when the GitLab pipeline is green and mirrors to GitHub. Order for the
-Schreib-Session: 21, 20, 19, 27, 25, 26, 23, 24, 22.
+Schreib-Session: 21, 20, 19, 27, 31, 25, 26, 23, 24, 22.

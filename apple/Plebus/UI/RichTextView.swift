@@ -42,10 +42,30 @@ enum RichText {
     /// The rich text as one `Text`, icons sized to the font.
     static func text(_ rich: Rich, size: CGFloat = 15, color: Color = .plebusText, now: Double) -> Text {
         var out = Text(verbatim: "")
-        for part in rich {
+        for (index, part) in rich.enumerated() {
             out = Text("\(out)\(piece(part, size: size, color: color, now: now))")
+            // An icon and the amount after it ("🪵155") stay on one line: without the word joiner
+            // the line may break between the image and the number.
+            if isIcon(part), index + 1 < rich.count, startsWithoutSpace(rich[index + 1]) {
+                out = Text("\(out)\(Text(verbatim: "\u{2060}"))")
+            }
         }
         return out.font(.system(size: size)).foregroundColor(color)
+    }
+
+    private static func isIcon(_ part: Part) -> Bool {
+        switch part {
+        case .good, .building, .people: return true
+        default: return false
+        }
+    }
+
+    private static func startsWithoutSpace(_ part: Part) -> Bool {
+        switch part {
+        case .text(let t, _, _): return !(t.first?.isWhitespace ?? true)
+        case .countdown: return true
+        default: return false
+        }
     }
 
     static func piece(_ part: Part, size: CGFloat, color: Color, now: Double) -> Text {

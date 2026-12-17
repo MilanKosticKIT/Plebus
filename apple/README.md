@@ -87,7 +87,7 @@ Needs the paid Apple Developer Program and an App Store Connect app record "Pleb
 bundle id `ch.milan-kostic.plebus` (create it once on appstoreconnect.apple.com).
 
 ```sh
-apple/scripts/version.sh    # MARKETING_VERSION from package.json, build number = commit count
+apple/scripts/version.sh    # build number = commit count (the version comes from scripts/version.ts)
 cd apple && xcodegen
 xcodebuild archive -project Plebus.xcodeproj -scheme Plebus -configuration Release \
   -destination 'generic/platform=iOS' -archivePath build/Plebus.xcarchive
@@ -98,7 +98,7 @@ xcodebuild -exportArchive -archivePath build/Plebus.xcarchive \
 `ExportOptions.plist` uses `method = app-store-connect` and `destination = upload`, so the
 export uploads the build to App Store Connect. Signing is automatic with the team from
 `Config/Local.xcconfig` (`DEVELOPMENT_TEAM`), and `manageAppVersionAndBuildNumber` is off, so
-the numbers from `version.sh` are the ones uploaded (do not commit the changed
+the build number from `version.sh` is the one uploaded (do not commit the changed
 `Base.xcconfig` unless the version really changed).
 
 Store texts, privacy answers, the privacy policy, review notes, age rating and the screenshot

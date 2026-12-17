@@ -21,7 +21,11 @@ struct CommitNumberField: View {
             .focused($focused)
             .font(.body.monospacedDigit())
             .multilineTextAlignment(.trailing)
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            // A soft fill like the other controls; `.roundedBorder` is solid black in dark mode.
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             .frame(width: width)
             .accessibilityIdentifier("field.\(field).\(key)")
             .onAppear { text = value }

@@ -9,6 +9,8 @@ struct BuildMenuSheet: View {
     let menu: BuildMenuView
     let landscape: Bool
     let maxHeight: CGFloat
+    /// Width of the card area, for the number of columns.
+    @State private var gridWidth: CGFloat = 0
 
     var body: some View {
         FitOrScroll(maxHeight: maxHeight) {
@@ -29,14 +31,33 @@ struct BuildMenuSheet: View {
                 .foregroundStyle(Color.plebusMuted)
                 .accessibilityAddTraits(.isHeader)
             info
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8, alignment: .top)], spacing: 8) {
-                ForEach(menu.cards) { card in
-                    BuildCardButton(model: model, card: card, iconSize: landscape ? 30 : 36)
-                }
-            }
+            cardGrid
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // A plain Grid, not a LazyVGrid: a lazy grid does not lay out rows off screen, so FitOrScroll
+    // measured it too short and cut off the last row (#29). Columns as `.adaptive(minimum: 104)`.
+    private var cardGrid: some View {
+        let spacing: CGFloat = 8
+        let columns = max(1, Int((gridWidth + spacing) / (104 + spacing)))
+        let rows = stride(from: 0, to: menu.cards.count, by: columns).map { Array(menu.cards[$0..<min($0 + columns, menu.cards.count)]) }
+        return Grid(alignment: .top, horizontalSpacing: spacing, verticalSpacing: spacing) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                GridRow {
+                    ForEach(row) { card in
+                        BuildCardButton(model: model, card: card, iconSize: landscape ? 30 : 36)
+                    }
+                    // Empty cells keep the last row's cards as wide as the others.
+                    ForEach(row.count..<columns, id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
     }
 
     private var info: some View {

@@ -24,7 +24,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 15 | #91 | polish | Schreib | [~] |
 | 16 | #92 | Mac tests | Prüf | [~] |
 | 17 | #93 | Mac setup | Milan + Prüf | [ ] |
-| 18 | #94 | news count readable on the bell | Prüf | [ ] |
+| 18 | #94 | news count readable on the bell | Prüf | [x] |
 | 19 | #95 | the app on the Mac | Schreib | [~] |
 | 20 | #96 | the app on the iPad | Schreib | [~] |
 | 21 | #98 | keyboard, mouse, hover | Schreib | [~] |
@@ -34,6 +34,11 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 25 | #102 | robustness | Schreib | [~] |
 | 26 | #103 | measuring tools | Schreib | [~] |
 | 27 | #104 | more core tests | Schreib | [x] |
+| 28 | #105 (bug) | resource bar slides over/under the controls | Prüf | [x] |
+| 29 | #106 (bug) | build menu cuts off its last row | Prüf | [x] |
+| 30 | #107 (bug) | research detail: square corners above the button | Prüf | [x] |
+| 31 | #108 | offline play: game server inside the app | Schreib | [ ] |
+| 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
 
 ## Notes per task
 
@@ -305,8 +310,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - `PrivacyInfo.xcprivacy` now declares what `privacy.md` says: Gameplay Content and Other User
   Content (the player name), not linked, no tracking, app functionality. Before it declared
   nothing, which did not match: the name and the game actions do go to the server.
-- `apple/scripts/version.sh`: `MARKETING_VERSION` from package.json, `CURRENT_PROJECT_VERSION`
-  = `git rev-list --count HEAD`, written into `Config/Base.xcconfig` (BSD and GNU sed).
+- `apple/scripts/version.sh`: `CURRENT_PROJECT_VERSION` = `git rev-list --count HEAD`, written
+  into `Config/Base.xcconfig` (BSD and GNU sed). `MARKETING_VERSION` comes from the
+  Prüf-Session's `scripts/version.ts` (xcodegen, `Version.xcconfig`).
   `ExportOptions.plist`: `manageAppVersionAndBuildNumber` now false so those numbers are the
   uploaded ones. README TestFlight section updated.
 - Store screenshots: `apple/scripts/shots.sh --store <dev-game-id>` (Release build, status bar
@@ -385,6 +391,74 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   which the client never gets (always 0), so it only reacts to changed area sizes. A
   demolished and a new warehouse covering exactly as many cells in one state would leave the
   old outline until the next change. Harmless in practice.
+
+### 28–30 bugs from Milan (#105–#107, 2026-12-17)
+- [x] 28 resource bar (landscape): three glass containers instead of one around the scroll
+  view; the goods row is clipped at its own edges, the name keeps its width (max 150 pt).
+  Checked in the simulator: chips end before the speed control and stay behind "Test" when
+  scrolled. The bell's count is readable in landscape too (rest of #94).
+- [x] 29 build menu: plain `Grid` instead of `LazyVGrid`, columns like `.adaptive(minimum: 104)`
+  from the measured width. Checked: Workshops scrolls to the full last row (Bookbindery).
+- [x] 30 research detail: the Research button in its own section. Checked 2026-12-17 in a grown
+  local game (Trade league): the cost card has four round corners, the button stands apart.
+- Screenshots `ui-shots/app/28-*.png`, `29-*.png`.
+
+### #97 2.0 on the iPhone, looked at (2026-12-17, simulator against dev)
+- [x] New game: "Computer opponent" None/Easy/Medium/Hard and the new hint; login shows
+  "… · easy computer opponent · Duke Heinrich (bot, easy)"; the opponent is in the players row.
+- [x] Village on the map: six level-2 buildings in the village colour, its area outlined, no
+  bars. The long-press tip vanishes with the finger, so it is checked by a core test
+  (`world.test.ts`: colour, no bars, area, "House · village of …").
+- [x] Bell with "2", news sheet: quest offer (Accept / No), milestone of the opponent; Accept →
+  "0 / 40 Fish", progress bar, Deliver; Deliver → "5 / 40", Deliver disabled at 0 in store;
+  the Warnings switch goes off and on through the server.
+- [x] Village trader in the market and "Upgrade free" (2026-12-17, grown local game, see
+  below): "Trader of Eichstetten" after the goods with status, reputation 100/100, master
+  builder, needed goods; "Upgrade free · master builder" in the panels of house, library and
+  harbor market.
+- Screenshots in `ui-shots/app/97-*.png` (390 px wide, not committed).
+
+### 18 news count on the bell (#94, 2026-12-17)
+- The count was an overlay outside the glass and ended up behind it (the
+  `GlassEffectContainer` draws its glass over overlays). Now it is part of the button's label,
+  like the bell symbol (`TopBar.circleButton(badge:)`). Checked in the simulator against dev:
+  "2" readable in front of the bell, gone after opening the news; the news sheet looks right.
+  Landscape uses the same button, but had no unread news at the time of the check.
+
+### Screens never tried before (2026-12-17, simulator, grown local game)
+- How: `apple/scripts/grow-game.ts` (the balancing bot) grows a game (island, seed 4242, 90 min: 455 residents, library 4,
+  harbor market, reputation 100) and writes it as a running game; a local server
+  (`PORT=8090 DATA_DIR=… node server/src/main.ts`) continues it, the debug app connects with
+  the launch argument `-plebus.url ws://127.0.0.1:8090/ws` (new, `#if DEBUG` only) and the
+  session is put into the simulator's defaults. No game on dev or prod was touched.
+- [x] Research book (#87): library header, upgrade costs live (red until affordable), levels
+  row, workshops/harbor/caravan/improvements with researched/available/locked, detail pushed.
+- [x] Market (#88): trader status, per good buy/sell steps, auto-sell switch, keep/max, order
+  #1…#n with ↑, village trader, trade log with totals, footer.
+- [x] Statistics, pause menu, encyclopedia (#89): encyclopedia loads from dev
+  ("Encyclopedia 2.0.0-dev.257") about 1 s after the menu closes; victory sheet "You win!
+  Reached 400 people after 1 h 35 min of play" (goal set in the save), Play on.
+- [x] Nerd mode (#90): client/game/economy sections; 58–60 fps, 3800 nodes, core call
+  0.1–1 ms, 28 KB per update at 5/s (≈146 KB/s).
+- [x] Offline banner (#86): "Connection lost, reconnecting…" when the server stops, back by
+  itself when it returns (Reconnects 1).
+- Fixed on the way:
+  - Costs broke the line between an icon and its amount ("🧱" at the end of one line, "60" on
+    the next): a word joiner after every icon that a number follows (`RichText.text`).
+  - The reputation bar was red (`plebusBad`); now the browser's `.rep-bar` colour #c9b48a.
+  - The keep/max/reserve number fields were solid black boxes (`.roundedBorder` in dark
+    mode); now a soft fill like the other controls.
+  - The menus showed "Version 1.8.1" (a fixed `MARKETING_VERSION`), while the app has develop
+    up to v2.0.0-dev.257: `apple/scripts/version.ts` (run by xcodegen as `preGenCommand`)
+    writes `Config/Version.xcconfig` (not committed) with `MARKETING_VERSION` = the version
+    this leads to (2.0.0, numbers only for the App Store) and `PLEBUS_VERSION_LABEL` = the
+    newest dev tag the branch contains (2.0.0-dev.257, like the dev server), else "2.0.0-dev".
+    Info.plist `PlebusVersionLabel` → main and pause menu. Needs `git fetch --tags`.
+- Not changed: the camera may show up to 80 % beyond the map edge (`Camera.clamp`, on purpose
+  so edge buildings can be moved above the panel); "#1" of the auto-sell order stands alone
+  in its row like in the browser.
+- Screenshots `ui-shots/app/87-*`, `89-*`, `90-*`, `86-*`, `97-*`, `30-*`, `fix-*`,
+  `version-pausenmenue.png`.
 
 ## Not verified / needs the Mac
 - 22 (iPhone simulator, nerd mode on → pause menu → Map renderer → 3D (prototype)):
@@ -476,8 +550,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   now four round buttons wide), the news sheet, the village section in the market.
 - 04–15: compiled and run in the iPhone 17 Pro Max simulator against **dev** (2026-12-16):
   main menu, server switch, new game, login, main base, build menu, woodcutter by two taps,
-  panel, statistics, pause menu, landscape. Not tried yet: research, market, encyclopedia,
-  victory, nerd mode, offline banner, the UI tests (`scripts/test.sh`), a real iPhone.
+  panel, statistics, pause menu, landscape. Research, market, encyclopedia, victory, nerd
+  mode and offline banner tried 2026-12-17 (above). Not tried yet: the UI tests
+  (`scripts/test.sh`).
 - The texts moved into the core (2026-12-16) are compiled and covered by `swift test` and the
   fixtures, but not looked at in the simulator: it hung under heavy load on the Mac.
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
@@ -486,6 +561,8 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - **`UIRequiresFullScreen` removed** (17.12.2026): windows may be resized (iPad Split View,
   Stage Manager, Mac). No effect on the iPhone.
 - **Mac app = Mac Catalyst** (proposal of the NUC session, 17.12.2026, see task 19).
+- **Offline play in the iPhone milestone** (17.12.2026), before the App Store release: task 31
+  (#108), the real server runs in the app's JavaScriptCore.
 - **Two roles**: Schreib-Session (cloud, `app/cloud`) writes, Prüf-Session (Mac, `app/iphone`)
   builds and checks; the NUC session merges `app/cloud` into `app/iphone` (`AUFTRAG.md`).
 - **iOS 26 only**, Liquid Glass without fallback — done in f85ee23. (`PlebusKit/Package.swift`
@@ -507,6 +584,4 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - (#101) Which server should App Review use: prod, or dev? And should a prepared demo game
   always run there (also needed for the store screenshots: its id goes to `shots.sh --store`)?
 - (#101) Is the App Store name "Plebus" free? (Check when creating the app record.)
-- (#101) Version for the first upload: package.json says 1.8.1 while develop's changelog is at
-  "2.0.0 – unreleased"; `version.sh` takes package.json. Upload as 2.0.0 after the release?
 -

@@ -52,11 +52,23 @@ final class AppModel {
         start()
     }
 
+    /// Checks against a local server with a prepared game (debug builds only):
+    /// launch argument `-plebus.url ws://localhost:8090/ws`.
+    private static var urlOverride: URL? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-plebus.url"), index + 1 < args.count {
+            return URL(string: args[index + 1])
+        }
+        #endif
+        return nil
+    }
+
     private func start() {
         do {
             let bridge = try JSCoreBridge()
             self.bridge = bridge
-            let connection = GameConnection(url: ServerConfig.url(server), makeTransport: { URLSessionWebSocketTransport() })
+            let connection = GameConnection(url: AppModel.urlOverride ?? ServerConfig.url(server), makeTransport: { URLSessionWebSocketTransport() })
             let driver = GameDriver(bridge: bridge, sessions: sessions, connection: connection, clock: AppModel.now)
             driver.onView = { [weak self] view in
                 // Key hints ({key} parts) only with a hardware keyboard (#98).
@@ -77,7 +89,9 @@ final class AppModel {
             let catalog = try bridge.art()
             art = catalog
             ArtStore.shared.catalog = catalog
-            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+            // "2.0.0-dev.257" like the browser (apple/scripts/version.ts); the plain version as fallback.
+            let info = Bundle.main.infoDictionary
+            let version = (info?["PlebusVersionLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? info?["CFBundleShortVersionString"] as? String ?? "0"
             driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000, keyboard: KeyboardWatcher.shared.present, storeGame: AppModel.launchArgument("-plebus.game"))
             KeyboardWatcher.shared.onChange = { [weak self] present in self?.keyboard(present: present) }
             // #102: no network → no tries, back → at once; memory warning → drop cached art.

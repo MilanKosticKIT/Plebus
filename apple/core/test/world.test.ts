@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { VILLAGE_COLOR, placeVillage } from '../../../shared/src/index.ts';
 import { Harness, mapMessage, midGame, stateMessage } from './helpers.ts';
 
 describe('world from map and state messages', () => {
@@ -72,5 +73,24 @@ describe('world from map and state messages', () => {
     expect(h.view().game!.tip!.text).toMatch(/^Ore vein · (\d+ iron left|empty)/);
     h.ev({ e: 'pressEnd' });
     expect(h.view().game!.tip).toBeNull();
+  });
+
+  it('the NPC village (#24): its colour, no bars, and the tip of main.ts', () => {
+    const world = midGame();
+    placeVillage(world);
+    expect(world.village).toBeTruthy();
+    const h = new Harness().playAs(world, 'bot');
+    h.tap('placing.stop');
+    const scene = h.core.scene.view();
+    const houses = scene.buildings!.filter((b) => world.buildings.find((x) => x.id === b.id)?.owner === 'village');
+    expect(houses.length).toBeGreaterThan(0);
+    for (const b of houses) {
+      expect(b.color).toBe(VILLAGE_COLOR);
+      expect(b.bar).toBeNull();
+    }
+    expect(scene.territories!.some((t) => t.color === VILLAGE_COLOR)).toBe(true);
+    const house = world.buildings.find((x) => x.owner === 'village' && x.type === 'house')!;
+    h.ev({ e: 'pressCell', x: house.x, y: house.y });
+    expect(h.view().game!.tip!.text).toBe(`House · village of ${world.village!.name}`);
   });
 });

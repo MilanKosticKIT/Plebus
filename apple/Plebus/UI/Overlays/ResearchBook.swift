@@ -227,6 +227,11 @@ private struct ResearchDetailList: View {
                         .font(.subheadline)
                         .foregroundStyle(RichText.toneColor(note.tone, default: .secondary))
                 }
+            }
+
+            // Its own section: as the clear last row of the cost card it took the card's round
+            // lower corners and left the card square right above the round button (#30).
+            Section {
                 CoreButtonView(button: detail.research, model: model, fill: true)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
