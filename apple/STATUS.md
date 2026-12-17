@@ -34,9 +34,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 25 | #102 | robustness | Schreib | [ ] |
 | 26 | #103 | measuring tools | Schreib | [ ] |
 | 27 | #104 | more core tests | Schreib | [ ] |
-| 28 | – (bug) | resource bar slides over/under the controls | Prüf | [ ] |
-| 29 | – (bug) | build menu cuts off its last row | Prüf | [ ] |
-| 30 | – (bug) | research detail: square corners above the button | Prüf | [ ] |
+| 28 | – (bug) | resource bar slides over/under the controls | Prüf | [x] |
+| 29 | – (bug) | build menu cuts off its last row | Prüf | [x] |
+| 30 | – (bug) | research detail: square corners above the button | Prüf | [~] |
 
 ## Notes per task
 
@@ -205,6 +205,17 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
     `client/src/ui-icons.ts`, so the core can import it; ui-art.ts re-exports it.
 - Frame rate of the map selectable in the pause menu: 30 / 60 / 120 fps, default 60 (9b85093).
   Grey texts brighter (`plebusMuted` #cbd5e1, c912675).
+
+### 28–30 bugs from Milan (2026-12-17)
+- [x] 28 resource bar (landscape): three glass containers instead of one around the scroll
+  view; the goods row is clipped at its own edges, the name keeps its width (max 150 pt).
+  Checked in the simulator: chips end before the speed control and stay behind "Test" when
+  scrolled. The bell's count is readable in landscape too (rest of #94).
+- [x] 29 build menu: plain `Grid` instead of `LazyVGrid`, columns like `.adaptive(minimum: 104)`
+  from the measured width. Checked: Workshops scrolls to the full last row (Bookbindery).
+- [~] 30 research detail: the Research button in its own section. Compiled, not seen: the
+  research book needs a library (50 residents) — please look on the iPhone.
+- Screenshots `ui-shots/app/28-*.png`, `29-*.png`.
 
 ### #97 2.0 on the iPhone, looked at (2026-12-17, simulator against dev)
 - [x] New game: "Computer opponent" None/Easy/Medium/Hard and the new hint; login shows
