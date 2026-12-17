@@ -39,6 +39,8 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 30 | #107 (bug) | research detail: square corners above the button | Prüf | [x] |
 | 31 | #108 | offline play: game server inside the app | Schreib | [ ] |
 | 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
+| 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [ ] |
+| 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
 
 ## Notes per task
 

@@ -56,6 +56,8 @@ Prüf-Session baut sie danach auf dem Mac. Damit das gut geht:
    | 24 | #101 | App Store und TestFlight: Texte, Datenschutz, Screenshot-Plan |
    | 22 | #99 | 3D-Vorbereitung: Karten-Renderer austauschbar, RealityKit-Prototyp |
    | 32 | #109 | Nachrichten wie in Anno: Filter und Löschen – **erst, wenn der Browser es hat** (sonst überspringen) |
+   | 33 | #37 | Ton an/aus und Ambient-Musik – **erst, wenn der Browser es hat** (MR !96) |
+   | 34 | #110 | Knopf fürs Forschungsbuch in der oberen Leiste – **erst, wenn der Browser es hat** |
 
 4. Je Auftrag: alles, was Logik ist, in den Kern (`apple/core`) mit Tests; Swift so einfach wie
    möglich. In `apple/STATUS.md` den Auftrag auf `[~]` setzen (geschrieben, nicht kompiliert)
