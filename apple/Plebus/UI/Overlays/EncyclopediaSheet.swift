@@ -9,12 +9,28 @@ import WebKit
 struct EncyclopediaSheet: View {
     let model: AppModel
     let help: HelpView
+    /// The page could not load (no connection, e.g. while playing offline, #108).
+    @State private var failed = false
 
     var body: some View {
         NavigationStack {
-            ManualWebView(url: help.url)
+            ManualWebView(url: help.url, failed: $failed)
                 .ignoresSafeArea(edges: .bottom)
                 .background(Color.plebusBg)
+                .overlay {
+                    if failed {
+                        // ART-FALLBACK: SF Symbol "wifi.slash" over the core's failText (art/areas/apple-app.md).
+                        ContentUnavailableView {
+                            Label {
+                                Text(verbatim: help.failText)
+                            } icon: {
+                                Image(systemName: "wifi.slash")
+                            }
+                        }
+                        .background(Color.plebusBg)
+                        .accessibilityIdentifier("help.failed")
+                    }
+                }
                 .accessibilityIdentifier("help")
                 .navigationTitle(Text(verbatim: help.title))
                 .navigationBarTitleDisplayMode(.inline)
@@ -59,9 +75,16 @@ private final class WebViewHolder {
 /// Shows the shared web view and loads `url` whenever it differs from the last one loaded.
 private struct ManualWebView: UIViewRepresentable {
     let url: String
+    @Binding var failed: Bool
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(failed: $failed)
+    }
 
     func makeUIView(context: Context) -> WKWebView {
-        WebViewHolder.shared.webView
+        let view = WebViewHolder.shared.webView
+        view.navigationDelegate = context.coordinator
+        return view
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
@@ -69,5 +92,31 @@ private struct ManualWebView: UIViewRepresentable {
         guard holder.loaded != url, let target = URL(string: url) else { return }
         holder.loaded = url
         uiView.load(URLRequest(url: target))
+    }
+
+    /// Tells the sheet when a page fails to load; a failed page is loaded again next time.
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        let failed: Binding<Bool>
+
+        init(failed: Binding<Bool>) {
+            self.failed = failed
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            failed.wrappedValue = false
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            fail()
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            fail()
+        }
+
+        private func fail() {
+            failed.wrappedValue = true
+            MainActor.assumeIsolated { WebViewHolder.shared.loaded = nil }
+        }
     }
 }

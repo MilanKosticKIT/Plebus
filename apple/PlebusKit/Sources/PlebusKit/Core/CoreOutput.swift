@@ -88,6 +88,11 @@ public struct CameraCommand: Codable, Equatable, Sendable {
     public let seq: Int
 }
 
+/// The core asks to switch servers (#108): to the app's own, or back online.
+public enum ServerSwitch: String, TolerantEnum {
+    case offline, online, unknown
+}
+
 /// The result of every core call (view.ts `Output`).
 public struct CoreOutput: Codable, Equatable, Sendable {
     /// Client messages to send over the socket, as they are.
@@ -103,8 +108,10 @@ public struct CoreOutput: Codable, Equatable, Sendable {
     /// (#103); nil from older bundles and fakes, then the driver calls `view()`/`scene()`.
     public let view: AppView?
     public let scene: SceneView?
+    /// Switch servers (#108); nil from older bundles.
+    public let server: ServerSwitch?
 
-    public init(send: [JSONValue] = [], store: [StoreOp] = [], haptic: Haptic? = nil, open: OpenURL? = nil, camera: CameraCommand? = nil, viewChanged: Bool = false, sceneChanged: Bool = false, terrainChanged: Bool = false, view: AppView? = nil, scene: SceneView? = nil) {
+    public init(send: [JSONValue] = [], store: [StoreOp] = [], haptic: Haptic? = nil, open: OpenURL? = nil, camera: CameraCommand? = nil, viewChanged: Bool = false, sceneChanged: Bool = false, terrainChanged: Bool = false, view: AppView? = nil, scene: SceneView? = nil, server: ServerSwitch? = nil) {
         self.send = send
         self.store = store
         self.haptic = haptic
@@ -115,6 +122,7 @@ public struct CoreOutput: Codable, Equatable, Sendable {
         self.terrainChanged = terrainChanged
         self.view = view
         self.scene = scene
+        self.server = server
     }
 }
 
@@ -137,8 +145,10 @@ public struct InitData: Codable, Equatable, Sendable {
     public var nowMs: Double
     /// Open this game as soon as the list shows it (App Store screenshots, #101).
     public var openGame: String?
+    /// Playing on the app's own server (#108).
+    public var local: Bool
 
-    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, renderer: String? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
+    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, renderer: String? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double, local: Bool = false) {
         self.version = version
         self.known = known
         self.current = current
@@ -151,6 +161,7 @@ public struct InitData: Codable, Equatable, Sendable {
         self.randomSeed = randomSeed
         self.epochMs = epochMs
         self.nowMs = nowMs
+        self.local = local
     }
 
     public func encode(to encoder: Encoder) throws {

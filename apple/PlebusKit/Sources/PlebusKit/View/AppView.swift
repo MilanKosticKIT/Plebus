@@ -17,6 +17,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let offline: Bool
     /// "Connection lost, reconnecting…".
     public let offlineText: String
+    /// "Play offline" in the offline banner, after 10 s without the server (#108).
+    public let offlinePlay: CoreButton?
     /// Frames per second of the map: 30, 60 or 120.
     public let fps: Int
     /// The map renderer to show (#99): "3d" only in nerd mode with the prototype chosen.
@@ -50,6 +52,8 @@ public struct HelpView: Codable, Equatable, Sendable {
     public let title: String
     /// Label of the link that opens the page in Safari.
     public let external: String
+    /// Shown when the page cannot load: "The encyclopedia needs a connection." (#108).
+    public let failText: String
 }
 
 public struct VictoryView: Codable, Equatable, Sendable {

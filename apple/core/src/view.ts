@@ -61,6 +61,8 @@ export interface AppView {
   offline: boolean;
   /** index.html `#offline`: "Connection lost, reconnecting…". */
   offlineText: string;
+  /** In the offline banner after 10 s without the server (#108): play on the app's own server. */
+  offlinePlay: Button | null;
   /** Frames per second of the map (app setting, not in the browser): 30, 60 or 120. */
   fps: number;
   /** The map renderer to show (#99): '3d' only while nerd mode is on and 3D was chosen. */
@@ -82,7 +84,7 @@ export interface AppView {
   /** The news center (#22) with the village's quests (#25). */
   news: NewsView | null;
   /** The encyclopedia page to show (absolute URL); kept while closed so the page survives. */
-  help: { url: string; open: boolean; close: Button; title: string; external: string } | null;
+  help: { url: string; open: boolean; close: Button; title: string; external: string; failText: string } | null;
   victory: VictoryView | null;
 }
 
@@ -120,6 +122,8 @@ export interface MainMenuView {
   newGame: Button;
   loadGame: Button;
   encyclopedia: Button;
+  /** "Play offline" on a server, "Play online" on the app's own server (#108). */
+  mode: Button;
   /** "Version 1.8.1". */
   version: string;
 }
@@ -676,6 +680,11 @@ export interface Output {
    */
   view?: AppView;
   scene?: SceneView;
+  /**
+   * Switch servers (#108): 'offline' to the app's own server, 'online' back to the last
+   * server on the internet. Swift starts over with a new core.
+   */
+  server: 'offline' | 'online' | null;
 }
 
 /** What Swift passes to `create`. */
@@ -693,6 +702,8 @@ export interface InitData {
   buildBarOpen: boolean;
   /** E.g. "https://plebus.milan-kostic.ch/manual/". */
   manualBase: string;
+  /** Playing on the app's own server (offline play, #108); missing = a server on the internet. */
+  local?: boolean;
   randomSeed: number;
   /** Wall clock (ms since 1970) and `now` at the same moment, for the default save name. */
   epochMs: number;

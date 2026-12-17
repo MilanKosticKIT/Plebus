@@ -4,6 +4,7 @@
   "version": "1.8.1",
   "offline": false,
   "offlineText": "Connection lost, reconnecting…",
+  "offlinePlay": null,
   "fps": 60,
   "renderer": "2d",
   "keyboard": false,
@@ -1043,7 +1044,8 @@
       }
     },
     "title": "Encyclopedia",
-    "external": "Open in Safari"
+    "external": "Open in Safari",
+    "failText": "The encyclopedia needs a connection."
   },
   "victory": null
 }

@@ -18,6 +18,8 @@ public struct MainMenuView: Codable, Equatable, Sendable {
     public let newGame: CoreButton
     public let loadGame: CoreButton
     public let encyclopedia: CoreButton
+    /// "Play offline" on a server, "Play online" on the app's own server (#108).
+    public let mode: CoreButton
     public let version: String
 }
 

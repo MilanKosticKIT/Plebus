@@ -9,6 +9,8 @@ enum Log {
     static let subsystem = Bundle.main.bundleIdentifier ?? "ch.milan-kostic.plebus"
     static let net = Logger(subsystem: subsystem, category: "net")
     static let core = Logger(subsystem: subsystem, category: "core")
+    /// The app's own game server for offline play (#108).
+    static let server = Logger(subsystem: subsystem, category: "server")
     static let map = Logger(subsystem: subsystem, category: "map")
     static let ui = Logger(subsystem: subsystem, category: "ui")
     static let signposter = OSSignposter(subsystem: subsystem, category: .pointsOfInterest)

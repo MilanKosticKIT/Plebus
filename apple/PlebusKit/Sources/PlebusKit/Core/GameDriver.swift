@@ -10,6 +10,8 @@ public final class GameDriver {
     public var onHaptic: (Haptic) -> Void = { _ in }
     public var onCamera: (CameraCommand) -> Void = { _ in }
     public var onOpen: (URL) -> Void = { _ in }
+    /// The core asks to switch servers (#108); the app starts over with the other transport.
+    public var onServer: (ServerSwitch) -> Void = { _ in }
     public var onError: (Error) -> Void = { _ in }
 
     public let bridge: CoreBridge
@@ -153,5 +155,6 @@ public final class GameDriver {
         if let haptic = out.haptic { onHaptic(haptic) }
         if let camera = out.camera { onCamera(camera) }
         if let open = out.open, let url = URL(string: open.url) { onOpen(url) }
+        if let server = out.server, server != .unknown { onServer(server) }
     }
 }

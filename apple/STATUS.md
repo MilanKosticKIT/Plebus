@@ -37,7 +37,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 28 | #105 (bug) | resource bar slides over/under the controls | Prüf | [x] |
 | 29 | #106 (bug) | build menu cuts off its last row | Prüf | [x] |
 | 30 | #107 (bug) | research detail: square corners above the button | Prüf | [x] |
-| 31 | #108 | offline play: game server inside the app | Schreib | [ ] |
+| 31 | #108 | offline play: game server inside the app | Schreib | [~] |
 | 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
 | 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [ ] |
 | 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
@@ -469,7 +469,60 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   Checked in the simulator: tap 5×, slide 5× → 1×, slide 1× → 5× ending outside the capsule,
   tap 2×; the map does not pan while sliding. The browser has no slide (phone only).
 
+### 31 offline play (Schreib, 2026-12-17, #108)
+- [x] Server refactor, no behaviour change: `SaveStorage` interface (`server/src/save-storage.ts`,
+  with `newSaveId`; `saves.ts` re-exports it), `SaveStore` implements it, `Lobby` takes it.
+  Ids via `setIdSource()` in `game-server.ts`; the default is the global Web Crypto
+  `crypto.randomUUID()` (same as `node:crypto`'s in Node 24), so `main.ts` needs no setup and
+  lobby/game-server import no `node:*`. Server tests, typecheck and `smoke.sh` green.
+- [x] `apple/local-server/` → `apple/Plebus/Resources/plebus-server.js` (`npm run build:core`
+  builds both bundles): `PlebusLocalServer.create/connect/message/disconnect/tick/saveAll/drain`.
+  Different from the task text: store ops carry the file content as text,
+  `{dir:'saves'|'running', save:id, json}` / `{dir, delete:id}`, and `create` takes
+  `{saves:[{id,json}], running:[{id,json}], uuidSeed}`; `drain` also returns the server's `log`
+  lines. Saves are kept as JSON text inside, so a save never shares objects with a running game.
+  Ids: UUID-shaped from a seeded generator (JavaScriptCore has no Web Crypto), seed random per
+  launch. Running games are saved every 10 s of ticks, like the server. 10 tests: game flow,
+  ticks, save/load round trip, restart with the old token, the bot plays, bundle up to date,
+  free of `node:`/`process.`, runs as a plain script without `crypto`.
+- [x] PlebusKit: `LocalServerHost` (creates the server from the files, ticks every 200 ms while
+  active, nothing in the background + `saveAll`, delivers answers on the next turn — never back
+  into the core while it is still sending), `LocalServerTransport` (open on the next turn),
+  `LocalServerBridge`, `FileSaveStore` (`Documents/saves|running/<id>.json`, atomic writes,
+  only file-safe ids). `ServerChoice.offline` (manual base = prod's website). `SessionStore`
+  keeps the offline sessions apart (`plebus.offline.known/current`): the core forgets a token
+  its server does not know, which must not cost the prod session; `onlineServer` remembers
+  where "Play online" goes. `GameDriver.onServer`. 11 new Swift tests (fake bridge, real files,
+  GameConnection over the local transport).
+- [x] Core: main menu button "Play offline" (`main.offline`) / on the own server "Play online"
+  (`main.online`), subtitle "Offline: your own games on this device.", "Your running games";
+  `Output.server` asks Swift to switch; offline banner offers "Play offline"
+  (`AppView.offlinePlay`) once the server stayed away 10 s (at start or later; never on the
+  own server); new game on the own server defaults to a Medium opponent (still choosable);
+  `help.failText` "The encyclopedia needs a connection." (Swift shows it when the page fails).
+- [~] App: `Bridge/JSLocalServer.swift` (second JSContext), `AppModel` (offline transport, host
+  kept while offline, saved and dropped when leaving, ticks follow the scene phase, network
+  state ignored offline), main menu row, banner button, encyclopedia failure overlay. **Not
+  compiled** (no Xcode here).
+
 ## Not verified / needs the Mac
+- 31 offline play (#108), iPhone in airplane mode (or the Mac's Wi-Fi off for the simulator):
+  - Compiles: `JSLocalServer.swift` (new file in `Bridge/`, picked up by `project.yml`),
+    `EncyclopediaSheet` navigation delegate (`MainActor.assumeIsolated` in the coordinator),
+    `OfflineBanner` now takes `model` and `play`. `plebus-server.js` must be in the app bundle.
+  - Start the app offline → after 10 s the banner shows "Play offline" → tap it → main menu
+    says "Offline: your own games on this device." → New game (opponent preselected Medium) →
+    place the main base, build; the opponent settles and builds too.
+  - Save → quit the app (swipe away) → start again (still offline, it starts on the own server)
+    → Continue resumes the running game; Load lists the save and loads it.
+  - Background: home button, wait a minute, back: the game time did not move on.
+  - Encyclopedia while offline: "The encyclopedia needs a connection." with the wifi.slash icon;
+    online again, reopening loads the page.
+  - Back online: main menu "Play online" → prod/dev games are listed again and "Continue" of
+    the online game still works (offline sessions are kept apart).
+  - Files: `Documents/saves/*.json`, `Documents/running/*.json` (Xcode → Devices → download
+    container). Console.app category `server` shows the server's log lines.
+  - Speed: nerd mode ⏱ rows `server.tick`, `server.drain` (should stay a few ms on a large map).
 - 22 (iPhone simulator, nerd mode on → pause menu → Map renderer → 3D (prototype)):
   - Compiles: RealityKit APIs used — `RealityView`, `PerspectiveCamera`, `DirectionalLight`,
     `MeshDescriptor` + `MeshResource.generate(from:)`, `generateCone`/`generateCylinder`,

@@ -10,5 +10,6 @@
   "camera": null,
   "viewChanged": true,
   "sceneChanged": false,
-  "terrainChanged": false
+  "terrainChanged": false,
+  "server": null
 }

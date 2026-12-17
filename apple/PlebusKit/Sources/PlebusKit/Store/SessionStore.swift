@@ -10,6 +10,12 @@ public final class SessionStore {
         public static let renderer = "plebus.renderer"
         public static let buildBar = "plebus.buildbar"
         public static let server = "plebus.server"
+        /// The last server on the internet, for "Play online" (#108).
+        public static let onlineServer = "plebus.server.online"
+        /// Sessions of the app's own server, kept apart: its tokens mean nothing to prod or dev,
+        /// and the core forgets a session the server does not know (#108).
+        public static let offlineKnown = "plebus.offline.known"
+        public static let offlineCurrent = "plebus.offline.current"
     }
 
     private let store: KeyValueStore
@@ -27,8 +33,11 @@ public final class SessionStore {
         store.set(try? JSONEncoder().encode(value), forKey: key)
     }
 
-    public var known: [KnownSession] { read([KnownSession].self, Key.known) ?? [] }
-    public var current: CurrentSession? { read(CurrentSession.self, Key.current) }
+    private var knownKey: String { server == .offline ? Key.offlineKnown : Key.known }
+    private var currentKey: String { server == .offline ? Key.offlineCurrent : Key.current }
+
+    public var known: [KnownSession] { read([KnownSession].self, knownKey) ?? [] }
+    public var current: CurrentSession? { read(CurrentSession.self, currentKey) }
     public var nerd: Bool { read(Bool.self, Key.nerd) ?? false }
     /// nil until the player picks one; the core then uses its default.
     public var fps: Int? { read(Int.self, Key.fps) }
@@ -39,14 +48,22 @@ public final class SessionStore {
 
     public var server: ServerChoice {
         get { read(ServerChoice.self, Key.server) ?? .prod }
-        set { write(newValue, Key.server) }
+        set {
+            write(newValue, Key.server)
+            if newValue.isOnline { write(newValue, Key.onlineServer) }
+        }
+    }
+
+    /// Where "Play online" goes: the last server on the internet, prod at first.
+    public var onlineServer: ServerChoice {
+        read(ServerChoice.self, Key.onlineServer) ?? (server.isOnline ? server : .prod)
     }
 
     public func apply(_ op: StoreOp) {
         switch op {
-        case .known(let v): write(v, Key.known)
+        case .known(let v): write(v, knownKey)
         case .current(let v):
-            if let v { write(v, Key.current) } else { store.set(nil, forKey: Key.current) }
+            if let v { write(v, currentKey) } else { store.set(nil, forKey: currentKey) }
         case .nerd(let v): write(v, Key.nerd)
         case .fps(let v): write(v, Key.fps)
         case .renderer(let v): write(v, Key.renderer)
@@ -56,6 +73,6 @@ public final class SessionStore {
     }
 
     public func initData(version: String, randomSeed: Int, epochMs: Double, nowMs: Double, keyboard: Bool = false) -> InitData {
-        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, renderer: renderer, keyboard: keyboard, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs)
+        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, renderer: renderer, keyboard: keyboard, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs, local: server == .offline)
     }
 }

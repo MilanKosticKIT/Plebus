@@ -59,10 +59,10 @@ function mainMenu(c: ClientCore): MainMenuView {
   const others = c.games.filter((g) => g !== own);
   return {
     title: 'Plebus',
-    subtitle: 'Build a small economy on a shared island.',
+    subtitle: c.local ? 'Offline: your own games on this device.' : 'Build a small economy on a shared island.',
     continue: canContinue ? makeButton('main.continue', 'Continue', true, 'primary') : null,
     current: own ? rich('Your game: ', describeGame(own.settings, own.players)) : [],
-    gamesTitle: 'Running games',
+    gamesTitle: c.local ? 'Your running games' : 'Running games',
     games: others.map((g) => ({
       id: g.id,
       title: g.players.length ? `${g.players.length} player${g.players.length === 1 ? '' : 's'}` : 'No players yet',
@@ -73,6 +73,7 @@ function mainMenu(c: ClientCore): MainMenuView {
     newGame: makeButton('main.new', 'New game', true, 'action'),
     loadGame: makeButton('main.load', 'Load game', true, 'action'),
     encyclopedia: makeButton('main.help', 'Encyclopedia', true, 'action'),
+    mode: c.local ? makeButton('main.online', 'Play online', true, 'action') : makeButton('main.offline', 'Play offline', true, 'action'),
     version: `Version ${c.version}`,
   };
 }
@@ -191,6 +192,14 @@ const TOUCH_CONTROLS = [
   { term: 'Drag, pinch', text: 'Move and zoom the map; the buttons on the right zoom and centre' },
   { term: 'Long press', text: 'What is on a cell: forest, ore, water, a building, or why a building fits or not' },
 ];
+
+/** How long the server must stay away before the banner offers offline play (#108). */
+export const OFFER_OFFLINE_MS = 10_000;
+
+/** The offline banner offers the app's own server: not on it already, and the server away for 10 s. */
+export function canOfferOffline(c: ClientCore, now: number): boolean {
+  return !c.local && !c.online && c.offlineSince !== null && now - c.offlineSince >= OFFER_OFFLINE_MS;
+}
 
 /** index.html `#offline`; with the seconds to the next try when the app knows them (#102). */
 export function offlineText(c: ClientCore, now: number): string {
@@ -313,6 +322,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     version: c.version,
     offline: !c.online,
     offlineText: offlineText(c, now),
+    offlinePlay: canOfferOffline(c, now) ? makeButton('offline.play', 'Play offline', true, 'action') : null,
     fps: c.fps,
     renderer: c.nerdOn && c.renderer === '3d' ? '3d' : '2d',
     keyboard: c.keyboard,
@@ -328,7 +338,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     research,
     market,
     news,
-    help: c.helpPage ? { url: `${c.manualBase}${c.helpPage}`, open: c.helpOpen, close: makeButton('help.close', 'Close encyclopedia'), title: 'Encyclopedia', external: 'Open in Safari' } : null,
+    help: c.helpPage ? { url: `${c.manualBase}${c.helpPage}`, open: c.helpOpen, close: makeButton('help.close', 'Close encyclopedia'), title: 'Encyclopedia', external: 'Open in Safari', failText: 'The encyclopedia needs a connection.' } : null,
     victory: victoryView,
   };
   return addA11y(view, game?.topBar.newsCount ?? null);

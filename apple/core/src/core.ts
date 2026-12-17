@@ -49,7 +49,7 @@ import type { AppView, Haptic, InitData, KnownSession, Output, Renderer, StoreOp
 import { CATEGORIES, type Category } from './buildbar.ts';
 import { rulesFrom, postToShow } from './market.ts';
 import { selectedTechFor } from './research.ts';
-import { buildView, offlineText } from './appview.ts';
+import { buildView, canOfferOffline, offlineText } from './appview.ts';
 import { SceneModel } from './scene.ts';
 import { NerdModel } from './nerd.ts';
 import { newsToast } from './news.ts';
@@ -133,6 +133,11 @@ export class ClientCore {
   saveName = '';
   // --- the app's own ---
   online = false;
+  /** Playing on the app's own server (#108). */
+  readonly local: boolean;
+  /** Since when the server cannot be reached (#108: offer offline play after a while); null while online. */
+  offlineSince: number | null;
+  private offerShown = false;
   /** When the connection tries again while offline (#102); null when nobody said. */
   reconnectAt: number | null = null;
   /** The offline text last shown, so the tick redraws only when its seconds change. */
@@ -177,12 +182,15 @@ export class ClientCore {
     this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
     this.wantGame = this.current !== null;
     this.autoOpen = init.openGame;
-    this.newSettings = { seed: this.randomSeed(), ...DEFAULT_SETTINGS };
+    this.local = init.local === true;
+    this.offlineSince = init.nowMs ?? 0;
+    // Alone on the app's own server, a game without a computer opponent has nobody to play against.
+    this.newSettings = { seed: this.randomSeed(), ...DEFAULT_SETTINGS, ...(this.local ? { bot: 'medium' as const } : {}) };
     this.scene = new SceneModel(this);
   }
 
   static emptyOutput(): Output {
-    return { send: [], store: [], haptic: null, open: null, camera: null, viewChanged: false, sceneChanged: false, terrainChanged: false };
+    return { send: [], store: [], haptic: null, open: null, camera: null, viewChanged: false, sceneChanged: false, terrainChanged: false, server: null };
   }
 
   /** The browser's Math.random seeds: Swift passes a random start; each further one is derived. */
@@ -269,6 +277,7 @@ export class ClientCore {
     if (!online && this.online) this.nerd.reconnect();
     this.online = online;
     if (online) {
+      this.offlineSince = null;
       this.reconnectAt = null;
       // A new connection is in no game: look at this game again, or resume the session.
       const token = this.current?.token;
@@ -277,6 +286,7 @@ export class ClientCore {
       // The browser asks for the list on showScreen('main'), which ran before the socket opened.
       if (this.screen === 'main') this.send({ t: 'listGames' });
     } else {
+      this.offlineSince ??= now;
       this.haptic('error');
     }
     return this.flush();
@@ -1029,6 +1039,13 @@ export class ClientCore {
         return this.showScreen('newgame');
       case 'main.load':
         return this.openLoad('main');
+      case 'main.offline':
+      case 'offline.play':
+        this.out.server = 'offline';
+        return;
+      case 'main.online':
+        this.out.server = 'online';
+        return;
       case 'main.help':
       case 'menu.help':
         return this.openHelp();
@@ -1280,6 +1297,12 @@ export class ClientCore {
     const offline = offlineText(this, now);
     if (!this.online && offline !== this.offlineShown) {
       this.offlineShown = offline;
+      this.changed();
+    }
+    // "Play offline" appears in the banner once the server stayed away long enough (#108).
+    const offer = canOfferOffline(this, now);
+    if (offer !== this.offerShown) {
+      this.offerShown = offer;
       this.changed();
     }
     // Nerd mode redraws every 500 ms in the browser.

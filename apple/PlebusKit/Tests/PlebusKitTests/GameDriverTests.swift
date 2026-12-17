@@ -92,6 +92,17 @@ final class GameDriverTests: XCTestCase {
         XCTAssertEqual(bridge.calls.last, "event {\"e\":\"tick\"}")
     }
 
+    func testServerSwitchReachesTheApp() throws {
+        var switches: [ServerSwitch] = []
+        driver.onServer = { switches.append($0) }
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
+        for value in ["\"offline\"", "\"online\"", "\"somewhereElse\"", "null"] {
+            bridge.nextOutput = try CoreJSON.decode(CoreOutput.self, "{\"send\":[],\"store\":[],\"viewChanged\":false,\"sceneChanged\":false,\"terrainChanged\":false,\"server\":\(value)}")
+            driver.send(.object(["e": .string("button"), "id": .string("main.offline")]))
+        }
+        XCTAssertEqual(switches, [.offline, .online])
+    }
+
     func testLostConnectionTellsTheCore() {
         driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
         sockets[0].onOpen!()

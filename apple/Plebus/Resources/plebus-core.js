@@ -4148,10 +4148,10 @@ var PlebusCoreBundle = (function(exports) {
 		const others = c.games.filter((g) => g !== own);
 		return {
 			title: "Plebus",
-			subtitle: "Build a small economy on a shared island.",
+			subtitle: c.local ? "Offline: your own games on this device." : "Build a small economy on a shared island.",
 			continue: canContinue ? makeButton("main.continue", "Continue", true, "primary") : null,
 			current: own ? rich("Your game: ", describeGame(own.settings, own.players)) : [],
-			gamesTitle: "Running games",
+			gamesTitle: c.local ? "Your running games" : "Running games",
 			games: others.map((g) => ({
 				id: g.id,
 				title: g.players.length ? `${g.players.length} player${g.players.length === 1 ? "" : "s"}` : "No players yet",
@@ -4162,6 +4162,7 @@ var PlebusCoreBundle = (function(exports) {
 			newGame: makeButton("main.new", "New game", true, "action"),
 			loadGame: makeButton("main.load", "Load game", true, "action"),
 			encyclopedia: makeButton("main.help", "Encyclopedia", true, "action"),
+			mode: c.local ? makeButton("main.online", "Play online", true, "action") : makeButton("main.offline", "Play offline", true, "action"),
 			version: `Version ${c.version}`
 		};
 	}
@@ -4461,6 +4462,10 @@ var PlebusCoreBundle = (function(exports) {
 			text: "What is on a cell: forest, ore, water, a building, or why a building fits or not"
 		}
 	];
+	/** The offline banner offers the app's own server: not on it already, and the server away for 10 s. */
+	function canOfferOffline(c, now) {
+		return !c.local && !c.online && c.offlineSince !== null && now - c.offlineSince >= 1e4;
+	}
 	/** index.html `#offline`; with the seconds to the next try when the app knows them (#102). */
 	function offlineText(c, now) {
 		const s = c.reconnectAt === null ? 0 : Math.ceil((c.reconnectAt - now) / 1e3);
@@ -4574,6 +4579,7 @@ var PlebusCoreBundle = (function(exports) {
 			version: c.version,
 			offline: !c.online,
 			offlineText: offlineText(c, now),
+			offlinePlay: canOfferOffline(c, now) ? makeButton("offline.play", "Play offline", true, "action") : null,
 			fps: c.fps,
 			renderer: c.nerdOn && c.renderer === "3d" ? "3d" : "2d",
 			keyboard: c.keyboard,
@@ -4594,7 +4600,8 @@ var PlebusCoreBundle = (function(exports) {
 				open: c.helpOpen,
 				close: makeButton("help.close", "Close encyclopedia"),
 				title: "Encyclopedia",
-				external: "Open in Safari"
+				external: "Open in Safari",
+				failText: "The encyclopedia needs a connection."
 			} : null,
 			victory: victoryView
 		}, game?.topBar.newsCount ?? null);
@@ -5448,6 +5455,11 @@ var PlebusCoreBundle = (function(exports) {
 		loginError = "";
 		saveName = "";
 		online = false;
+		/** Playing on the app's own server (#108). */
+		local;
+		/** Since when the server cannot be reached (#108: offer offline play after a while); null while online. */
+		offlineSince;
+		offerShown = false;
 		/** When the connection tries again while offline (#102); null when nobody said. */
 		reconnectAt = null;
 		/** The offline text last shown, so the tick redraws only when its seconds change. */
@@ -5491,9 +5503,12 @@ var PlebusCoreBundle = (function(exports) {
 			this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
 			this.wantGame = this.current !== null;
 			this.autoOpen = init.openGame;
+			this.local = init.local === true;
+			this.offlineSince = init.nowMs ?? 0;
 			this.newSettings = {
 				seed: this.randomSeed(),
-				...DEFAULT_SETTINGS
+				...DEFAULT_SETTINGS,
+				...this.local ? { bot: "medium" } : {}
 			};
 			this.scene = new SceneModel(this);
 		}
@@ -5506,7 +5521,8 @@ var PlebusCoreBundle = (function(exports) {
 				camera: null,
 				viewChanged: false,
 				sceneChanged: false,
-				terrainChanged: false
+				terrainChanged: false,
+				server: null
 			};
 		}
 		/** The browser's Math.random seeds: Swift passes a random start; each further one is derived. */
@@ -5589,6 +5605,7 @@ var PlebusCoreBundle = (function(exports) {
 			if (!online && this.online) this.nerd.reconnect();
 			this.online = online;
 			if (online) {
+				this.offlineSince = null;
 				this.reconnectAt = null;
 				const token = this.current?.token;
 				if (this.gameId !== void 0) this.send({
@@ -5600,7 +5617,10 @@ var PlebusCoreBundle = (function(exports) {
 					token
 				});
 				if (this.screen === "main") this.send({ t: "listGames" });
-			} else this.haptic("error");
+			} else {
+				this.offlineSince ??= now;
+				this.haptic("error");
+			}
 			return this.flush();
 		}
 		event(e, now) {
@@ -6333,6 +6353,13 @@ var PlebusCoreBundle = (function(exports) {
 					};
 					return this.showScreen("newgame");
 				case "main.load": return this.openLoad("main");
+				case "main.offline":
+				case "offline.play":
+					this.out.server = "offline";
+					return;
+				case "main.online":
+					this.out.server = "online";
+					return;
 				case "main.help":
 				case "menu.help": return this.openHelp();
 				case "help.close": return this.closeHelp();
@@ -6610,6 +6637,11 @@ var PlebusCoreBundle = (function(exports) {
 			const offline = offlineText(this, now);
 			if (!this.online && offline !== this.offlineShown) {
 				this.offlineShown = offline;
+				this.changed();
+			}
+			const offer = canOfferOffline(this, now);
+			if (offer !== this.offerShown) {
+				this.offerShown = offer;
 				this.changed();
 			}
 			if (this.nerdOn && this.screen === "game" && this.nerd.due(now)) this.changed();

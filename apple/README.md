@@ -15,6 +15,10 @@ reconnect, session storage, the bridge protocol and the `Codable` mirror of the 
 The **app target** (`Plebus/`) only draws: SwiftUI for menus and the HUD, SpriteKit for the
 map. No game logic in Swift.
 
+For offline play (#108) the real lobby and game server (`server/src`, via `apple/local-server`)
+are bundled into `Plebus/Resources/plebus-server.js` and run in a second JavaScriptCore
+context; `LocalServerTransport` stands in for the WebSocket, so the core does not notice.
+
 ## Build on a Mac
 
 1. `brew install xcodegen` (once).
@@ -28,8 +32,8 @@ map. No game logic in Swift.
    xcodebuild -project apple/Plebus.xcodeproj -scheme Plebus \
      -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' build
    ```
-6. After changing `apple/core`: `npm run build:core` (needs Node 24; the bundle is committed,
-   so this is only needed when the core changed).
+6. After changing `apple/core`, `apple/local-server` or `server/src`: `npm run build:core` (needs
+   Node 24; it builds both bundles, which are committed, so this is only needed after a change).
 
 The painted art is the browser's own `client/src/assets/*.webp`, copied into the app as the
 folder `assets/` (a folder reference in `project.yml`); iOS decodes WebP natively.

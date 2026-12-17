@@ -14,7 +14,7 @@ struct RootView: View {
             if let view = model.view {
                 screen(view)
                 ToastsList(toasts: view.toasts)
-                if view.offline { OfflineBanner(text: view.offlineText) }
+                if view.offline { OfflineBanner(text: view.offlineText, play: view.offlinePlay, model: model) }
             } else if let error = model.coreError {
                 CoreErrorView(error: error)
             } else {

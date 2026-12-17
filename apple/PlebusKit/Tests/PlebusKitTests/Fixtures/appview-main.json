@@ -4,6 +4,7 @@
   "version": "1.8.1",
   "offline": false,
   "offlineText": "Connection lost, reconnecting…",
+  "offlinePlay": null,
   "fps": 60,
   "renderer": "2d",
   "keyboard": false,
@@ -151,6 +152,20 @@
       "action": {
         "e": "button",
         "id": "main.help"
+      },
+      "tone": "action"
+    },
+    "mode": {
+      "id": "main.offline",
+      "label": [
+        {
+          "text": "Play offline"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.offline"
       },
       "tone": "action"
     },

@@ -16,13 +16,16 @@ final class AppModel {
     var coreError: String?
     /// The last camera command of the core; the map acts on a new `seq`.
     var camera: CameraCommand?
-    /// The server this app talks to (hidden switch: long press on the version text).
+    /// The server this app talks to (hidden switch: long press on the version text); `offline`
+    /// is the app's own server (#108), chosen with "Play offline".
     private(set) var server: ServerChoice
     /// The app is in the foreground; in the background the map and the tick stand still (#102).
     private(set) var active = true
 
     @ObservationIgnored private var driver: GameDriver?
     @ObservationIgnored private var bridge: JSCoreBridge?
+    /// The app's own game server while playing offline (#108).
+    @ObservationIgnored private var localHost: LocalServerHost?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let sessions = SessionStore(UserDefaultsStore())
     @ObservationIgnored private let lightImpact = UIImpactFeedbackGenerator(style: .light)
@@ -68,7 +71,14 @@ final class AppModel {
         do {
             let bridge = try JSCoreBridge()
             self.bridge = bridge
-            let connection = GameConnection(url: AppModel.urlOverride ?? ServerConfig.url(server), makeTransport: { URLSessionWebSocketTransport() })
+            let connection: GameConnection
+            if server == .offline {
+                let host = try makeLocalHost()
+                connection = GameConnection(url: ServerConfig.url(.offline), makeTransport: { LocalServerTransport(host: host) })
+            } else {
+                localHost = nil
+                connection = GameConnection(url: AppModel.urlOverride ?? ServerConfig.url(server), makeTransport: { URLSessionWebSocketTransport() })
+            }
             let driver = GameDriver(bridge: bridge, sessions: sessions, connection: connection, clock: AppModel.now)
             driver.onView = { [weak self] view in
                 // Key hints ({key} parts) only with a hardware keyboard (#98).
@@ -81,6 +91,10 @@ final class AppModel {
             driver.onHaptic = { [weak self] in self?.play($0) }
             driver.onCamera = { [weak self] in self?.camera = $0 }
             driver.onOpen = { url in UIApplication.shared.open(url) }
+            driver.onServer = { [weak self] target in
+                // After the core call that asked for it has finished: the driver is replaced.
+                DispatchQueue.main.async { self?.switchServer(to: target == .offline ? .offline : self?.sessions.onlineServer ?? .prod) }
+            }
             driver.onError = { [weak self] error in
                 Log.core.error("core error: \(String(describing: error), privacy: .public)")
                 self?.coreError = "\(error)"
@@ -95,10 +109,12 @@ final class AppModel {
             driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000, keyboard: KeyboardWatcher.shared.present, storeGame: AppModel.launchArgument("-plebus.game"))
             KeyboardWatcher.shared.onChange = { [weak self] present in self?.keyboard(present: present) }
             // #102: no network → no tries, back → at once; memory warning → drop cached art.
-            connection.setReachable(SystemWatcher.shared.reachable)
+            // The app's own server needs no network.
+            if server.isOnline { connection.setReachable(SystemWatcher.shared.reachable) }
             SystemWatcher.shared.onReachable = { [weak self] ok in
                 Log.net.log("network \(ok ? "back" : "gone", privacy: .public)")
-                self?.driver?.connection.setReachable(ok)
+                guard let self, self.server.isOnline else { return }
+                self.driver?.connection.setReachable(ok)
             }
             SystemWatcher.shared.onMemoryWarning = { [weak self] in self?.memoryWarning() }
             startTimer()
@@ -107,7 +123,20 @@ final class AppModel {
         }
     }
 
-    /// Switches between prod and dev; starts over with the stored sessions.
+    /// The app's own server (#108), kept while playing offline; its files in Documents/saves and
+    /// Documents/running.
+    private func makeLocalHost() throws -> LocalServerHost {
+        if let localHost { return localHost }
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let host = try LocalServerHost(bridge: JSLocalServer(), files: FileSaveStore(root: documents), clock: AppModel.now)
+        host.onLog = { line in Log.server.log("\(line, privacy: .public)") }
+        host.onError = { error in Log.server.error("\(String(describing: error), privacy: .public)") }
+        host.setActive(active)
+        localHost = host
+        return host
+    }
+
+    /// Switches between prod, dev and the app's own server; starts over with that server's sessions.
     func switchServer(to choice: ServerChoice) {
         guard choice != server else { return }
         sessions.server = choice
@@ -115,6 +144,9 @@ final class AppModel {
         timer?.invalidate()
         driver?.connection.close()
         driver = nil
+        // Leaving offline play: the running games are written before the server goes.
+        localHost?.saveAll()
+        localHost = nil
         view = nil
         scene = nil
         terrain = nil
@@ -214,6 +246,8 @@ final class AppModel {
         guard active != self.active else { return }
         self.active = active
         driver?.setActive(active)
+        // Offline games stand still in the background and are saved (#108).
+        localHost?.setActive(active)
         if active {
             startTimer()
             driver?.refresh()

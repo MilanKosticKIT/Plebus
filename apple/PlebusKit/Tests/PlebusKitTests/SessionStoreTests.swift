@@ -54,4 +54,28 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(store.renderer, "3d")
         XCTAssertTrue(CoreJSON.encode(store.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)).contains("\"renderer\":\"3d\""))
     }
+
+    func testOfflineSessionsAreKeptApart() {
+        let memory = MemoryStore()
+        let s = SessionStore(memory)
+        s.server = .dev
+        s.apply(.current(CurrentSession(token: "online", gameId: "g1")))
+        s.apply(.known([KnownSession(token: "online", name: "Ann", gameId: "g1")]))
+        s.server = .offline
+        XCTAssertNil(s.current, "the app's own server has its own sessions")
+        XCTAssertEqual(s.known, [])
+        // The core forgets a token its server does not know: that must not touch the online one.
+        s.apply(.known([]))
+        s.apply(.current(CurrentSession(token: "local", gameId: "l1")))
+        XCTAssertTrue(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0).local)
+        XCTAssertEqual(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0).manualBase, "https://plebus.milan-kostic.ch/manual/")
+        XCTAssertEqual(s.onlineServer, .dev, "Play online goes back to the last online server")
+        s.server = s.onlineServer
+        XCTAssertEqual(s.current, CurrentSession(token: "online", gameId: "g1"))
+        XCTAssertEqual(s.known.map(\.token), ["online"])
+        XCTAssertFalse(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0).local)
+        s.server = .offline
+        XCTAssertEqual(s.current, CurrentSession(token: "local", gameId: "l1"))
+        XCTAssertEqual(SessionStore(MemoryStore()).onlineServer, .prod)
+    }
 }
