@@ -8,6 +8,7 @@
   "fps": 60,
   "renderer": "2d",
   "sound": false,
+  "uiScale": 1,
   "keyboard": true,
   "commands": {
     "newGame": {
@@ -73,6 +74,19 @@
       "action": {
         "e": "button",
         "id": "top.pause"
+      }
+    },
+    "settings": {
+      "id": "settings.open",
+      "label": [
+        {
+          "text": "Settings…"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "settings.open"
       }
     }
   },
@@ -913,90 +927,19 @@
       },
       "tone": "action"
     },
-    "nerd": {
-      "id": "menu.nerd",
+    "settings": {
+      "id": "menu.settings",
       "label": [
         {
-          "text": "Nerd mode: on"
+          "text": "Settings"
         }
       ],
       "enabled": true,
       "action": {
         "e": "button",
-        "id": "menu.nerd"
+        "id": "menu.settings"
       },
       "tone": "action"
-    },
-    "sound": {
-      "id": "menu.sound",
-      "label": [
-        {
-          "text": "Sound: off"
-        }
-      ],
-      "enabled": true,
-      "action": {
-        "e": "button",
-        "id": "menu.sound"
-      },
-      "tone": "action"
-    },
-    "fps": {
-      "key": "fps",
-      "label": "Frame rate",
-      "options": [
-        {
-          "label": "30 fps",
-          "small": null,
-          "selected": false,
-          "action": {
-            "e": "button",
-            "id": "menu.fps:30"
-          }
-        },
-        {
-          "label": "60 fps",
-          "small": null,
-          "selected": true,
-          "action": {
-            "e": "button",
-            "id": "menu.fps:60"
-          }
-        },
-        {
-          "label": "120 fps",
-          "small": "Smoothest, uses the most battery",
-          "selected": false,
-          "action": {
-            "e": "button",
-            "id": "menu.fps:120"
-          }
-        }
-      ]
-    },
-    "renderer": {
-      "key": "renderer",
-      "label": "Map renderer",
-      "options": [
-        {
-          "label": "2D",
-          "small": null,
-          "selected": true,
-          "action": {
-            "e": "button",
-            "id": "menu.renderer:2d"
-          }
-        },
-        {
-          "label": "3D (prototype)",
-          "small": "RealityKit: 3D woodcutters, the rest as boards",
-          "selected": false,
-          "action": {
-            "e": "button",
-            "id": "menu.renderer:3d"
-          }
-        }
-      ]
     },
     "loadGame": {
       "id": "menu.load",
@@ -1058,6 +1001,7 @@
     },
     "version": "Version 1.8.1"
   },
+  "settings": null,
   "stats": null,
   "research": null,
   "market": null,

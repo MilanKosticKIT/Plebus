@@ -8,12 +8,13 @@ describe('sound (#37)', () => {
     const h = new Harness().playAs(midGame(), 'bot');
     expect(h.view().sound).toBe(false);
     h.tap('top.menu');
-    expect(plain(h.view().menu!.sound.label)).toBe('Sound: off');
+    h.tap('menu.settings');
+    expect(plain(h.view().settings!.sound.label)).toBe('Sound: off');
     const out = h.tap('menu.sound');
     expect(out.store).toEqual([{ set: 'sound', value: true }]);
     expect(out.viewChanged).toBe(true);
     expect(h.view().sound).toBe(true);
-    expect(plain(h.view().menu!.sound.label)).toBe('Sound: on');
+    expect(plain(h.view().settings!.sound.label)).toBe('Sound: on');
     expect(h.tap('menu.sound').store).toEqual([{ set: 'sound', value: false }]);
     expect(h.view().sound).toBe(false);
   });
@@ -22,10 +23,11 @@ describe('sound (#37)', () => {
     expect(new Harness({ sound: true }).view().sound).toBe(true);
   });
 
-  it('the button sits right after nerd mode', () => {
+  it('the button sits right after nerd mode (now in the settings, Auftrag 35)', () => {
     const h = new Harness().playAs(midGame(), 'bot');
     h.tap('top.menu');
-    const keys = Object.keys(h.view().menu!);
+    h.tap('menu.settings');
+    const keys = Object.keys(h.view().settings!);
     expect(keys.indexOf('sound')).toBe(keys.indexOf('nerd') + 1);
   });
 });

@@ -13,8 +13,12 @@ struct RootView: View {
             Color.plebusBg.ignoresSafeArea()
             if let view = model.view {
                 screen(view)
-                ToastsList(toasts: view.toasts)
-                if view.offline { OfflineBanner(text: view.offlineText, play: view.offlinePlay, model: model) }
+                // Interface size (Auftrag 35): the game scales its HUD itself, around the map.
+                Group {
+                    ToastsList(toasts: view.toasts)
+                    if view.offline { OfflineBanner(text: view.offlineText, play: view.offlinePlay, model: model) }
+                }
+                .uiScaled(view.uiScale)
             } else if let error = model.coreError {
                 CoreErrorView(error: error)
             } else {
@@ -25,6 +29,7 @@ struct RootView: View {
         // core's close action, so the core stays the only owner of what is open.
         .sheet(item: sheetBinding) { sheet in
             sheetContent(sheet)
+                .uiScaled(model.view?.uiScale ?? 1)
                 .gameKeys(model)
                 .presentationDragIndicator(.visible)
         }
@@ -33,6 +38,7 @@ struct RootView: View {
         .inspector(isPresented: inspectorBinding) {
             if let sheet = inspectorSheet {
                 sheetContent(sheet)
+                    .uiScaled(model.view?.uiScale ?? 1)
                     .gameKeys(model)
                     .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
             }
@@ -45,13 +51,13 @@ struct RootView: View {
     private func screen(_ view: AppView) -> some View {
         switch view.screen {
         case .main:
-            if let menu = view.mainMenu { MainMenuScreen(model: model, menu: menu) }
+            if let menu = view.mainMenu { MainMenuScreen(model: model, menu: menu).uiScaled(view.uiScale) }
         case .newgame:
-            if let newGame = view.newGame { NewGameScreen(model: model, newGame: newGame) }
+            if let newGame = view.newGame { NewGameScreen(model: model, newGame: newGame).uiScaled(view.uiScale) }
         case .load:
-            if let load = view.load { LoadScreen(model: model, load: load) }
+            if let load = view.load { LoadScreen(model: model, load: load).uiScaled(view.uiScale) }
         case .login:
-            if let login = view.login { LoginScreen(model: model, login: login) }
+            if let login = view.login { LoginScreen(model: model, login: login).uiScaled(view.uiScale) }
         case .game:
             if let hud = view.game { GameScreen(model: model, hud: hud) }
         case .unknown:
@@ -62,7 +68,7 @@ struct RootView: View {
     // MARK: - Sheets
 
     enum Sheet: String, Identifiable {
-        case menu, stats, news, research, market, help, victory
+        case menu, settings, stats, news, research, market, help, victory
         var id: String { rawValue }
     }
 
@@ -71,6 +77,7 @@ struct RootView: View {
         guard let view = model.view else { return nil }
         switch view.overlay {
         case .menu: return view.menu == nil ? nil : .menu
+        case .settings: return view.settings == nil ? nil : .settings
         case .stats: return view.stats == nil ? nil : .stats
         case .news: return view.news == nil ? nil : .news
         case .research: return view.research == nil ? nil : .research
@@ -86,6 +93,7 @@ struct RootView: View {
         guard let view = model.view else { return nil }
         switch sheet {
         case .menu: return view.menu?.close.action
+        case .settings: return view.settings?.close.action
         case .stats: return view.stats?.close.action
         case .news: return view.news?.close.action
         case .research: return view.research?.close.action
@@ -143,6 +151,8 @@ struct RootView: View {
             switch sheet {
             case .menu:
                 if let menu = view.menu { PauseMenuSheet(model: model, menu: menu) }
+            case .settings:
+                if let settings = view.settings { SettingsSheet(model: model, settings: settings) }
             case .stats:
                 if let stats = view.stats { StatsSheet(model: model, stats: stats) }
             case .news:

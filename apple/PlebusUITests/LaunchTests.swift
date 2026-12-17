@@ -147,15 +147,20 @@ final class LaunchTests: XCTestCase {
         shot("7-landscape")
         XCUIDevice.shared.orientation = .portrait
 
-        // 9. Nerd mode on and off from the menu.
+        // 9. Nerd mode on and off from the settings in the pause menu (Auftrag 35).
         tap("top.menu")
         XCTAssertTrue(element("menu").waitForExistence(timeout: 5))
+        tap("menu.settings")
+        XCTAssertTrue(element("settings").waitForExistence(timeout: 5))
         tap("menu.nerd")
+        tap("settings.close")
         tap("menu.close")
         XCTAssertTrue(element("nerd").waitForExistence(timeout: 5))
         shot("8-nerd")
         tap("top.menu")
+        tap("menu.settings")
         tap("menu.nerd")
+        tap("settings.close")
         tap("menu.close")
         XCTAssertFalse(element("nerd").waitForExistence(timeout: 2))
     }

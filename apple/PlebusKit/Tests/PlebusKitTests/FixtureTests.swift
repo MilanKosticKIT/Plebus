@@ -216,6 +216,15 @@ final class FixtureTests: XCTestCase {
         XCTAssertEqual(cd.seconds(now: 9999), 0)
         XCTAssertEqual(try CoreJSON.decode(Screen.self, #""space""#), .unknown)
     }
+
+    func testSettingsFixture() throws {
+        let view = try Fixture.decode(AppView.self, "appview-settings")
+        XCTAssertEqual(view.overlay, .settings)
+        XCTAssertEqual(view.uiScale, 1.5)
+        XCTAssertEqual(view.settings?.uiScale.options.count, 5)
+        XCTAssertEqual(view.settings?.close.id, "settings.close")
+        XCTAssertNil(view.menu)
+    }
 }
 
 /// fixtures.test.ts scenes-deltas: what scene(known) returned after each state, and the full scene at the end.

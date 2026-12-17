@@ -41,7 +41,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
 | 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [~] |
 | 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
-| 35 | (new) | settings menu (main + pause menu) with interface size | Schreib | [ ] |
+| 35 | (new) | settings menu (main + pause menu) with interface size | Schreib | [~] |
 | 36 | (new) | keyboard shortcuts get lost (macOS error sound) | Schreib | [~] |
 | 37 | (new) | right click stops placing | Schreib | [~] |
 
@@ -542,7 +542,33 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   compiled. Unsure API: whether SwiftUI's app lifecycle honours `NSPrincipalClass` — if not,
   `PlebusApplication.sendEvent` is never called (breakpoint) and the old focus path still works.
 
+### 35 settings with interface size (Schreib, 2026-12-17, Milan)
+- [x] Core: overlay `settings` (`SettingsView`): "Interface size" 75/100/125/150/200 %
+  (`settings.uiScale:<n>`, store op `uiScale`, `InitData.uiScale`, `AppView.uiScale`), "Frame
+  rate", "Sound", "Nerd mode", "Map renderer" (nerd only), "Done". Opened with "Settings" in the
+  main menu (`main.settings`) and the pause menu (`menu.settings`), and ⌘, in the menu bar
+  (`settings.open`); closing goes back to the pause menu when it came from there. Esc closes,
+  game keys do nothing while open. Frame rate, sound, nerd mode and renderer **left the pause
+  menu** (their button ids stay `menu.*`). App only: the browser has no settings page.
+  6 tests, fixture `appview-settings`, existing tests moved to the settings.
+- [x] PlebusKit: `SettingsView`, `Overlay.settings`, `StoreOp.uiScale`, `SessionStore.uiScale`
+  (`plebus.uiScale`), `CommandsView.settings`. 2 tests.
+- [~] App: `SettingsSheet.swift`; `ScaledLayer`/`uiScaled` (lay out at size ÷ scale, then
+  `scaleEffect` from the top-left) on the game HUD (not the map), the tooltip, the menu screens,
+  sheets, the inspector, toasts and the offline banner; ⌘, in the app menu; UI test step 9 now
+  goes through the settings. Not compiled.
+
 ## Not verified / needs the Mac
+- 35 settings (Mac on a 4K screen, iPad, iPhone):
+  - Main menu → Settings → sheet with Interface size, Frame rate, Sound, Nerd mode → Done → main
+    menu. In a game: pause menu → Settings → Done → back in the pause menu. ⌘, opens it too.
+  - Interface size 150 %/200 %: top bar, panel, build bar, build menu, sheets, sidebar, toasts
+    are bigger; **text must stay sharp** (if blurry, `scaleEffect` rasterizes: then try
+    `.drawingGroup()` off / report); taps hit what they show; the map is not scaled; the layout
+    switches to the phone layout when the scaled window gets narrower than 700 pt. 75 % smaller.
+    Restart: kept.
+  - The pause menu no longer has nerd mode, sound or frame rate; nerd mode via Settings still
+    shows the nerd panel; N still toggles it.
 - 36 keys (Mac, and iPad with keyboard): in a game click the map, then a panel button, open and
   close research (R, R), click the build bar, then press 1, 1, R, Esc, Space, U, P: every key
   works, **no macOS error sound**. Pause menu save name: typing "rpm 1" types it, nothing else

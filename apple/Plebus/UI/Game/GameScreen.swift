@@ -13,11 +13,12 @@ struct GameScreen: View {
     let hud: GameHud
 
     var body: some View {
-        GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height || geo.size.width > 700
-            let gap: CGFloat = landscape ? Theme.gap : 8
-            ZStack {
-                mapView(hud)
+        ZStack {
+            mapView(hud)
+            // The HUD at the chosen interface size (Auftrag 35); the map keeps its own zoom.
+            ScaledLayer(scale: model.view?.uiScale ?? 1) { size in
+                let landscape = size.width > size.height || size.width > 700
+                let gap: CGFloat = landscape ? Theme.gap : 8
                 VStack(spacing: gap) {
                     TopBar(model: model, top: hud.topBar, landscape: landscape)
                         // The HUD grows with Dynamic Type only so far, or it would cover the map (#100).
@@ -29,37 +30,38 @@ struct GameScreen: View {
                         if let nerd = hud.nerd {
                             NerdPanel(model: model, nerd: nerd)
                                 .frame(maxWidth: landscape ? 330 : CGFloat.infinity)
-                                .frame(maxHeight: geo.size.height * (landscape ? 0.6 : 0.42))
+                                .frame(maxHeight: size.height * (landscape ? 0.6 : 0.42))
                         }
                         if landscape {
                             Spacer(minLength: 0)
                             if let panel = hud.panel {
-                                PanelCard(model: model, panel: panel, landscape: true, maxHeight: max(120, geo.size.height - 180))
+                                PanelCard(model: model, panel: panel, landscape: true, maxHeight: max(120, size.height - 180))
                                     .frame(width: 340)
                             }
                         }
                     }
                     Spacer(minLength: 0)
-                    bottom(landscape: landscape, gap: gap, height: geo.size.height)
+                    bottom(landscape: landscape, gap: gap, height: size.height)
                 }
                 .padding(.horizontal, gap)
                 .padding(.top, 4)
                 .padding(.bottom, 4)
-                if let tip = hud.tip {
-                    // Over its cell, like the browser's hover tip: the map publishes its camera.
-                    // Full screen like the map, so both use the same coordinates.
-                    GeometryReader { full in
-                        let p = model.mapCamera.screenPoint(cellX: Double(tip.x) + 0.5, cellY: Double(tip.y), in: full.size)
-                        TipBubble(model: model, tip: tip)
-                            .frame(maxWidth: min(300, full.size.width - 24))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .position(
-                                x: min(max(p.x, 162), full.size.width - 162),
-                                y: max(p.y - 56, 110))
-                    }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+            }
+            if let tip = hud.tip {
+                // Over its cell, like the browser's hover tip: the map publishes its camera.
+                // Full screen like the map, so both use the same coordinates.
+                GeometryReader { full in
+                    let p = model.mapCamera.screenPoint(cellX: Double(tip.x) + 0.5, cellY: Double(tip.y), in: full.size)
+                    TipBubble(model: model, tip: tip)
+                        .frame(maxWidth: min(300, full.size.width - 24))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .scaleEffect(model.view?.uiScale ?? 1)
+                        .position(
+                            x: min(max(p.x, 162), full.size.width - 162),
+                            y: max(p.y - 56, 110))
                 }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             }
         }
     }

@@ -34,6 +34,7 @@ struct MainMenuScreen: View {
                     EntryRow(model: model, button: menu.encyclopedia, title: menu.encyclopedia.label)
                     // "Play offline" / "Play online" (#108).
                     EntryRow(model: model, button: menu.mode, title: menu.mode.label)
+                    EntryRow(model: model, button: menu.settings, title: menu.settings.label)
                 } footer: {
                     Text(menu.version)
                         .monospacedDigit()

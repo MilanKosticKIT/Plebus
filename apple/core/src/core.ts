@@ -66,6 +66,8 @@ export type PanelAction =
 export const FPS_OPTIONS = [30, 60, 120] as const;
 export type Fps = (typeof FPS_OPTIONS)[number];
 export const DEFAULT_FPS: Fps = 60;
+/** Interface sizes (Auftrag 35): 1 = 100 %. */
+export const UI_SCALES = [0.75, 1, 1.25, 1.5, 2] as const;
 
 export class ClientCore {
   // --- the browser's state (main.ts) ---
@@ -155,6 +157,10 @@ export class ClientCore {
   nerdOn: boolean;
   /** Sound on (#37, client/src/sound.ts): off by default, remembered. */
   sound: boolean;
+  /** Interface size (Auftrag 35), one of UI_SCALES. */
+  uiScale: number;
+  /** The settings are open, opened from the main menu or the pause menu (Auftrag 35). */
+  settingsFrom: 'main' | 'menu' | null = null;
   readonly version: string;
   readonly manualBase: string;
   private seedCounter: number;
@@ -177,6 +183,7 @@ export class ClientCore {
     this.current = init.current ?? null;
     this.nerdOn = init.nerd ?? false;
     this.sound = init.sound === true;
+    this.uiScale = (UI_SCALES as readonly number[]).includes(init.uiScale ?? 1) ? (init.uiScale ?? 1) : 1;
     this.buildBarOpen = init.buildBarOpen ?? true;
     this.keyboard = init.keyboard ?? false;
     this.fps = FPS_OPTIONS.includes(init.fps as Fps) ? (init.fps as Fps) : DEFAULT_FPS;
@@ -395,6 +402,7 @@ export class ClientCore {
   /** Right click / Esc on the map; on the phone the ✕ and back gestures. */
   private onCancel(): void {
     if (this.helpOpen) return this.closeHelp();
+    if (this.settingsFrom !== null) return this.closeSettings();
     if (this.menuOpen) return this.closeMenu();
     if (this.statsFor !== null) return this.closeStats();
     if (this.newsUnreadFrom !== null) return this.closeNews();
@@ -411,6 +419,11 @@ export class ClientCore {
    */
   private onKey(key: string, now: number): void {
     if (this.helpOpen && key === 'Escape') return this.closeHelp();
+    // The settings take no game keys; Esc closes them (Auftrag 35).
+    if (this.settingsFrom !== null && !this.helpOpen) {
+      if (key === 'Escape') this.closeSettings();
+      return;
+    }
     if (this.screen !== 'game' || !this.myId) return;
     if (this.helpOpen) return;
     if (this.menuOpen) {
@@ -999,6 +1012,19 @@ export class ClientCore {
     this.changed();
   }
 
+  /** Settings (Auftrag 35): from the pause menu it takes the menu's place and gives it back. */
+  private openSettings(from: 'main' | 'menu'): void {
+    this.settingsFrom = from;
+    if (from === 'menu') this.menuOpen = false;
+    this.changed();
+  }
+
+  private closeSettings(): void {
+    if (this.settingsFrom === 'menu' && this.screen === 'game') this.menuOpen = true;
+    this.settingsFrom = null;
+    this.changed();
+  }
+
   private openLoad(returnTo: 'main' | 'menu'): void {
     this.loadReturnsTo = returnTo;
     this.saves = [];
@@ -1244,6 +1270,21 @@ export class ClientCore {
         if (!FPS_OPTIONS.includes(fps) || fps === this.fps) return;
         this.fps = fps;
         this.store({ set: 'fps', value: fps });
+        return this.changed();
+      }
+      case 'main.settings':
+        return this.openSettings('main');
+      case 'menu.settings':
+        return this.openSettings('menu');
+      case 'settings.open':
+        return this.openSettings(this.menuOpen ? 'menu' : 'main');
+      case 'settings.close':
+        return this.closeSettings();
+      case 'settings.uiScale': {
+        const scale = Number(arg);
+        if (!(UI_SCALES as readonly number[]).includes(scale) || scale === this.uiScale) return;
+        this.uiScale = scale;
+        this.store({ set: 'uiScale', value: scale });
         return this.changed();
       }
       case 'menu.load':

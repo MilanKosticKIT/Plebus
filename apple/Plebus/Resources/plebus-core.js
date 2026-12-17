@@ -4163,6 +4163,7 @@ var PlebusCoreBundle = (function(exports) {
 			loadGame: makeButton("main.load", "Load game", true, "action"),
 			encyclopedia: makeButton("main.help", "Encyclopedia", true, "action"),
 			mode: c.local ? makeButton("main.online", "Play online", true, "action") : makeButton("main.offline", "Play offline", true, "action"),
+			settings: makeButton("main.settings", "Settings", true, "action"),
 			version: `Version ${c.version}`
 		};
 	}
@@ -4481,6 +4482,30 @@ var PlebusCoreBundle = (function(exports) {
 			controlsTitle: c.keyboard ? "Controls" : "Touch",
 			controls: c.keyboard ? KEY_CONTROLS : TOUCH_CONTROLS,
 			encyclopedia: makeButton("menu.help", "Encyclopedia", true, "action"),
+			settings: makeButton("menu.settings", "Settings", true, "action"),
+			loadGame: makeButton("menu.load", "Load game", true, "action"),
+			mainMenu: makeButton("menu.main", "Main menu", true, "action"),
+			hint: "Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.",
+			endGame: makeButton("menu.end", "End game for everyone", true, "danger"),
+			endGameConfirm: "End this game for everyone? It is kept as “Autosave” in Load game.",
+			close: makeButton("menu.close", "Back to the game", true, "primary"),
+			version: `Version ${c.version}`
+		};
+	}
+	/** The settings (app only, Auftrag 35): what was in the pause menu plus the interface size. */
+	function settingsView(c) {
+		return {
+			title: "Settings",
+			uiScale: {
+				key: "uiScale",
+				label: "Interface size",
+				options: UI_SCALES.map((s) => ({
+					label: `${Math.round(s * 100)} %`,
+					small: s === 1 ? "Default" : s >= 1.5 ? "For large screens" : null,
+					selected: s === c.uiScale,
+					action: button(`settings.uiScale:${s}`)
+				}))
+			},
 			nerd: makeButton("menu.nerd", `Nerd mode: ${c.nerdOn ? "on" : "off"}`, true, "action"),
 			sound: makeButton("menu.sound", `Sound: ${c.sound ? "on" : "off"}`, true, "action"),
 			fps: {
@@ -4508,13 +4533,7 @@ var PlebusCoreBundle = (function(exports) {
 					action: button("menu.renderer:3d")
 				}]
 			} : null,
-			loadGame: makeButton("menu.load", "Load game", true, "action"),
-			mainMenu: makeButton("menu.main", "Main menu", true, "action"),
-			hint: "Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.",
-			endGame: makeButton("menu.end", "End game for everyone", true, "danger"),
-			endGameConfirm: "End this game for everyone? It is kept as “Autosave” in Load game.",
-			close: makeButton("menu.close", "Back to the game", true, "primary"),
-			version: `Version ${c.version}`
+			close: makeButton("settings.close", "Done", true, "primary")
 		};
 	}
 	function victory(c) {
@@ -4558,7 +4577,8 @@ var PlebusCoreBundle = (function(exports) {
 			save: makeButton("top.menu", "Save Game…", inGame && !c.menuOpen),
 			load: makeButton(inGame ? "menu.load" : "main.load", "Load Game…", c.screen === "main" || inGame),
 			encyclopedia: makeButton("main.help", "Encyclopedia", true),
-			pause: makeButton("top.pause", paused ? "Resume Game" : "Pause Game", inGame && isHost)
+			pause: makeButton("top.pause", paused ? "Resume Game" : "Pause Game", inGame && isHost),
+			settings: makeButton("settings.open", "Settings…", c.settingsFrom === null)
 		};
 	}
 	function buildView(c, now) {
@@ -4569,10 +4589,11 @@ var PlebusCoreBundle = (function(exports) {
 		const stats = inGame ? statsView(c) : null;
 		if (c.statsFor !== null && !stats && inGame) c.statsFor = null;
 		const menu = inGame && c.menuOpen ? pauseMenu(c) : null;
+		const settings = c.settingsFrom !== null ? settingsView(c) : null;
 		const victoryView = inGame ? victory(c) : null;
 		const news = inGame ? newsView(c) : null;
 		if (c.newsUnreadFrom !== null && !news && inGame) c.newsUnreadFrom = null;
-		const overlay = c.helpOpen ? "help" : menu ? "menu" : stats ? "stats" : news ? "news" : research ? "research" : market ? "market" : victoryView ? "victory" : null;
+		const overlay = c.helpOpen ? "help" : settings ? "settings" : menu ? "menu" : stats ? "stats" : news ? "news" : research ? "research" : market ? "market" : victoryView ? "victory" : null;
 		const game = hud(c, now);
 		return addA11y({
 			screen: c.screen,
@@ -4584,6 +4605,7 @@ var PlebusCoreBundle = (function(exports) {
 			fps: c.fps,
 			renderer: c.nerdOn && c.renderer === "3d" ? "3d" : "2d",
 			sound: c.sound,
+			uiScale: c.uiScale,
 			keyboard: c.keyboard,
 			commands: commands(c),
 			toasts: c.toasts.filter((t) => t.until > now),
@@ -4593,6 +4615,7 @@ var PlebusCoreBundle = (function(exports) {
 			login: c.screen === "login" ? login(c) : null,
 			game,
 			menu,
+			settings,
 			stats,
 			research,
 			market,
@@ -5393,6 +5416,14 @@ var PlebusCoreBundle = (function(exports) {
 		60,
 		120
 	];
+	/** Interface sizes (Auftrag 35): 1 = 100 %. */
+	var UI_SCALES = [
+		.75,
+		1,
+		1.25,
+		1.5,
+		2
+	];
 	var ClientCore = class ClientCore {
 		world = {
 			settings: {
@@ -5479,6 +5510,10 @@ var PlebusCoreBundle = (function(exports) {
 		nerdOn;
 		/** Sound on (#37, client/src/sound.ts): off by default, remembered. */
 		sound;
+		/** Interface size (Auftrag 35), one of UI_SCALES. */
+		uiScale;
+		/** The settings are open, opened from the main menu or the pause menu (Auftrag 35). */
+		settingsFrom = null;
 		version;
 		manualBase;
 		seedCounter;
@@ -5500,6 +5535,7 @@ var PlebusCoreBundle = (function(exports) {
 			this.current = init.current ?? null;
 			this.nerdOn = init.nerd ?? false;
 			this.sound = init.sound === true;
+			this.uiScale = UI_SCALES.includes(init.uiScale ?? 1) ? init.uiScale ?? 1 : 1;
 			this.buildBarOpen = init.buildBarOpen ?? true;
 			this.keyboard = init.keyboard ?? false;
 			this.fps = FPS_OPTIONS.includes(init.fps) ? init.fps : 60;
@@ -5727,6 +5763,7 @@ var PlebusCoreBundle = (function(exports) {
 		/** Right click / Esc on the map; on the phone the ✕ and back gestures. */
 		onCancel() {
 			if (this.helpOpen) return this.closeHelp();
+			if (this.settingsFrom !== null) return this.closeSettings();
 			if (this.menuOpen) return this.closeMenu();
 			if (this.statsFor !== null) return this.closeStats();
 			if (this.newsUnreadFrom !== null) return this.closeNews();
@@ -5742,6 +5779,10 @@ var PlebusCoreBundle = (function(exports) {
 		*/
 		onKey(key, now) {
 			if (this.helpOpen && key === "Escape") return this.closeHelp();
+			if (this.settingsFrom !== null && !this.helpOpen) {
+				if (key === "Escape") this.closeSettings();
+				return;
+			}
 			if (this.screen !== "game" || !this.myId) return;
 			if (this.helpOpen) return;
 			if (this.menuOpen) {
@@ -6316,6 +6357,17 @@ var PlebusCoreBundle = (function(exports) {
 			this.menuOpen = false;
 			this.changed();
 		}
+		/** Settings (Auftrag 35): from the pause menu it takes the menu's place and gives it back. */
+		openSettings(from) {
+			this.settingsFrom = from;
+			if (from === "menu") this.menuOpen = false;
+			this.changed();
+		}
+		closeSettings() {
+			if (this.settingsFrom === "menu" && this.screen === "game") this.menuOpen = true;
+			this.settingsFrom = null;
+			this.changed();
+		}
 		openLoad(returnTo) {
 			this.loadReturnsTo = returnTo;
 			this.saves = [];
@@ -6590,6 +6642,20 @@ var PlebusCoreBundle = (function(exports) {
 					this.store({
 						set: "fps",
 						value: fps
+					});
+					return this.changed();
+				}
+				case "main.settings": return this.openSettings("main");
+				case "menu.settings": return this.openSettings("menu");
+				case "settings.open": return this.openSettings(this.menuOpen ? "menu" : "main");
+				case "settings.close": return this.closeSettings();
+				case "settings.uiScale": {
+					const scale = Number(arg);
+					if (!UI_SCALES.includes(scale) || scale === this.uiScale) return;
+					this.uiScale = scale;
+					this.store({
+						set: "uiScale",
+						value: scale
 					});
 					return this.changed();
 				}

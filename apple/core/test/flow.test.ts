@@ -179,7 +179,8 @@ describe('placing and building', () => {
     const h = new Harness().playAs(midGame(), 'bot');
     expect(h.view().fps).toBe(60);
     h.tap('top.menu');
-    expect(h.view().menu!.fps.options.map((o) => [o.label, o.selected])).toEqual([['30 fps', false], ['60 fps', true], ['120 fps', false]]);
+    h.tap('menu.settings');
+    expect(h.view().settings!.fps.options.map((o) => [o.label, o.selected])).toEqual([['30 fps', false], ['60 fps', true], ['120 fps', false]]);
     h.tap('menu.fps:120');
     expect(h.last.store).toContainEqual({ set: 'fps', value: 120 });
     expect(h.view().fps).toBe(120);
@@ -433,9 +434,10 @@ describe('map renderer (#99)', () => {
   it('the 3D prototype is a nerd-mode setting, stored, and shown only with nerd mode on', () => {
     const h = new Harness().playAs(midGame(), 'bot');
     h.tap('top.menu');
-    expect(h.view().menu!.renderer).toBeNull();
+    h.tap('menu.settings');
+    expect(h.view().settings!.renderer).toBeNull();
     h.tap('menu.nerd');
-    const group = h.view().menu!.renderer!;
+    const group = h.view().settings!.renderer!;
     expect(group.options.map((o) => [o.label, o.selected])).toEqual([
       ['2D', true],
       ['3D (prototype)', false],
@@ -446,7 +448,7 @@ describe('map renderer (#99)', () => {
     // Nerd mode off: back to 2D on screen, the choice stays.
     h.tap('menu.nerd');
     expect(h.view().renderer).toBe('2d');
-    expect(h.view().menu!.renderer).toBeNull();
+    expect(h.view().settings!.renderer).toBeNull();
     // A new start with the stored choice and nerd mode on.
     const again = new Harness({ renderer: '3d', nerd: true }).playAs(midGame(), 'bot');
     expect(again.view().renderer).toBe('3d');

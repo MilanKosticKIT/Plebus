@@ -5,7 +5,7 @@ public enum Screen: String, TolerantEnum {
 }
 
 public enum Overlay: String, TolerantEnum {
-    case menu, stats, news, research, market, help, victory, unknown
+    case menu, settings, stats, news, research, market, help, victory, unknown
 }
 
 /// Everything the UI shows, from `CoreBridge.view(now:)` (view.ts `AppView`).
@@ -25,6 +25,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let renderer: String
     /// The ambient track plays (#37); Swift also stops it in the background.
     public let sound: Bool
+    /// Interface size (Auftrag 35): HUD and menus drawn this much larger; 1 = 100 %.
+    public let uiScale: Double
     /// A hardware keyboard is there: show `{key}` parts (the browser's key hints).
     public let keyboard: Bool
     /// The Mac menu bar (#95).
@@ -36,6 +38,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let login: LoginView?
     public let game: GameHud?
     public let menu: PauseMenuView?
+    /// The settings (Auftrag 35).
+    public let settings: SettingsView?
     public let stats: StatsView?
     public let research: ResearchView?
     public let market: MarketView?
@@ -71,4 +75,6 @@ public struct CommandsView: Codable, Equatable, Sendable {
     public let load: CoreButton
     public let encyclopedia: CoreButton
     public let pause: CoreButton
+    /// "Settings…" (⌘,, Auftrag 35).
+    public let settings: CoreButton
 }

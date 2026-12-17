@@ -50,7 +50,7 @@ export interface Toast {
 }
 
 export type Screen = 'main' | 'newgame' | 'load' | 'login' | 'game';
-export type Overlay = 'menu' | 'stats' | 'news' | 'research' | 'market' | 'help' | 'victory';
+export type Overlay = 'menu' | 'settings' | 'stats' | 'news' | 'research' | 'market' | 'help' | 'victory';
 
 export interface AppView {
   screen: Screen;
@@ -69,6 +69,8 @@ export interface AppView {
   renderer: Renderer;
   /** The ambient track plays (#37): sound on. Swift also stops it in the background. */
   sound: boolean;
+  /** Interface size (Auftrag 35): the HUD and menus are drawn this much larger; 1 = 100 %. */
+  uiScale: number;
   /** A hardware keyboard is there: Swift shows `{key}` parts (the browser's key hints). */
   keyboard: boolean;
   /** The Mac menu bar (#95): the same buttons the screens have, enabled where they work. */
@@ -80,6 +82,8 @@ export interface AppView {
   login: LoginView | null;
   game: GameHud | null;
   menu: PauseMenuView | null;
+  /** The settings (app only, Auftrag 35), from the main menu or the pause menu. */
+  settings: SettingsView | null;
   stats: StatsView | null;
   research: ResearchView | null;
   market: MarketView | null;
@@ -92,6 +96,8 @@ export interface AppView {
 
 /** Menu bar items (Mac Catalyst); not in the browser, which has no menu bar. */
 export interface CommandsView {
+  /** "Settings…" (⌘,, Auftrag 35). */
+  settings: Button;
   newGame: Button;
   save: Button;
   load: Button;
@@ -126,6 +132,8 @@ export interface MainMenuView {
   encyclopedia: Button;
   /** "Play offline" on a server, "Play online" on the app's own server (#108). */
   mode: Button;
+  /** "Settings" (Auftrag 35). */
+  settings: Button;
   /** "Version 1.8.1". */
   version: string;
 }
@@ -331,13 +339,8 @@ export interface PauseMenuView {
   controlsTitle: string;
   controls: { term: string; text: string }[];
   encyclopedia: Button;
-  nerd: Button;
-  /** "Sound: on" / "Sound: off", after nerd mode like index.html #menu-sound (#37). */
-  sound: Button;
-  /** The map's frame rate (app only): "Frame rate" and the options 30, 60, 120. */
-  fps: SegmentGroup;
-  /** Nerd mode only (#99): the map renderer, "2D" or "3D (prototype)"; null otherwise. */
-  renderer: SegmentGroup | null;
+  /** "Settings": nerd mode, sound, frame rate and the renderer moved there (Auftrag 35). */
+  settings: Button;
   loadGame: Button;
   mainMenu: Button;
   hint: string;
@@ -346,6 +349,21 @@ export interface PauseMenuView {
   endGameConfirm: string;
   close: Button;
   version: string;
+}
+
+/** The settings (app only, Auftrag 35). Their buttons keep the pause menu's ids (`menu.nerd`, …). */
+export interface SettingsView {
+  title: string;
+  /** "Interface size": 75 % … 200 %. */
+  uiScale: SegmentGroup;
+  /** The map's frame rate: 30, 60, 120 fps. */
+  fps: SegmentGroup;
+  /** "Sound: on" / "Sound: off" (#37, index.html #menu-sound). */
+  sound: Button;
+  nerd: Button;
+  /** Nerd mode only (#99): the map renderer, "2D" or "3D (prototype)"; null otherwise. */
+  renderer: SegmentGroup | null;
+  close: Button;
 }
 
 export interface StatsRow {
@@ -659,7 +677,9 @@ export type StoreOp =
   | { set: 'renderer'; value: Renderer }
   | { set: 'buildBarOpen'; value: boolean }
   /** The browser's `plebus.sound` (#37). */
-  | { set: 'sound'; value: boolean };
+  | { set: 'sound'; value: boolean }
+  /** Interface size (Auftrag 35). */
+  | { set: 'uiScale'; value: number };
 
 export interface KnownSession {
   token: string;
@@ -707,6 +727,8 @@ export interface InitData {
   keyboard?: boolean;
   /** The saved sound switch (#37); missing = off, like the browser. */
   sound?: boolean;
+  /** The saved interface size (Auftrag 35); missing or unknown = 1. */
+  uiScale?: number;
   buildBarOpen: boolean;
   /** E.g. "https://plebus.milan-kostic.ch/manual/". */
   manualBase: string;

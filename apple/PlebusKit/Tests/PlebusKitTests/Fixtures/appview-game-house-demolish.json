@@ -8,6 +8,7 @@
   "fps": 60,
   "renderer": "2d",
   "sound": false,
+  "uiScale": 1,
   "keyboard": false,
   "commands": {
     "newGame": {
@@ -73,6 +74,19 @@
       "action": {
         "e": "button",
         "id": "top.pause"
+      }
+    },
+    "settings": {
+      "id": "settings.open",
+      "label": [
+        {
+          "text": "Settings…"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "settings.open"
       }
     }
   },
@@ -707,6 +721,7 @@
     "mapLabel": "Map, 113 buildings, your House level 3 selected"
   },
   "menu": null,
+  "settings": null,
   "stats": null,
   "research": null,
   "market": null,

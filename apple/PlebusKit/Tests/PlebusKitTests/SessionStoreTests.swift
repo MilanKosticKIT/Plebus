@@ -89,4 +89,13 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertTrue(SessionStore(memory).sound)
         XCTAssertEqual(JSONValue.parse(CoreJSON.encode(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)))["sound"], .bool(true))
     }
+
+    func testInterfaceSizeIsStoredAndSentInInit() throws {
+        let memory = MemoryStore()
+        let s = SessionStore(memory)
+        XCTAssertNil(JSONValue.parse(CoreJSON.encode(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)))["uiScale"])
+        s.apply(try CoreJSON.decode(StoreOp.self, "{\"set\":\"uiScale\",\"value\":1.5}"))
+        XCTAssertEqual(SessionStore(memory).uiScale, 1.5)
+        XCTAssertEqual(JSONValue.parse(CoreJSON.encode(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)))["uiScale"], .number(1.5))
+    }
 }

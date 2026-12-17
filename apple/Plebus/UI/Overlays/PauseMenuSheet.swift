@@ -2,7 +2,7 @@ import PlebusKit
 import SwiftUI
 
 /// The pause menu (browser `#menu`) as a native form: save, touch controls, encyclopedia,
-/// nerd mode, load / main menu with the hint, end game (after an alert), version.
+/// settings, load / main menu with the hint, end game (after an alert), version.
 struct PauseMenuSheet: View {
     let model: AppModel
     let menu: PauseMenuView
@@ -53,33 +53,8 @@ struct PauseMenuSheet: View {
 
                 Section {
                     menuButton(menu.encyclopedia, systemImage: "book")
-                    menuButton(menu.nerd, systemImage: "gauge.with.dots.needle.33percent")
-                    // ART-FALLBACK: SF Symbols speaker (art/areas/apple-app.md); text from the core (#37).
-                    menuButton(menu.sound, systemImage: model.view?.sound == true ? "speaker.wave.2" : "speaker.slash")
-                }
-
-                // App only: the map's frame rate (120 Hz uses the most battery).
-                Section {
-                    CoreSegmentedPicker(model: model, group: menu.fps, idPrefix: "menu")
-                } header: {
-                    Text(verbatim: menu.fps.label)
-                } footer: {
-                    if let small = menu.fps.options.first(where: { $0.selected })?.small {
-                        Text(verbatim: small)
-                    }
-                }
-
-                // Nerd mode only: the map renderer, 2D or the RealityKit prototype (#99).
-                if let renderer = menu.renderer {
-                    Section {
-                        CoreSegmentedPicker(model: model, group: renderer, idPrefix: "menu")
-                    } header: {
-                        Text(verbatim: renderer.label)
-                    } footer: {
-                        if let small = renderer.options.first(where: { $0.selected })?.small {
-                            Text(verbatim: small)
-                        }
-                    }
+                    // Nerd mode, sound, frame rate and the renderer are in the settings (Auftrag 35).
+                    menuButton(menu.settings, systemImage: "gearshape")
                 }
 
                 Section {

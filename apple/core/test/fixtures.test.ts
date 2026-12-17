@@ -89,6 +89,12 @@ describe('fixtures for PlebusKit', () => {
     h.ev({ e: 'keyboard', present: true });
     write('appview-menu-keyboard', h.view());
     h.ev({ e: 'keyboard', present: false });
+    // The settings (Auftrag 35), from the pause menu, back to it.
+    h.tap('menu.settings');
+    h.tap('settings.uiScale:1.5');
+    write('appview-settings', h.view());
+    h.tap('settings.uiScale:1');
+    h.tap('settings.close');
     h.tap('menu.close');
     h.tap('top.stats');
     write('appview-stats', h.view());

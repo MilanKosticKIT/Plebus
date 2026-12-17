@@ -9,6 +9,7 @@ public final class SessionStore {
         public static let fps = "plebus.fps"
         public static let renderer = "plebus.renderer"
         public static let sound = "plebus.sound"
+        public static let uiScale = "plebus.uiScale"
         public static let buildBar = "plebus.buildbar"
         public static let server = "plebus.server"
         /// The last server on the internet, for "Play online" (#108).
@@ -46,6 +47,8 @@ public final class SessionStore {
     public var renderer: String? { read(String.self, Key.renderer) }
     /// Sound on (#37); off until switched on, like the browser.
     public var sound: Bool { read(Bool.self, Key.sound) ?? false }
+    /// Interface size (Auftrag 35); nil until chosen.
+    public var uiScale: Double? { read(Double.self, Key.uiScale) }
     /// The browser's build bar starts open.
     public var buildBarOpen: Bool { read(Bool.self, Key.buildBar) ?? true }
 
@@ -71,12 +74,13 @@ public final class SessionStore {
         case .fps(let v): write(v, Key.fps)
         case .renderer(let v): write(v, Key.renderer)
         case .sound(let v): write(v, Key.sound)
+        case .uiScale(let v): write(v, Key.uiScale)
         case .buildBarOpen(let v): write(v, Key.buildBar)
         case .unknown: break
         }
     }
 
     public func initData(version: String, randomSeed: Int, epochMs: Double, nowMs: Double, keyboard: Bool = false) -> InitData {
-        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, renderer: renderer, keyboard: keyboard, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs, local: server == .offline, sound: sound)
+        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, renderer: renderer, keyboard: keyboard, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs, local: server == .offline, sound: sound, uiScale: uiScale)
     }
 }

@@ -20,6 +20,8 @@ public struct MainMenuView: Codable, Equatable, Sendable {
     public let encyclopedia: CoreButton
     /// "Play offline" on a server, "Play online" on the app's own server (#108).
     public let mode: CoreButton
+    /// "Settings" (Auftrag 35).
+    public let settings: CoreButton
     public let version: String
 }
 
@@ -116,13 +118,8 @@ public struct PauseMenuView: Codable, Equatable, Sendable {
     public let controlsTitle: String
     public let controls: [Control]
     public let encyclopedia: CoreButton
-    public let nerd: CoreButton
-    /// "Sound: on" / "Sound: off" (#37).
-    public let sound: CoreButton
-    /// The map's frame rate (app only): 30, 60 or 120 fps.
-    public let fps: SegmentGroup
-    /// Nerd mode only (#99): "Map renderer", 2D or 3D (prototype).
-    public let renderer: SegmentGroup?
+    /// "Settings" (Auftrag 35): nerd mode, sound, frame rate and renderer moved there.
+    public let settings: CoreButton
     public let loadGame: CoreButton
     public let mainMenu: CoreButton
     public let hint: String
@@ -131,4 +128,20 @@ public struct PauseMenuView: Codable, Equatable, Sendable {
     public let endGameConfirm: String
     public let close: CoreButton
     public let version: String
+}
+
+/// The settings (app only, Auftrag 35, view.ts `SettingsView`).
+public struct SettingsView: Codable, Equatable, Sendable {
+    public let title: String
+    /// "Interface size": 75 % … 200 %.
+    public let uiScale: SegmentGroup
+    /// The map's frame rate: 30, 60 or 120 fps.
+    public let fps: SegmentGroup
+    /// "Sound: on" / "Sound: off" (#37).
+    public let sound: CoreButton
+    public let nerd: CoreButton
+    /// Nerd mode only (#99): "Map renderer", 2D or 3D (prototype).
+    public let renderer: SegmentGroup?
+    /// "Done".
+    public let close: CoreButton
 }

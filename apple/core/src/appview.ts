@@ -9,7 +9,7 @@ import {
   type GameSettings,
   type Terrain,
 } from '../../../shared/src/index.ts';
-import { FPS_OPTIONS, MAP_TYPE_NAMES, type ClientCore } from './core.ts';
+import { FPS_OPTIONS, MAP_TYPE_NAMES, UI_SCALES, type ClientCore } from './core.ts';
 import { button } from './events.ts';
 import { buildBarView, buildMenuView, confirmView, placingPillView } from './buildbar.ts';
 import { marketView } from './market.ts';
@@ -20,7 +20,7 @@ import { newsView } from './news.ts';
 import { statsView } from './stats.ts';
 import { tipView } from './tips.ts';
 import { pauseBannerView, topBarView } from './topbar.ts';
-import type { AppView, CommandsView, GameHud, LoadView, LoginView, MainMenuView, NewGameView, Part, PauseMenuView, Rich, SegmentGroup, VictoryView } from './view.ts';
+import type { AppView, CommandsView, GameHud, LoadView, LoginView, MainMenuView, NewGameView, Part, PauseMenuView, Rich, SegmentGroup, SettingsView, VictoryView } from './view.ts';
 
 /** preview.ts COLORS. */
 const COLORS: Record<Terrain, [number, number, number]> = {
@@ -74,6 +74,7 @@ function mainMenu(c: ClientCore): MainMenuView {
     loadGame: makeButton('main.load', 'Load game', true, 'action'),
     encyclopedia: makeButton('main.help', 'Encyclopedia', true, 'action'),
     mode: c.local ? makeButton('main.online', 'Play online', true, 'action') : makeButton('main.offline', 'Play offline', true, 'action'),
+    settings: makeButton('main.settings', 'Settings', true, 'action'),
     version: `Version ${c.version}`,
   };
 }
@@ -218,6 +219,26 @@ function pauseMenu(c: ClientCore): PauseMenuView {
     controlsTitle: c.keyboard ? 'Controls' : 'Touch',
     controls: c.keyboard ? KEY_CONTROLS : TOUCH_CONTROLS,
     encyclopedia: makeButton('menu.help', 'Encyclopedia', true, 'action'),
+    settings: makeButton('menu.settings', 'Settings', true, 'action'),
+    loadGame: makeButton('menu.load', 'Load game', true, 'action'),
+    mainMenu: makeButton('menu.main', 'Main menu', true, 'action'),
+    hint: 'Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.',
+    endGame: makeButton('menu.end', 'End game for everyone', true, 'danger'),
+    endGameConfirm: 'End this game for everyone? It is kept as “Autosave” in Load game.',
+    close: makeButton('menu.close', 'Back to the game', true, 'primary'),
+    version: `Version ${c.version}`,
+  };
+}
+
+/** The settings (app only, Auftrag 35): what was in the pause menu plus the interface size. */
+function settingsView(c: ClientCore): SettingsView {
+  return {
+    title: 'Settings',
+    uiScale: {
+      key: 'uiScale',
+      label: 'Interface size',
+      options: UI_SCALES.map((s) => ({ label: `${Math.round(s * 100)} %`, small: s === 1 ? 'Default' : s >= 1.5 ? 'For large screens' : null, selected: s === c.uiScale, action: button(`settings.uiScale:${s}`) })),
+    },
     nerd: makeButton('menu.nerd', `Nerd mode: ${c.nerdOn ? 'on' : 'off'}`, true, 'action'),
     sound: makeButton('menu.sound', `Sound: ${c.sound ? 'on' : 'off'}`, true, 'action'),
     fps: {
@@ -235,13 +256,7 @@ function pauseMenu(c: ClientCore): PauseMenuView {
           ],
         }
       : null,
-    loadGame: makeButton('menu.load', 'Load game', true, 'action'),
-    mainMenu: makeButton('menu.main', 'Main menu', true, 'action'),
-    hint: 'Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.',
-    endGame: makeButton('menu.end', 'End game for everyone', true, 'danger'),
-    endGameConfirm: 'End this game for everyone? It is kept as “Autosave” in Load game.',
-    close: makeButton('menu.close', 'Back to the game', true, 'primary'),
-    version: `Version ${c.version}`,
+    close: makeButton('settings.close', 'Done', true, 'primary'),
   };
 }
 
@@ -286,6 +301,8 @@ function commands(c: ClientCore): CommandsView {
     load: makeButton(inGame ? 'menu.load' : 'main.load', 'Load Game…', c.screen === 'main' || inGame),
     encyclopedia: makeButton('main.help', 'Encyclopedia', true),
     pause: makeButton('top.pause', paused ? 'Resume Game' : 'Pause Game', inGame && isHost),
+    // ⌘, (Auftrag 35): from the pause menu it goes back there, else back to where you were.
+    settings: makeButton('settings.open', 'Settings…', c.settingsFrom === null),
   };
 }
 
@@ -298,12 +315,15 @@ export function buildView(c: ClientCore, now: number): AppView {
   const stats = inGame ? statsView(c) : null;
   if (c.statsFor !== null && !stats && inGame) c.statsFor = null;
   const menu = inGame && c.menuOpen ? pauseMenu(c) : null;
+  const settings = c.settingsFrom !== null ? settingsView(c) : null;
   const victoryView = inGame ? victory(c) : null;
   const news = inGame ? newsView(c) : null;
   if (c.newsUnreadFrom !== null && !news && inGame) c.newsUnreadFrom = null;
   const overlay: AppView['overlay'] = c.helpOpen
     ? 'help'
-    : menu
+    : settings
+      ? 'settings'
+      : menu
       ? 'menu'
       : stats
         ? 'stats'
@@ -327,6 +347,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     fps: c.fps,
     renderer: c.nerdOn && c.renderer === '3d' ? '3d' : '2d',
     sound: c.sound,
+    uiScale: c.uiScale,
     keyboard: c.keyboard,
     commands: commands(c),
     toasts: c.toasts.filter((t) => t.until > now),
@@ -336,6 +357,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     login: c.screen === 'login' ? login(c) : null,
     game,
     menu,
+    settings,
     stats,
     research,
     market,

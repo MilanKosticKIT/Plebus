@@ -42,6 +42,8 @@ public enum StoreOp: Codable, Equatable, Sendable {
     case buildBarOpen(Bool)
     /// Sound on (#37).
     case sound(Bool)
+    /// Interface size (Auftrag 35).
+    case uiScale(Double)
     case unknown(String)
 
     private enum Keys: String, CodingKey { case set, value }
@@ -57,6 +59,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case "renderer": self = .renderer(try c.decode(String.self, forKey: .value))
         case "buildBarOpen": self = .buildBarOpen(try c.decode(Bool.self, forKey: .value))
         case "sound": self = .sound(try c.decode(Bool.self, forKey: .value))
+        case "uiScale": self = .uiScale(try c.decode(Double.self, forKey: .value))
         default: self = .unknown(set)
         }
     }
@@ -71,6 +74,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case .renderer(let v): try c.encode("renderer", forKey: .set); try c.encode(v, forKey: .value)
         case .buildBarOpen(let v): try c.encode("buildBarOpen", forKey: .set); try c.encode(v, forKey: .value)
         case .sound(let v): try c.encode("sound", forKey: .set); try c.encode(v, forKey: .value)
+        case .uiScale(let v): try c.encode("uiScale", forKey: .set); try c.encode(v, forKey: .value)
         case .unknown(let s): try c.encode(s, forKey: .set)
         }
     }
@@ -153,8 +157,10 @@ public struct InitData: Codable, Equatable, Sendable {
     public var local: Bool
     /// The saved sound switch (#37).
     public var sound: Bool
+    /// The saved interface size (Auftrag 35); nil = 100 %.
+    public var uiScale: Double?
 
-    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, renderer: String? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double, local: Bool = false, sound: Bool = false) {
+    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, renderer: String? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double, local: Bool = false, sound: Bool = false, uiScale: Double? = nil) {
         self.version = version
         self.known = known
         self.current = current
@@ -169,6 +175,7 @@ public struct InitData: Codable, Equatable, Sendable {
         self.nowMs = nowMs
         self.local = local
         self.sound = sound
+        self.uiScale = uiScale
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -188,5 +195,6 @@ public struct InitData: Codable, Equatable, Sendable {
         try c.encodeIfPresent(openGame, forKey: .openGame)
         try c.encode(local, forKey: .local)
         try c.encode(sound, forKey: .sound)
+        try c.encodeIfPresent(uiScale, forKey: .uiScale)
     }
 }

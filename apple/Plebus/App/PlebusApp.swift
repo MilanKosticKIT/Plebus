@@ -37,6 +37,10 @@ struct GameCommands: Commands {
             item(model.view?.commands.newGame, shortcut: "n")
             item(model.view?.commands.load, shortcut: "o")
         }
+        // The app menu's Settings… with ⌘, (Auftrag 35).
+        CommandGroup(replacing: .appSettings) {
+            item(model.view?.commands.settings, shortcut: ",")
+        }
         CommandGroup(replacing: .saveItem) {
             item(model.view?.commands.save, shortcut: "s")
         }
