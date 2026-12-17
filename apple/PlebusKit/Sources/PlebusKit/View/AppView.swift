@@ -19,6 +19,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let offlineText: String
     /// Frames per second of the map: 30, 60 or 120.
     public let fps: Int
+    /// A hardware keyboard is there: show `{key}` parts (the browser's key hints).
+    public let keyboard: Bool
     public let toasts: [Toast]
     public let mainMenu: MainMenuView?
     public let newGame: NewGameView?

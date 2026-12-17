@@ -82,6 +82,10 @@ describe('fixtures for PlebusKit', () => {
     h.ev({ e: 'pressEnd' });
     h.tap('top.menu');
     write('appview-menu', h.view());
+    // A hardware keyboard: key hints on, the keyboard controls list (#98).
+    h.ev({ e: 'keyboard', present: true });
+    write('appview-menu-keyboard', h.view());
+    h.ev({ e: 'keyboard', present: false });
     h.tap('menu.close');
     h.tap('top.stats');
     write('appview-stats', h.view());

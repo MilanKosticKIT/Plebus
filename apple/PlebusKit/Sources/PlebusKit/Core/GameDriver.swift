@@ -30,8 +30,8 @@ public final class GameDriver {
     }
 
     /// Creates the core with the stored sessions, shows the first view and connects.
-    public func start(version: String, randomSeed: Int, epochMs: Double) {
-        let data = sessions.initData(version: version, randomSeed: randomSeed, epochMs: epochMs, nowMs: clock())
+    public func start(version: String, randomSeed: Int, epochMs: Double, keyboard: Bool = false) {
+        let data = sessions.initData(version: version, randomSeed: randomSeed, epochMs: epochMs, nowMs: clock(), keyboard: keyboard)
         do {
             try bridge.create(CoreJSON.encode(data))
             onView(try bridge.view(now: clock()))

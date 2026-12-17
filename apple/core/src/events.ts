@@ -21,8 +21,23 @@
 export type InputField = 'name' | 'seed' | 'saveName' | 'reserve' | 'autoSellKeep' | 'autoSellMax';
 
 export type CoreEvent =
-  /** A tap on the map: the cell under the finger (while placing: the footprint's top-left). */
-  | { e: 'tapCell'; x: number; y: number }
+  /**
+   * A tap on the map: the cell under the finger (while placing: the footprint's top-left).
+   * `pointer`: a mouse/trackpad click, which builds at once like the browser's mouse click
+   * (a finger first shows the spot).
+   */
+  | { e: 'tapCell'; x: number; y: number; pointer?: boolean }
+  /** The mouse/trackpad pointer moved onto a cell (main.ts onHover): tip, ghost, area preview. */
+  | { e: 'hoverCell'; x: number; y: number }
+  /** The pointer left the map (scene.ts pointerleave). */
+  | { e: 'hoverEnd' }
+  /**
+   * A key of a hardware keyboard, named like the browser's `KeyboardEvent.key` ('r', 'R',
+   * 'Escape', ' ', 'Delete', '1', '+' …). Swift sends it only while no text field has focus.
+   */
+  | { e: 'key'; key: string; shift?: boolean; meta?: boolean }
+  /** A hardware keyboard connected or went away: shows or hides the keyboard hints. */
+  | { e: 'keyboard'; present: boolean }
   /** Long press: the browser's hover tooltip for this cell. */
   | { e: 'pressCell'; x: number; y: number }
   /** The finger of a long press lifted. */

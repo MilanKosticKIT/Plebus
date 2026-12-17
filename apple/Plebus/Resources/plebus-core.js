@@ -3892,7 +3892,7 @@ var PlebusCoreBundle = (function(exports) {
 		if (world.pausedBy === void 0) return null;
 		const isHost = c.host !== void 0 && c.host === c.myId;
 		const by = world.pausedBy === "admin" ? "the server admin" : world.pausedBy === c.myId ? "you" : c.nameOf(world.pausedBy) ?? "the host";
-		const hint = isHost ? "tap Resume" : "look around, plan";
+		const hint = isHost ? c.keyboard ? "Space to resume" : "tap Resume" : "look around, plan";
 		return {
 			text: rich(`Paused by ${by} `, text(`· ${hint}`, "muted")),
 			resume: isHost ? makeButton("pause.resume", "Resume", true, "primary") : null
@@ -4330,6 +4330,80 @@ var PlebusCoreBundle = (function(exports) {
 			back: makeButton("login.back", "Main menu", true, "action")
 		};
 	}
+	/** index.html `dl.for-keys` (kbd tags become plain text). */
+	var KEY_CONTROLS = [
+		{
+			term: "Build bar",
+			text: "Open a category, pick a building, click the map to place it"
+		},
+		{
+			term: "1–9",
+			text: "Open a category of the build bar, then pick its building by number (1 1 = woodcutter)"
+		},
+		{
+			term: "Right click, Esc",
+			text: "Stop placing / deselect"
+		},
+		{
+			term: "U P Del",
+			text: "Upgrade, pause, demolish the selected building"
+		},
+		{
+			term: "Space",
+			text: "Pause or resume the game for everyone (player 1, or the next player online)"
+		},
+		{
+			term: "Drag, wheel",
+			text: "Move and zoom the map"
+		},
+		{
+			term: "+ − H",
+			text: "Zoom, centre on your buildings"
+		},
+		{
+			term: "S",
+			text: "Statistics: production and use per resource, every player"
+		},
+		{
+			term: "R M",
+			text: "Research book of your library, market of your harbor or caravan post"
+		},
+		{
+			term: "B",
+			text: "Fold the build bar away or open it again (also its hammer button)"
+		},
+		{
+			term: "N",
+			text: "Nerd mode: frame rate, network, timers, economy per minute, the cell under the pointer and the selected building's raw data"
+		},
+		{
+			term: "E",
+			text: "Encyclopedia: every building, good and research with numbers; ? in a building's panel opens its page; also in this menu"
+		},
+		{
+			term: "Woodcutter",
+			text: "Selected, it shows its reach; Plant trees, then click a free cell in reach"
+		}
+	];
+	/** index.html `dl.for-touch`, plus the app's long press (its hover). */
+	var TOUCH_CONTROLS = [
+		{
+			term: "Tap",
+			text: "Open a category and pick a building; tap the map to show the spot, tap again or Build to place it; ✕ stops"
+		},
+		{
+			term: "Tap a building",
+			text: "Details, upgrade, pause and demolish in the panel; the library opens the research book, the harbor the market"
+		},
+		{
+			term: "Drag, pinch",
+			text: "Move and zoom the map; the buttons on the right zoom and centre"
+		},
+		{
+			term: "Long press",
+			text: "What is on a cell: forest, ore, water, a building, or why a building fits or not"
+		}
+	];
 	function pauseMenu(c) {
 		return {
 			title: "Menu",
@@ -4337,25 +4411,8 @@ var PlebusCoreBundle = (function(exports) {
 			saveName: c.saveName,
 			saveMax: 40,
 			save: makeButton("menu.save", "Save", true, "action"),
-			controlsTitle: "Touch",
-			controls: [
-				{
-					term: "Tap",
-					text: "Open a category and pick a building; tap the map to show the spot, tap again or Build to place it; ✕ stops"
-				},
-				{
-					term: "Tap a building",
-					text: "Details, upgrade, pause and demolish in the panel; the library opens the research book, the harbor the market"
-				},
-				{
-					term: "Drag, pinch",
-					text: "Move and zoom the map; the buttons on the right zoom and centre"
-				},
-				{
-					term: "Long press",
-					text: "What is on a cell: forest, ore, water, a building, or why a building fits or not"
-				}
-			],
+			controlsTitle: c.keyboard ? "Controls" : "Touch",
+			controls: c.keyboard ? KEY_CONTROLS : TOUCH_CONTROLS,
 			encyclopedia: makeButton("menu.help", "Encyclopedia", true, "action"),
 			nerd: makeButton("menu.nerd", `Nerd mode: ${c.nerdOn ? "on" : "off"}`, true, "action"),
 			fps: {
@@ -4427,6 +4484,7 @@ var PlebusCoreBundle = (function(exports) {
 			offline: !c.online,
 			offlineText: "Connection lost, reconnecting…",
 			fps: c.fps,
+			keyboard: c.keyboard,
 			toasts: c.toasts.filter((t) => t.until > now),
 			mainMenu: c.screen === "main" ? mainMenu(c) : null,
 			newGame: c.screen === "newgame" ? newGame(c) : null,
@@ -5220,6 +5278,7 @@ var PlebusCoreBundle = (function(exports) {
 	var TERRAIN = Object.fromEntries(Object.entries(TERRAIN_CODES).map(([terrain, code]) => [code, terrain]));
 	var CONFIRM_MS = 3e3;
 	var TOAST_MS = 3e3;
+	var ZOOM_STEP = 1.4;
 	/** Frame rates the app offers for the map; 120 drains the battery, so 60 is the default. */
 	var FPS_OPTIONS = [
 		30,
@@ -5290,7 +5349,10 @@ var PlebusCoreBundle = (function(exports) {
 		online = false;
 		/** The long-press cell (the browser's hover) and whether a finger holds it. */
 		hoverCell;
+		/** A finger presses (long press) or the pointer hovers: the tip and ghost show at hoverCell. */
 		pressing = false;
+		/** A hardware keyboard is connected: key hints and the browser's keyboard texts. */
+		keyboard;
 		toasts = [];
 		toastId = 0;
 		known;
@@ -5315,6 +5377,7 @@ var PlebusCoreBundle = (function(exports) {
 			this.current = init.current ?? null;
 			this.nerdOn = init.nerd ?? false;
 			this.buildBarOpen = init.buildBarOpen ?? true;
+			this.keyboard = init.keyboard ?? false;
 			this.fps = FPS_OPTIONS.includes(init.fps) ? init.fps : 60;
 			this.seedCounter = init.randomSeed ?? 0;
 			this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
@@ -5382,6 +5445,14 @@ var PlebusCoreBundle = (function(exports) {
 				seq: ++this.cameraSeq
 			};
 		}
+		/** Zoom around the middle of the screen (scene.zoomBy); zooming itself is Swift's. */
+		zoomBy(factor) {
+			this.out.camera = {
+				centerOn: null,
+				zoomBy: factor,
+				seq: ++this.cameraSeq
+			};
+		}
 		changed() {
 			this.out.viewChanged = true;
 		}
@@ -5426,7 +5497,33 @@ var PlebusCoreBundle = (function(exports) {
 			this.lastNow = now;
 			switch (e.e) {
 				case "tapCell":
-					this.onTap(e.x, e.y);
+					this.onTap(e.x, e.y, e.pointer !== true);
+					break;
+				case "hoverCell":
+					if (this.hoverCell?.x === e.x && this.hoverCell?.y === e.y && this.pressing) break;
+					this.hoverCell = {
+						x: e.x,
+						y: e.y
+					};
+					this.pressing = true;
+					this.changed();
+					this.scene.touch();
+					break;
+				case "hoverEnd":
+					if (!this.pressing && this.hoverCell === void 0) break;
+					this.pressing = false;
+					this.hoverCell = void 0;
+					this.changed();
+					this.scene.touch();
+					break;
+				case "key":
+					this.onKey(e.key, now);
+					break;
+				case "keyboard":
+					if (this.keyboard !== e.present) {
+						this.keyboard = e.present;
+						this.changed();
+					}
 					break;
 				case "pressCell":
 					this.hoverCell = {
@@ -5464,12 +5561,12 @@ var PlebusCoreBundle = (function(exports) {
 			this.lastNow = now;
 			return buildView(this, now);
 		}
-		onTap(x, y) {
+		onTap(x, y, touch = true) {
 			if (this.screen !== "game") return;
 			if (this.openCategory !== null) return this.closeBuildMenu();
 			if (this.plantFor !== null) return this.plantAt(x, y);
 			if (this.placing) {
-				if (this.pending?.x !== x || this.pending?.y !== y) this.setPending({
+				if (touch && (this.pending?.x !== x || this.pending?.y !== y)) this.setPending({
 					x,
 					y
 				});
@@ -5489,6 +5586,67 @@ var PlebusCoreBundle = (function(exports) {
 			else if (this.openCategory !== null) this.closeBuildMenu();
 			else if (this.placing) this.setPlacing(null);
 			else this.select(null);
+		}
+		/**
+		* A hardware key (main.ts: the help overlay's capture handler, then the game handler).
+		* Swift sends keys only while no text field has focus (the browser's INPUT rule).
+		*/
+		onKey(key, now) {
+			if (this.helpOpen && key === "Escape") return this.closeHelp();
+			if (this.screen !== "game" || !this.myId) return;
+			if (this.helpOpen) return;
+			if (this.menuOpen) {
+				if (key === "Escape") this.closeMenu();
+				return;
+			}
+			if (this.statsFor !== null) {
+				if (key === "Escape" || key === "s" || key === "S") this.closeStats();
+				return;
+			}
+			if (this.newsUnreadFrom !== null) {
+				if (key === "Escape" || key === "i" || key === "I") this.closeNews();
+				return;
+			}
+			if (this.book !== null) {
+				const lower = key.toLowerCase();
+				if (key === "Escape" || lower === "r" && this.book === "research" || lower === "m" && this.book === "market") this.closeBook();
+				return;
+			}
+			if (key === "r" || key === "R") return this.openBook("research");
+			if (key === "m" || key === "M") return this.openBook("market");
+			if (key === "s" || key === "S") return this.openStats();
+			if (key === "i" || key === "I") return this.openNews();
+			if (key === "e" || key === "E") return this.openHelp();
+			if (key === "b" || key === "B") return this.setBuildBarOpen(!this.buildBarOpen);
+			if (/^[1-9]$/.test(key)) this.buildKey(Number(key));
+			else if (key === "Escape") {
+				if (this.plantFor !== null) this.setPlantFor(null);
+				else if (this.openCategory !== null) this.closeBuildMenu();
+				else if (this.placing) this.setPlacing(null);
+				else if (this.selectedId !== null) this.select(null);
+				else this.openMenu(now);
+			} else if (key === "u" || key === "U") this.act("upgrade", now);
+			else if (key === "p" || key === "P") this.act("toggle", now);
+			else if (key === "Delete") this.act("demolish", now);
+			else if (key === " ") this.togglePause();
+			else if (key === "+" || key === "=") this.zoomBy(ZOOM_STEP);
+			else if (key === "-") this.zoomBy(1 / ZOOM_STEP);
+			else if (key === "h" || key === "H") this.centerOnMine();
+			else if (key === "n" || key === "N") this.setNerd(!this.nerdOn);
+		}
+		/** ui.ts buildKey: a digit opens the nth category, or picks the nth card of the open one. */
+		buildKey(n) {
+			const category = CATEGORIES.find((c) => c.id === this.openCategory);
+			if (category) {
+				const type = category.types[n - 1];
+				if (!type) return false;
+				this.pick(type);
+				return true;
+			}
+			const next = CATEGORIES[n - 1];
+			if (!next) return false;
+			this.toggleCategory(next.id);
+			return true;
 		}
 		canPlace(type, x, y) {
 			const { world, myId } = this;

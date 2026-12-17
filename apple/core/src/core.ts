@@ -133,7 +133,10 @@ export class ClientCore {
   online = false;
   /** The long-press cell (the browser's hover) and whether a finger holds it. */
   hoverCell: { x: number; y: number } | undefined;
+  /** A finger presses (long press) or the pointer hovers: the tip and ghost show at hoverCell. */
   pressing = false;
+  /** A hardware keyboard is connected: key hints and the browser's keyboard texts. */
+  keyboard: boolean;
   toasts: Toast[] = [];
   private toastId = 0;
   known: KnownSession[];
@@ -159,6 +162,7 @@ export class ClientCore {
     this.current = init.current ?? null;
     this.nerdOn = init.nerd ?? false;
     this.buildBarOpen = init.buildBarOpen ?? true;
+    this.keyboard = init.keyboard ?? false;
     this.fps = FPS_OPTIONS.includes(init.fps as Fps) ? (init.fps as Fps) : DEFAULT_FPS;
     this.seedCounter = init.randomSeed ?? 0;
     this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
@@ -222,6 +226,11 @@ export class ClientCore {
     this.out.camera = { centerOn: { x, y }, zoomBy: null, seq: ++this.cameraSeq };
   }
 
+  /** Zoom around the middle of the screen (scene.zoomBy); zooming itself is Swift's. */
+  zoomBy(factor: number): void {
+    this.out.camera = { centerOn: null, zoomBy: factor, seq: ++this.cameraSeq };
+  }
+
   changed(): void {
     this.out.viewChanged = true;
   }
@@ -266,7 +275,31 @@ export class ClientCore {
     this.lastNow = now;
     switch (e.e) {
       case 'tapCell':
-        this.onTap(e.x, e.y);
+        this.onTap(e.x, e.y, e.pointer !== true);
+        break;
+      case 'hoverCell':
+        // main.ts onHover: a mouse has a real hover, so tip, ghost and area follow it.
+        if (this.hoverCell?.x === e.x && this.hoverCell?.y === e.y && this.pressing) break;
+        this.hoverCell = { x: e.x, y: e.y };
+        this.pressing = true;
+        this.changed();
+        this.scene.touch();
+        break;
+      case 'hoverEnd':
+        if (!this.pressing && this.hoverCell === undefined) break;
+        this.pressing = false;
+        this.hoverCell = undefined;
+        this.changed();
+        this.scene.touch();
+        break;
+      case 'key':
+        this.onKey(e.key, now);
+        break;
+      case 'keyboard':
+        if (this.keyboard !== e.present) {
+          this.keyboard = e.present;
+          this.changed();
+        }
         break;
       case 'pressCell':
         this.hoverCell = { x: e.x, y: e.y };
@@ -307,14 +340,14 @@ export class ClientCore {
 
   // --- the map (Scene handlers of main.ts, touch = true) ---
 
-  private onTap(x: number, y: number): void {
+  private onTap(x: number, y: number, touch = true): void {
     if (this.screen !== 'game') return;
     // A tap on the map closes the build menu, like stepping away from it.
     if (this.openCategory !== null) return this.closeBuildMenu();
     if (this.plantFor !== null) return this.plantAt(x, y);
     if (this.placing) {
       // A finger has no hover: the first tap shows the spot, the second one builds.
-      if (this.pending?.x !== x || this.pending?.y !== y) this.setPending({ x, y });
+      if (touch && (this.pending?.x !== x || this.pending?.y !== y)) this.setPending({ x, y });
       else this.build(x, y);
       return;
     }
@@ -332,6 +365,69 @@ export class ClientCore {
     else if (this.openCategory !== null) this.closeBuildMenu();
     else if (this.placing) this.setPlacing(null);
     else this.select(null);
+  }
+
+  /**
+   * A hardware key (main.ts: the help overlay's capture handler, then the game handler).
+   * Swift sends keys only while no text field has focus (the browser's INPUT rule).
+   */
+  private onKey(key: string, now: number): void {
+    if (this.helpOpen && key === 'Escape') return this.closeHelp();
+    if (this.screen !== 'game' || !this.myId) return;
+    if (this.helpOpen) return;
+    if (this.menuOpen) {
+      if (key === 'Escape') this.closeMenu();
+      return;
+    }
+    if (this.statsFor !== null) {
+      if (key === 'Escape' || key === 's' || key === 'S') this.closeStats();
+      return;
+    }
+    if (this.newsUnreadFrom !== null) {
+      if (key === 'Escape' || key === 'i' || key === 'I') this.closeNews();
+      return;
+    }
+    if (this.book !== null) {
+      const lower = key.toLowerCase();
+      if (key === 'Escape' || (lower === 'r' && this.book === 'research') || (lower === 'm' && this.book === 'market')) this.closeBook();
+      return;
+    }
+    if (key === 'r' || key === 'R') return this.openBook('research');
+    if (key === 'm' || key === 'M') return this.openBook('market');
+    if (key === 's' || key === 'S') return this.openStats();
+    if (key === 'i' || key === 'I') return this.openNews();
+    if (key === 'e' || key === 'E') return this.openHelp();
+    if (key === 'b' || key === 'B') return this.setBuildBarOpen(!this.buildBarOpen);
+    if (/^[1-9]$/.test(key)) this.buildKey(Number(key));
+    else if (key === 'Escape') {
+      if (this.plantFor !== null) this.setPlantFor(null);
+      else if (this.openCategory !== null) this.closeBuildMenu();
+      else if (this.placing) this.setPlacing(null);
+      else if (this.selectedId !== null) this.select(null);
+      else this.openMenu(now);
+    } else if (key === 'u' || key === 'U') this.act('upgrade', now);
+    else if (key === 'p' || key === 'P') this.act('toggle', now);
+    else if (key === 'Delete') this.act('demolish', now);
+    else if (key === ' ') this.togglePause();
+    else if (key === '+' || key === '=') this.zoomBy(ZOOM_STEP);
+    else if (key === '-') this.zoomBy(1 / ZOOM_STEP);
+    else if (key === 'h' || key === 'H') this.centerOnMine();
+    else if (key === 'n' || key === 'N') this.setNerd(!this.nerdOn);
+  }
+
+  /** ui.ts buildKey: a digit opens the nth category, or picks the nth card of the open one. */
+  private buildKey(n: number): boolean {
+    const category = CATEGORIES.find((c) => c.id === this.openCategory);
+    if (category) {
+      const type = category.types[n - 1];
+      if (!type) return false;
+      this.pick(type);
+      return true;
+    }
+    const next = CATEGORIES[n - 1];
+    if (!next) return false;
+    this.toggleCategory(next.id);
+    return true;
   }
 
   canPlace(type: BuildingType, x: number, y: number): Result {

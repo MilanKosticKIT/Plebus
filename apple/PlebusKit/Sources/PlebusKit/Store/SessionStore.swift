@@ -51,7 +51,7 @@ public final class SessionStore {
         }
     }
 
-    public func initData(version: String, randomSeed: Int, epochMs: Double, nowMs: Double) -> InitData {
-        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs)
+    public func initData(version: String, randomSeed: Int, epochMs: Double, nowMs: Double, keyboard: Bool = false) -> InitData {
+        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, keyboard: keyboard, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs)
     }
 }

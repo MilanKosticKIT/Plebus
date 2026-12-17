@@ -113,8 +113,8 @@ export function pauseBannerView(c: ClientCore): GameHud['pauseBanner'] {
   if (world.pausedBy === undefined) return null;
   const isHost = c.host !== undefined && c.host === c.myId;
   const by = world.pausedBy === 'admin' ? 'the server admin' : world.pausedBy === c.myId ? 'you' : (c.nameOf(world.pausedBy) ?? 'the host');
-  // The browser's hint names the Space key; on a phone the Resume button takes its place.
-  const hint = isHost ? 'tap Resume' : 'look around, plan';
+  // The browser's hint names the Space key; without a keyboard the Resume button takes its place.
+  const hint = isHost ? (c.keyboard ? 'Space to resume' : 'tap Resume') : 'look around, plan';
   return {
     text: rich(`Paused by ${by} `, text(`· ${hint}`, 'muted')),
     resume: isHost ? makeButton('pause.resume', 'Resume', true, 'primary') : null,

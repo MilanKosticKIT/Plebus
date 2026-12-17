@@ -5,6 +5,7 @@
   "offline": true,
   "offlineText": "Connection lost, reconnecting…",
   "fps": 60,
+  "keyboard": false,
   "toasts": [],
   "mainMenu": null,
   "newGame": null,

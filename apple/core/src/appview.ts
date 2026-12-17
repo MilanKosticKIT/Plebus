@@ -166,6 +166,31 @@ function login(c: ClientCore): LoginView {
   };
 }
 
+/** index.html `dl.for-keys` (kbd tags become plain text). */
+const KEY_CONTROLS = [
+  { term: 'Build bar', text: 'Open a category, pick a building, click the map to place it' },
+  { term: '1–9', text: 'Open a category of the build bar, then pick its building by number (1 1 = woodcutter)' },
+  { term: 'Right click, Esc', text: 'Stop placing / deselect' },
+  { term: 'U P Del', text: 'Upgrade, pause, demolish the selected building' },
+  { term: 'Space', text: 'Pause or resume the game for everyone (player 1, or the next player online)' },
+  { term: 'Drag, wheel', text: 'Move and zoom the map' },
+  { term: '+ − H', text: 'Zoom, centre on your buildings' },
+  { term: 'S', text: 'Statistics: production and use per resource, every player' },
+  { term: 'R M', text: 'Research book of your library, market of your harbor or caravan post' },
+  { term: 'B', text: 'Fold the build bar away or open it again (also its hammer button)' },
+  { term: 'N', text: "Nerd mode: frame rate, network, timers, economy per minute, the cell under the pointer and the selected building's raw data" },
+  { term: 'E', text: "Encyclopedia: every building, good and research with numbers; ? in a building's panel opens its page; also in this menu" },
+  { term: 'Woodcutter', text: 'Selected, it shows its reach; Plant trees, then click a free cell in reach' },
+];
+
+/** index.html `dl.for-touch`, plus the app's long press (its hover). */
+const TOUCH_CONTROLS = [
+  { term: 'Tap', text: 'Open a category and pick a building; tap the map to show the spot, tap again or Build to place it; ✕ stops' },
+  { term: 'Tap a building', text: 'Details, upgrade, pause and demolish in the panel; the library opens the research book, the harbor the market' },
+  { term: 'Drag, pinch', text: 'Move and zoom the map; the buttons on the right zoom and centre' },
+  { term: 'Long press', text: 'What is on a cell: forest, ore, water, a building, or why a building fits or not' },
+];
+
 function pauseMenu(c: ClientCore): PauseMenuView {
   return {
     title: 'Menu',
@@ -173,14 +198,9 @@ function pauseMenu(c: ClientCore): PauseMenuView {
     saveName: c.saveName,
     saveMax: 40,
     save: makeButton('menu.save', 'Save', true, 'action'),
-    controlsTitle: 'Touch',
-    // index.html .for-touch: the phone shows the touch list, not the keyboard one.
-    controls: [
-      { term: 'Tap', text: 'Open a category and pick a building; tap the map to show the spot, tap again or Build to place it; ✕ stops' },
-      { term: 'Tap a building', text: 'Details, upgrade, pause and demolish in the panel; the library opens the research book, the harbor the market' },
-      { term: 'Drag, pinch', text: 'Move and zoom the map; the buttons on the right zoom and centre' },
-      { term: 'Long press', text: 'What is on a cell: forest, ore, water, a building, or why a building fits or not' },
-    ],
+    // index.html .for-keys / .for-touch: with a hardware keyboard the keyboard list, else touch.
+    controlsTitle: c.keyboard ? 'Controls' : 'Touch',
+    controls: c.keyboard ? KEY_CONTROLS : TOUCH_CONTROLS,
     encyclopedia: makeButton('menu.help', 'Encyclopedia', true, 'action'),
     nerd: makeButton('menu.nerd', `Nerd mode: ${c.nerdOn ? 'on' : 'off'}`, true, 'action'),
     fps: {
@@ -261,6 +281,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     offline: !c.online,
     offlineText: 'Connection lost, reconnecting…',
     fps: c.fps,
+    keyboard: c.keyboard,
     toasts: c.toasts.filter((t) => t.until > now),
     mainMenu: c.screen === 'main' ? mainMenu(c) : null,
     newGame: c.screen === 'newgame' ? newGame(c) : null,

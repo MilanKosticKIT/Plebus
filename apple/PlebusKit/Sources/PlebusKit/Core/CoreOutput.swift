@@ -117,18 +117,21 @@ public struct InitData: Codable, Equatable, Sendable {
     public var nerd: Bool
     /// The saved frame rate; nil lets the core choose its default.
     public var fps: Int?
+    /// A hardware keyboard is connected (iPad with keyboard, Mac).
+    public var keyboard: Bool
     public var buildBarOpen: Bool
     public var manualBase: String
     public var randomSeed: Int
     public var epochMs: Double
     public var nowMs: Double
 
-    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
+    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
         self.version = version
         self.known = known
         self.current = current
         self.nerd = nerd
         self.fps = fps
+        self.keyboard = keyboard
         self.buildBarOpen = buildBarOpen
         self.manualBase = manualBase
         self.randomSeed = randomSeed
@@ -143,6 +146,7 @@ public struct InitData: Codable, Equatable, Sendable {
         try c.encode(current, forKey: .current)
         try c.encode(nerd, forKey: .nerd)
         try c.encodeIfPresent(fps, forKey: .fps)
+        try c.encode(keyboard, forKey: .keyboard)
         try c.encode(buildBarOpen, forKey: .buildBarOpen)
         try c.encode(manualBase, forKey: .manualBase)
         try c.encode(randomSeed, forKey: .randomSeed)

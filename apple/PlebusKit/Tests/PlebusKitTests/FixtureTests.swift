@@ -109,6 +109,14 @@ final class FixtureTests: XCTestCase {
         XCTAssertNotNil(tip.game?.tip)
     }
 
+    func testKeyboard() throws {
+        XCTAssertFalse(try Fixture.decode(AppView.self, "appview-menu").keyboard)
+        let v = try Fixture.decode(AppView.self, "appview-menu-keyboard")
+        XCTAssertTrue(v.keyboard)
+        XCTAssertEqual(v.menu?.controlsTitle, "Controls")
+        XCTAssertTrue(CoreJSON.encode(InitData(version: "1", known: [], current: nil, nerd: false, keyboard: true, buildBarOpen: true, manualBase: "", randomSeed: 1, epochMs: 0, nowMs: 0)).contains("\"keyboard\":true"))
+    }
+
     func testOverlays() throws {
         XCTAssertEqual(try Fixture.decode(AppView.self, "appview-menu").menu?.title, "Menu")
         XCTAssertEqual(try Fixture.decode(AppView.self, "appview-stats").stats?.title, "Statistics")

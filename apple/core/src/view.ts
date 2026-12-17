@@ -19,7 +19,7 @@ export type Part =
   | { dot: string }
   /** Seconds left, ticking: `ceil(max(0, untilMs − (now − at) · pace) / 1000)`. */
   | { countdown: { untilMs: number; at: number; pace: number } }
-  /** A keyboard hint; hidden on a phone, kept for a later iPad/Mac keyboard. */
+  /** A keyboard hint; shown only when `AppView.keyboard` (hardware keyboard present). */
   | { key: string };
 export type Rich = Part[];
 
@@ -61,6 +61,8 @@ export interface AppView {
   offlineText: string;
   /** Frames per second of the map (app setting, not in the browser): 30, 60 or 120. */
   fps: number;
+  /** A hardware keyboard is there: Swift shows `{key}` parts (the browser's key hints). */
+  keyboard: boolean;
   toasts: Toast[];
   mainMenu: MainMenuView | null;
   newGame: NewGameView | null;
@@ -655,6 +657,8 @@ export interface InitData {
   nerd: boolean;
   /** The saved frame rate; missing or unknown means the default. */
   fps?: number;
+  /** A hardware keyboard is connected (iPad with keyboard, Mac); missing = none. */
+  keyboard?: boolean;
   buildBarOpen: boolean;
   /** E.g. "https://plebus.milan-kostic.ch/manual/". */
   manualBase: string;
