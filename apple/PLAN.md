@@ -310,6 +310,7 @@ the committed file differs — so it can never be stale.
 | 29 | #106 (bug) | build menu cuts off its last row (LazyVGrid in FitOrScroll) | yes |
 | 30 | #107 (bug) | research detail: square corners above the Research button | yes |
 | 31 | #108 | offline play: the game server inside the app, single player vs. computer | to verify |
+| 32 | #109 | news filters (show / receive) and delete — after the browser has it | to verify |
 
 **Roles since 17.12.2026** (details in `AUFTRAG.md`): the **Schreib-Session** (cloud, no Xcode)
 writes the tasks marked "Schreib" in `STATUS.md` on branch `app/cloud`, testing what can be

@@ -38,6 +38,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 29 | #106 (bug) | build menu cuts off its last row | Prüf | [x] |
 | 30 | #107 (bug) | research detail: square corners above the button | Prüf | [x] |
 | 31 | #108 | offline play: game server inside the app | Schreib | [ ] |
+| 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
 
 ## Notes per task
 
