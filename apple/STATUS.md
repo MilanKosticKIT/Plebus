@@ -42,7 +42,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [~] |
 | 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
 | 35 | (new) | settings menu (main + pause menu) with interface size | Schreib | [ ] |
-| 36 | (new) | keyboard shortcuts get lost (macOS error sound) | Schreib | [ ] |
+| 36 | (new) | keyboard shortcuts get lost (macOS error sound) | Schreib | [~] |
 | 37 | (new) | right click stops placing | Schreib | [~] |
 
 ## Notes per task
@@ -530,7 +530,24 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   `UIContextMenuInteraction` that returns no menu (`RightClickCatcher`), because the
   secondary-button tap apparently never fired there. iPad keeps the tap. Not compiled.
 
+### 36 keyboard shortcuts get lost (Schreib, 2026-12-17, Milan)
+- [x] Cause: keys reached the core only through SwiftUI focus (`.focusable()` + `.onKeyPress`);
+  after a click on the map, a button or a closed sheet nothing had the focus and Catalyst beeped.
+- [x] Key rules moved to PlebusKit `GameKeyNames` (browser names; Command/Control/Option keep
+  the key for the system), 2 Linux tests; `GameKeysModifier` uses it.
+- [~] `Input/PlebusApplication.swift`: `UIApplication` subclass, `NSPrincipalClass` in
+  `project.yml` (run `xcodegen`). `sendEvent` takes game keys before the focus: only while a
+  game is on screen and no `UITextField`/`UITextView` is first responder; taken presses (and
+  their release) are not passed on, so no beep. The SwiftUI modifier stays as fallback. Not
+  compiled. Unsure API: whether SwiftUI's app lifecycle honours `NSPrincipalClass` — if not,
+  `PlebusApplication.sendEvent` is never called (breakpoint) and the old focus path still works.
+
 ## Not verified / needs the Mac
+- 36 keys (Mac, and iPad with keyboard): in a game click the map, then a panel button, open and
+  close research (R, R), click the build bar, then press 1, 1, R, Esc, Space, U, P: every key
+  works, **no macOS error sound**. Pause menu save name: typing "rpm 1" types it, nothing else
+  happens. ⌘S, ⌘N, ⌘Q still work. Main menu: Space/Return still press focused buttons.
+  Breakpoint in `PlebusApplication.sendEvent` must hit (else `NSPrincipalClass` is ignored).
 - 37 right click (Mac): 1, 1 → woodcutter ghost follows the mouse → right click on the map →
   ghost gone, nothing built, no context menu appears. Select a building → right click →
   deselected. iPad with a mouse: the same. If the Mac still does nothing, the context-menu

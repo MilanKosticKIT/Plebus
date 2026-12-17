@@ -110,6 +110,12 @@ final class AppModel {
             let version = (info?["PlebusVersionLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? info?["CFBundleShortVersionString"] as? String ?? "0"
             driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000, keyboard: KeyboardWatcher.shared.present, storeGame: AppModel.launchArgument("-plebus.game"))
             KeyboardWatcher.shared.onChange = { [weak self] present in self?.keyboard(present: present) }
+            // Game keys whatever has the focus (Auftrag 36); only while a game is on screen.
+            PlebusApplication.keyHandler = { [weak self] name in
+                guard let self, self.view?.screen == .game else { return false }
+                self.key(name)
+                return true
+            }
             // #102: no network → no tries, back → at once; memory warning → drop cached art.
             // The app's own server needs no network.
             if server.isOnline { connection.setReachable(SystemWatcher.shared.reachable) }

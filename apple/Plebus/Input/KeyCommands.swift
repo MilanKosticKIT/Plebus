@@ -1,8 +1,11 @@
+import PlebusKit
 import SwiftUI
 
 /// Hardware keys into the core (#98): the browser's game keys (main.ts keydown handler). The core
 /// decides what a key does; Swift only names it like `KeyboardEvent.key`. A focused text field
 /// takes its keys itself, so the core never sees typing (the browser's INPUT rule).
+/// This SwiftUI way works only while the view has the focus; `PlebusApplication` takes the keys
+/// first whatever has the focus (Auftrag 36), this stays as the fallback.
 struct GameKeysModifier: ViewModifier {
     let model: AppModel
     @FocusState private var focused: Bool
@@ -22,24 +25,17 @@ struct GameKeysModifier: ViewModifier {
 }
 
 enum GameKeys {
-    /// The letters and signs the browser's handler knows (lower and upper case letters).
-    static let characters: Set<String> = [
-        "r", "R", "m", "M", "s", "S", "i", "I", "e", "E", "b", "B", "u", "U", "p", "P",
-        "h", "H", "n", "N", "+", "=", "-", " ",
-        "1", "2", "3", "4", "5", "6", "7", "8", "9",
-    ]
-
-    /// The browser's key name of a press, or nil when the browser ignores the key (then the
-    /// system may use it). Command shortcuts always stay the system's.
+    /// The browser's key name of a press (rules in PlebusKit's `GameKeyNames`).
     static func name(_ press: KeyPress) -> String? {
-        if press.modifiers.contains(.command) { return nil }
-        if press.key == .escape { return "Escape" }
-        // Forward delete is the browser's `Delete`; Mac laptops have only backspace, so it
-        // demolishes too (deviation, noted in STATUS.md).
-        if press.key == .deleteForward || press.key == .delete { return "Delete" }
-        if press.key == .space { return " " }
-        let text = press.characters
-        return characters.contains(text) ? text : nil
+        let special: GameKeyNames.Special
+        switch press.key {
+        case .escape: special = .escape
+        case .deleteForward: special = .deleteForward
+        case .delete: special = .backspace
+        case .space: special = .space
+        default: special = .other
+        }
+        return GameKeyNames.name(characters: press.characters, special: special, command: press.modifiers.contains(.command), control: press.modifiers.contains(.control), option: press.modifiers.contains(.option))
     }
 }
 

@@ -49,6 +49,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CADisableMinimumFrameDurationOnPhone: true   # 120 Hz ProMotion for the map (task 06)
         UIApplicationSupportsIndirectInputEvents: true   # mouse/trackpad as pointer (#98)
+        NSPrincipalClass: PlebusApplication   # takes the game keys before the focus (Auftrag 36)
         UIStatusBarHidden: false
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
