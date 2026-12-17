@@ -85,6 +85,8 @@ final class AppModel {
                 RichText.showKeys = view.keyboard
                 self?.announceToasts(view.toasts)
                 self?.view = view
+                // The ambient track (#37): on while the sound is on and the app is active.
+                AmbientPlayer.shared.update(soundOn: view.sound, active: self?.active ?? false)
             }
             driver.onScene = { [weak self] in self?.scene = $0 }
             driver.onTerrain = { [weak self] in self?.terrain = $0 }
@@ -248,6 +250,7 @@ final class AppModel {
         driver?.setActive(active)
         // Offline games stand still in the background and are saved (#108).
         localHost?.setActive(active)
+        AmbientPlayer.shared.update(soundOn: view?.sound ?? false, active: active)
         if active {
             startTimer()
             driver?.refresh()

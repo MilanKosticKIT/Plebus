@@ -4482,6 +4482,7 @@ var PlebusCoreBundle = (function(exports) {
 			controls: c.keyboard ? KEY_CONTROLS : TOUCH_CONTROLS,
 			encyclopedia: makeButton("menu.help", "Encyclopedia", true, "action"),
 			nerd: makeButton("menu.nerd", `Nerd mode: ${c.nerdOn ? "on" : "off"}`, true, "action"),
+			sound: makeButton("menu.sound", `Sound: ${c.sound ? "on" : "off"}`, true, "action"),
 			fps: {
 				key: "fps",
 				label: "Frame rate",
@@ -4582,6 +4583,7 @@ var PlebusCoreBundle = (function(exports) {
 			offlinePlay: canOfferOffline(c, now) ? makeButton("offline.play", "Play offline", true, "action") : null,
 			fps: c.fps,
 			renderer: c.nerdOn && c.renderer === "3d" ? "3d" : "2d",
+			sound: c.sound,
 			keyboard: c.keyboard,
 			commands: commands(c),
 			toasts: c.toasts.filter((t) => t.until > now),
@@ -5475,6 +5477,8 @@ var PlebusCoreBundle = (function(exports) {
 		known;
 		current;
 		nerdOn;
+		/** Sound on (#37, client/src/sound.ts): off by default, remembered. */
+		sound;
 		version;
 		manualBase;
 		seedCounter;
@@ -5495,6 +5499,7 @@ var PlebusCoreBundle = (function(exports) {
 			this.known = init.known ?? [];
 			this.current = init.current ?? null;
 			this.nerdOn = init.nerd ?? false;
+			this.sound = init.sound === true;
 			this.buildBarOpen = init.buildBarOpen ?? true;
 			this.keyboard = init.keyboard ?? false;
 			this.fps = FPS_OPTIONS.includes(init.fps) ? init.fps : 60;
@@ -6556,6 +6561,13 @@ var PlebusCoreBundle = (function(exports) {
 						name: this.saveName
 					});
 				case "menu.nerd": return this.setNerd(!this.nerdOn);
+				case "menu.sound":
+					this.sound = !this.sound;
+					this.store({
+						set: "sound",
+						value: this.sound
+					});
+					return this.changed();
 				case "menu.renderer": {
 					const renderer = arg === "3d" ? "3d" : "2d";
 					if (renderer === this.renderer) return;

@@ -219,6 +219,7 @@ function pauseMenu(c: ClientCore): PauseMenuView {
     controls: c.keyboard ? KEY_CONTROLS : TOUCH_CONTROLS,
     encyclopedia: makeButton('menu.help', 'Encyclopedia', true, 'action'),
     nerd: makeButton('menu.nerd', `Nerd mode: ${c.nerdOn ? 'on' : 'off'}`, true, 'action'),
+    sound: makeButton('menu.sound', `Sound: ${c.sound ? 'on' : 'off'}`, true, 'action'),
     fps: {
       key: 'fps',
       label: 'Frame rate',
@@ -325,6 +326,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     offlinePlay: canOfferOffline(c, now) ? makeButton('offline.play', 'Play offline', true, 'action') : null,
     fps: c.fps,
     renderer: c.nerdOn && c.renderer === '3d' ? '3d' : '2d',
+    sound: c.sound,
     keyboard: c.keyboard,
     commands: commands(c),
     toasts: c.toasts.filter((t) => t.until > now),

@@ -23,6 +23,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let fps: Int
     /// The map renderer to show (#99): "3d" only in nerd mode with the prototype chosen.
     public let renderer: String
+    /// The ambient track plays (#37); Swift also stops it in the background.
+    public let sound: Bool
     /// A hardware keyboard is there: show `{key}` parts (the browser's key hints).
     public let keyboard: Bool
     /// The Mac menu bar (#95).

@@ -25,6 +25,7 @@ the corners itself), no transparency.
 | `trophy.png` | 256 × 256, transparent | golden trophy cup with two handles on a dark-gold base | victory sheet (`VictorySheet.swift`) | the browser's SVG trophy drawn in a SwiftUI `Canvas` | missing |
 | `goods-basics.webp` | see [goods](goods.md) | wood, stone, fish, bread, money | text icons | the browser's vector SVGs as asset-catalog images (`good-*.imageset`) | missing (same row as in goods.md) |
 | `offline-manual.png` (optional) | 256 × 256, transparent | a closed book with a small crossed-out wifi wave on its cover | encyclopedia sheet when the page cannot load (#108, `EncyclopediaSheet.swift`) | SF Symbol `wifi.slash` in `ContentUnavailableView` | planned |
+| (none, SF Symbols) | — | speaker on/off next to "Sound: on/off" | pause menu (#37, `PauseMenuSheet.swift`) | SF Symbols `speaker.wave.2` / `speaker.slash` | exists (symbol is the final look) |
 
 Controls drawn as SF Symbols (no painting wanted): zoom `plus`/`minus`/`scope`, statistics
 `chart.bar.fill`, news `bell.fill` (the browser's 🔔, red capsule for the count), menu `line.3.horizontal`, stop placing `xmark`, pause/play, build bar

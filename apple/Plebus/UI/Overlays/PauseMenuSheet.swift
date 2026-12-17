@@ -54,6 +54,8 @@ struct PauseMenuSheet: View {
                 Section {
                     menuButton(menu.encyclopedia, systemImage: "book")
                     menuButton(menu.nerd, systemImage: "gauge.with.dots.needle.33percent")
+                    // ART-FALLBACK: SF Symbols speaker (art/areas/apple-app.md); text from the core (#37).
+                    menuButton(menu.sound, systemImage: model.view?.sound == true ? "speaker.wave.2" : "speaker.slash")
                 }
 
                 // App only: the map's frame rate (120 Hz uses the most battery).

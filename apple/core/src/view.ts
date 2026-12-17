@@ -67,6 +67,8 @@ export interface AppView {
   fps: number;
   /** The map renderer to show (#99): '3d' only while nerd mode is on and 3D was chosen. */
   renderer: Renderer;
+  /** The ambient track plays (#37): sound on. Swift also stops it in the background. */
+  sound: boolean;
   /** A hardware keyboard is there: Swift shows `{key}` parts (the browser's key hints). */
   keyboard: boolean;
   /** The Mac menu bar (#95): the same buttons the screens have, enabled where they work. */
@@ -330,6 +332,8 @@ export interface PauseMenuView {
   controls: { term: string; text: string }[];
   encyclopedia: Button;
   nerd: Button;
+  /** "Sound: on" / "Sound: off", after nerd mode like index.html #menu-sound (#37). */
+  sound: Button;
   /** The map's frame rate (app only): "Frame rate" and the options 30, 60, 120. */
   fps: SegmentGroup;
   /** Nerd mode only (#99): the map renderer, "2D" or "3D (prototype)"; null otherwise. */
@@ -653,7 +657,9 @@ export type StoreOp =
   | { set: 'nerd'; value: boolean }
   | { set: 'fps'; value: number }
   | { set: 'renderer'; value: Renderer }
-  | { set: 'buildBarOpen'; value: boolean };
+  | { set: 'buildBarOpen'; value: boolean }
+  /** The browser's `plebus.sound` (#37). */
+  | { set: 'sound'; value: boolean };
 
 export interface KnownSession {
   token: string;
@@ -699,6 +705,8 @@ export interface InitData {
   renderer?: string;
   /** A hardware keyboard is connected (iPad with keyboard, Mac); missing = none. */
   keyboard?: boolean;
+  /** The saved sound switch (#37); missing = off, like the browser. */
+  sound?: boolean;
   buildBarOpen: boolean;
   /** E.g. "https://plebus.milan-kostic.ch/manual/". */
   manualBase: string;

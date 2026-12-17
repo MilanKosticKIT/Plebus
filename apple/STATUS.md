@@ -39,7 +39,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 30 | #107 (bug) | research detail: square corners above the button | Prüf | [x] |
 | 31 | #108 | offline play: game server inside the app | Schreib | [~] |
 | 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
-| 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [ ] |
+| 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [~] |
 | 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
 
 ## Notes per task
@@ -505,7 +505,27 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   state ignored offline), main menu row, banner button, encyclopedia failure overlay. **Not
   compiled** (no Xcode here).
 
+### 33 sound (Schreib, 2026-12-17, #37)
+- [x] Ported from `origin/develop` (9e11072, `client/src/sound.ts`) **before** develop reached
+  `app/iphone` (Milan: the other sessions are paused). Not merged: the Schreib-Session only
+  merges `app/iphone`. Until the NUC session merges develop, the MP3
+  `client/src/assets/audio/ambient-where-sunlight-meets-the-sea.mp3` is not in this branch:
+  the app logs "ambient track missing" and stays silent, nothing else breaks.
+- [x] Core: pause menu "Sound: on"/"Sound: off" right after nerd mode (`menu.sound`), store op
+  `{set:'sound'}`, `InitData.sound` (default off), `AppView.sound`. 3 tests, fixtures.
+- [x] PlebusKit: `StoreOp.sound`, `SessionStore.sound` (`plebus.sound`), `InitData.sound`.
+  Also fixed: `InitData.encode` did not write `local` (#108), so the core never knew it was
+  on the own server; now encoded and tested in the JSON.
+- [~] App: `Audio/AmbientPlayer.swift` (`AVAudioPlayer`, loops, fade 0 ↔ 0.35 over 1.5 s with
+  `setVolume(_:fadeDuration:)`, pause after the fade, `.ambient` session), driven from
+  `AppModel` (view's `sound` + scene phase), speaker symbol in the pause menu. Not compiled.
+
 ## Not verified / needs the Mac
+- 33 sound (#37), after develop is merged (the MP3 must be in `client/src/assets/audio/`):
+  - Menu → "Sound: off" → tap → "Sound: on", music fades in; tap again → fades out.
+  - iPhone silent switch on → silent; a podcast in another app keeps playing alongside.
+  - Background → stops; foreground → plays on. Restart → still on (remembered).
+  - Compiles: `AmbientPlayer` (`@MainActor`, `AVAudioSession.setCategory(.ambient)`).
 - 31 offline play (#108), iPhone in airplane mode (or the Mac's Wi-Fi off for the simulator):
   - Compiles: `JSLocalServer.swift` (new file in `Bridge/`, picked up by `project.yml`),
     `EncyclopediaSheet` navigation delegate (`MainActor.assumeIsolated` in the coordinator),

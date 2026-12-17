@@ -153,6 +153,8 @@ export class ClientCore {
   known: KnownSession[];
   current: { token: string; gameId: string | null } | null;
   nerdOn: boolean;
+  /** Sound on (#37, client/src/sound.ts): off by default, remembered. */
+  sound: boolean;
   readonly version: string;
   readonly manualBase: string;
   private seedCounter: number;
@@ -174,6 +176,7 @@ export class ClientCore {
     this.known = init.known ?? [];
     this.current = init.current ?? null;
     this.nerdOn = init.nerd ?? false;
+    this.sound = init.sound === true;
     this.buildBarOpen = init.buildBarOpen ?? true;
     this.keyboard = init.keyboard ?? false;
     this.fps = FPS_OPTIONS.includes(init.fps as Fps) ? (init.fps as Fps) : DEFAULT_FPS;
@@ -1219,6 +1222,10 @@ export class ClientCore {
         return this.send({ t: 'saveGame', name: this.saveName });
       case 'menu.nerd':
         return this.setNerd(!this.nerdOn);
+      case 'menu.sound':
+        this.sound = !this.sound;
+        this.store({ set: 'sound', value: this.sound });
+        return this.changed();
       case 'menu.renderer': {
         const renderer = arg === '3d' ? '3d' : '2d';
         if (renderer === this.renderer) return;

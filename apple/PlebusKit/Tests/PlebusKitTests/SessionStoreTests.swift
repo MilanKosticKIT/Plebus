@@ -68,6 +68,7 @@ final class SessionStoreTests: XCTestCase {
         s.apply(.known([]))
         s.apply(.current(CurrentSession(token: "local", gameId: "l1")))
         XCTAssertTrue(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0).local)
+        XCTAssertEqual(JSONValue.parse(CoreJSON.encode(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)))["local"], .bool(true), "the core must get it")
         XCTAssertEqual(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0).manualBase, "https://plebus.milan-kostic.ch/manual/")
         XCTAssertEqual(s.onlineServer, .dev, "Play online goes back to the last online server")
         s.server = s.onlineServer
@@ -77,5 +78,15 @@ final class SessionStoreTests: XCTestCase {
         s.server = .offline
         XCTAssertEqual(s.current, CurrentSession(token: "local", gameId: "l1"))
         XCTAssertEqual(SessionStore(MemoryStore()).onlineServer, .prod)
+    }
+
+    func testSoundIsStoredAndSentInInit() throws {
+        let memory = MemoryStore()
+        let s = SessionStore(memory)
+        XCTAssertFalse(s.sound)
+        XCTAssertEqual(JSONValue.parse(CoreJSON.encode(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)))["sound"], .bool(false))
+        s.apply(try CoreJSON.decode(StoreOp.self, "{\"set\":\"sound\",\"value\":true}"))
+        XCTAssertTrue(SessionStore(memory).sound)
+        XCTAssertEqual(JSONValue.parse(CoreJSON.encode(s.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)))["sound"], .bool(true))
     }
 }

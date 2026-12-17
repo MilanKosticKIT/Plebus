@@ -40,6 +40,8 @@ public enum StoreOp: Codable, Equatable, Sendable {
     case fps(Int)
     case renderer(String)
     case buildBarOpen(Bool)
+    /// Sound on (#37).
+    case sound(Bool)
     case unknown(String)
 
     private enum Keys: String, CodingKey { case set, value }
@@ -54,6 +56,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case "fps": self = .fps(try c.decode(Int.self, forKey: .value))
         case "renderer": self = .renderer(try c.decode(String.self, forKey: .value))
         case "buildBarOpen": self = .buildBarOpen(try c.decode(Bool.self, forKey: .value))
+        case "sound": self = .sound(try c.decode(Bool.self, forKey: .value))
         default: self = .unknown(set)
         }
     }
@@ -67,6 +70,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case .fps(let v): try c.encode("fps", forKey: .set); try c.encode(v, forKey: .value)
         case .renderer(let v): try c.encode("renderer", forKey: .set); try c.encode(v, forKey: .value)
         case .buildBarOpen(let v): try c.encode("buildBarOpen", forKey: .set); try c.encode(v, forKey: .value)
+        case .sound(let v): try c.encode("sound", forKey: .set); try c.encode(v, forKey: .value)
         case .unknown(let s): try c.encode(s, forKey: .set)
         }
     }
@@ -147,8 +151,10 @@ public struct InitData: Codable, Equatable, Sendable {
     public var openGame: String?
     /// Playing on the app's own server (#108).
     public var local: Bool
+    /// The saved sound switch (#37).
+    public var sound: Bool
 
-    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, renderer: String? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double, local: Bool = false) {
+    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, renderer: String? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double, local: Bool = false, sound: Bool = false) {
         self.version = version
         self.known = known
         self.current = current
@@ -162,6 +168,7 @@ public struct InitData: Codable, Equatable, Sendable {
         self.epochMs = epochMs
         self.nowMs = nowMs
         self.local = local
+        self.sound = sound
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -179,5 +186,7 @@ public struct InitData: Codable, Equatable, Sendable {
         try c.encode(epochMs, forKey: .epochMs)
         try c.encode(nowMs, forKey: .nowMs)
         try c.encodeIfPresent(openGame, forKey: .openGame)
+        try c.encode(local, forKey: .local)
+        try c.encode(sound, forKey: .sound)
     }
 }
