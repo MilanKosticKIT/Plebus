@@ -14,6 +14,8 @@ final class AppModel {
     var terrain: TerrainView?
     var art: ArtCatalog?
     var coreError: String?
+    /// False while a new map paints its coast; the map stays covered until then (Auftrag 38).
+    var mapReady = true
     /// The last camera command of the core; the map acts on a new `seq`.
     var camera: CameraCommand?
     /// The server this app talks to (hidden switch: long press on the version text); `offline`

@@ -61,6 +61,7 @@ Prüf-Session baut sie danach auf dem Mac. Damit das gut geht:
    | 35 | (neu) | Einstellungen im Hauptmenü und Pausenmenü, mit Grösse der Oberfläche |
    | 36 | (neu) | Tastenkürzel gehen verloren (Fehlerton am Mac) |
    | 37 | (neu) | Rechtsklick beendet den Baumodus |
+   | 38 | (neu) | Neue Karte erst zeigen, wenn die Küste fertig ist, dann einblenden |
 
 4. Je Auftrag: alles, was Logik ist, in den Kern (`apple/core`) mit Tests; Swift so einfach wie
    möglich. In `apple/STATUS.md` den Auftrag auf `[~]` setzen (geschrieben, nicht kompiliert)

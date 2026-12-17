@@ -44,6 +44,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 35 | (new) | settings menu (main + pause menu) with interface size | Schreib | [~] |
 | 36 | (new) | keyboard shortcuts get lost (macOS error sound) | Schreib | [~] |
 | 37 | (new) | right click stops placing | Schreib | [~] |
+| 38 | (new) | new map covered until the coast is painted, then faded in | Schreib | [~] |
 
 ## Notes per task
 
@@ -558,7 +559,17 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   sheets, the inspector, toasts and the offline banner; ⌘, in the app menu; UI test step 9 now
   goes through the settings. Not compiled.
 
+### 38 map fade-in (Schreib, 2026-12-17, Milan)
+- [x] PlebusKit `ReadyGate` (count jobs per round, open once, 4 s timeout), 3 tests.
+- [~] `TerrainBuilder` reports the shore chunks to the gate (each after its sprites are in),
+  `MapScene` drives `AppModel.mapReady`, `MapView` covers the map (app background + spinner,
+  `map.loading`) and fades it out. UI test waits for the cover to go. Not compiled.
+
 ## Not verified / needs the Mac
+- 38 map fade-in: start a game on a Large/Huge map on the Mac: dark map area with a spinner
+  (HUD visible), then the complete map fades in, no beach drawn chunk by chunk. Same after
+  loading a save. Nerd ⏱ `map.shore` shows how long the coast takes; if the cover stays ~4 s
+  every time, the gate is not told (check `shoreGate` in `TerrainBuilder.addShore`).
 - 35 settings (Mac on a 4K screen, iPad, iPhone):
   - Main menu → Settings → sheet with Interface size, Frame rate, Sound, Nerd mode → Done → main
     menu. In a game: pause menu → Settings → Done → back in the pause menu. ⌘, opens it too.

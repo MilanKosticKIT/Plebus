@@ -53,6 +53,8 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
     private let ghostLayer = MapScene.layer(LayerZ.ghost)
 
     private lazy var terrainBuilder = TerrainBuilder(groundLayer: groundLayer, ridgeLayer: ridgeLayer, featureLayer: featureLayer)
+    /// The map stays covered until its shore is painted, at most 4 s (Auftrag 38).
+    private let shoreGate = ReadyGate(timeout: 4)
     private lazy var buildingNodes = BuildingNodes(layer: buildingLayer)
     private lazy var forestNodes = ForestNodes(layer: forestLayer)
     private lazy var oreNodes = OreNodes(layer: oreLayer)
@@ -167,7 +169,14 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         overlays.clear()
         ghost.apply(nil)
         shownVersions = nil
-        guard let terrain else { return }
+        guard let terrain else {
+            model.mapReady = true
+            return
+        }
+        // Covered while the coast is painted in the background, then faded in (Auftrag 38).
+        model.mapReady = false
+        shoreGate.onReady = { [weak self] in self?.model.mapReady = true }
+        terrainBuilder.shoreGate = shoreGate
         Measure.run("map.terrain") { terrainBuilder.build(terrain) }
         overlays.buildGrid(width: terrain.width, height: terrain.height)
         cam.reset(mapWidth: terrain.width, mapHeight: terrain.height)

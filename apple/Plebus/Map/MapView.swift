@@ -14,6 +14,20 @@ struct MapView: View {
     var body: some View {
         MapSpriteView(model: model, label: label, fps: fps, paused: !model.active)
             .ignoresSafeArea()
+            // A new map is covered until its coast is painted (otherwise sea and beach pop in
+            // over the meadow chunk by chunk), then fades in (Auftrag 38).
+            .overlay {
+                if !model.mapReady {
+                    ZStack {
+                        Color.plebusBg
+                        ProgressView().tint(.plebusMuted)
+                    }
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                    .accessibilityIdentifier("map.loading")
+                }
+            }
+            .animation(.easeOut(duration: 0.45), value: model.mapReady)
     }
 }
 

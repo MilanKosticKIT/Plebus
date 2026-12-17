@@ -75,6 +75,9 @@ final class TerrainBuilder {
     private(set) var tiles: [UInt8] = []
     /// Bumps per map; background shore painting for an older map is dropped.
     private var generation = 0
+    /// Told how many shore chunks a new map waits for and when each is on the map, so the map
+    /// can stay covered until the coast is complete (Auftrag 38).
+    var shoreGate: ReadyGate?
 
     init(groundLayer: SKNode, ridgeLayer: SKNode, featureLayer: SKNode) {
         self.groundLayer = groundLayer
@@ -160,11 +163,12 @@ final class TerrainBuilder {
             }
             cy += mapChunk
         }
-        if let painter { paintShore(painter, jobs) }
+        let round = shoreGate?.start(jobs: painter == nil ? 0 : jobs.count) ?? 0
+        if let painter { paintShore(painter, jobs, round: round) }
     }
 
     /// Paints the shore bitmaps in the background and adds them chunk by chunk.
-    private func paintShore(_ painter: ShorePainter, _ jobs: [(chunk: Int, squares: [ShoreSquare])]) {
+    private func paintShore(_ painter: ShorePainter, _ jobs: [(chunk: Int, squares: [ShoreSquare])], round: Int) {
         let token = generation
         for job in jobs {
             let chunkIndex = job.chunk
@@ -180,13 +184,15 @@ final class TerrainBuilder {
                 Log.signposter.endInterval("part", state)
                 let ms = (CACurrentMediaTime() - start) * 1000
                 let result = painted
-                await self?.addShore(result, chunk: chunkIndex, token: token, ms: ms)
+                await self?.addShore(result, chunk: chunkIndex, token: token, ms: ms, round: round)
             }
         }
     }
 
-    private func addShore(_ painted: [PaintedShore], chunk index: Int, token: Int, ms: Double) {
+    private func addShore(_ painted: [PaintedShore], chunk index: Int, token: Int, ms: Double, round: Int) {
         Measure.record("map.shore", ms: ms)
+        // After this chunk's sprites are in (defer), the gate may uncover the map.
+        defer { shoreGate?.done(round: round) }
         guard token == generation, index < chunks.count else { return }
         let ground = chunks[index].ground
         for item in painted {

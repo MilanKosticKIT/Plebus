@@ -90,6 +90,8 @@ final class LaunchTests: XCTestCase {
 
         // 4. The main base is suggested; Build places it.
         XCTAssertTrue(element("buildbar").waitForExistence(timeout: 15))
+        // The map is uncovered once its coast is painted (Auftrag 38).
+        XCTAssertTrue(element("map.loading").waitForNonExistence(timeout: 8))
         let confirmText = element("confirm.text")
         XCTAssertTrue(confirmText.waitForExistence(timeout: 8))
         XCTAssertTrue(confirmText.label.contains("Main base"), confirmText.label)
