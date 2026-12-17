@@ -1,0 +1,4 @@
+Die erste Version von Plebus für iPhone, iPad und Mac, mit allem aus dem Browserspiel 2.0:
+- Das Dorf nebenan: sein Händler, Ansehen, Aufträge und ein Gratis-Ausbau durch den Baumeister.
+- Nachrichtenzentrum: Warnungen, Händler, Meilensteine und Aufträge an einem Ort, jeweils mit Hinweis.
+- Ein Computer-Gegner (leicht, mittel, schwer), gegen den du antrittst.

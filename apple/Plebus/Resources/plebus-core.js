@@ -5457,6 +5457,8 @@ var PlebusCoreBundle = (function(exports) {
 		out = ClientCore.emptyOutput();
 		/** Bumps when the map (terrain) changed. */
 		terrainKey = "";
+		/** InitData.openGame, until it was opened (#101). */
+		autoOpen;
 		constructor(init) {
 			this.version = init.version;
 			this.manualBase = init.manualBase;
@@ -5469,6 +5471,7 @@ var PlebusCoreBundle = (function(exports) {
 			this.seedCounter = init.randomSeed ?? 0;
 			this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
 			this.wantGame = this.current !== null;
+			this.autoOpen = init.openGame;
 			this.newSettings = {
 				seed: this.randomSeed(),
 				...DEFAULT_SETTINGS
@@ -6034,6 +6037,11 @@ var PlebusCoreBundle = (function(exports) {
 				case "games":
 					this.games = msg.games;
 					if (this.screen === "main") this.changed();
+					if (this.autoOpen !== void 0 && this.screen === "main" && this.games.some((g) => g.id === this.autoOpen)) {
+						const id = this.autoOpen;
+						this.autoOpen = void 0;
+						this.openGame(id);
+					}
 					break;
 				case "saves":
 					this.saves = msg.saves;

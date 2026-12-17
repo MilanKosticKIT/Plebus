@@ -30,7 +30,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 21 | #98 | keyboard, mouse, hover | Schreib | [~] |
 | 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
 | 23 | #100 | accessibility | Schreib | [~] |
-| 24 | #101 | App Store, TestFlight texts | Schreib | [ ] |
+| 24 | #101 | App Store, TestFlight texts | Schreib | [~] |
 | 25 | #102 | robustness | Schreib | [~] |
 | 26 | #103 | measuring tools | Schreib | [~] |
 | 27 | #104 | more core tests | Schreib | [x] |
@@ -274,6 +274,23 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Hit targets: top-bar circles (34 pt) and speed segments (28 pt) get a 44 pt content shape
   without changing the layout.
 
+### 24 App Store and TestFlight (Schreib, 2026-12-17)
+- `apple/store/`: `metadata/en-US` and `metadata/de-CH` (fastlane deliver layout: name,
+  subtitle ≤ 30, description, keywords ≤ 100, promotional text, release notes from the 2.0
+  changelog fragments, support and privacy URL), `privacy.md` (App Privacy answers),
+  `privacy-policy.md`, `review-notes.txt`, `age-rating.md` (4+), `screenshots.md` (7 shots,
+  captions de/en, 6.9″ first, iPad later).
+- `PrivacyInfo.xcprivacy` now declares what `privacy.md` says: Gameplay Content and Other User
+  Content (the player name), not linked, no tracking, app functionality. Before it declared
+  nothing, which did not match: the name and the game actions do go to the server.
+- `apple/scripts/version.sh`: `MARKETING_VERSION` from package.json, `CURRENT_PROJECT_VERSION`
+  = `git rev-list --count HEAD`, written into `Config/Base.xcconfig` (BSD and GNU sed).
+  `ExportOptions.plist`: `manageAppVersionAndBuildNumber` now false so those numbers are the
+  uploaded ones. README TestFlight section updated.
+- Store screenshots: `apple/scripts/shots.sh --store <dev-game-id>` (Release build, status bar
+  9:41, launches with `-plebus.game <id>` → core `InitData.openGame` opens that game at once,
+  nerd mode off; one shot per return press into `ui-shots/store/`).
+
 ### 25 robustness (Schreib, 2026-12-17)
 - `GameConnection` (PlebusKit, tested with the fake clock):
   - `setReachable(Bool)`: no tries without a network, a try at once when it is back.
@@ -348,6 +365,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   old outline until the next change. Harmless in practice.
 
 ## Not verified / needs the Mac
+- 24: `apple/scripts/shots.sh --store <id>` with a running dev game (the game opens by itself,
+  no nerd panel, status bar 9:41); `apple/scripts/version.sh` on macOS (BSD sed) then an
+  archive shows the numbers in Organizer; App Store Connect accepts the privacy manifest.
 - 23 (Accessibility Inspector / VoiceOver in the simulator):
   - Main menu → new game or join → build a woodcutter with VoiceOver only: every button is
     read with words (market: "Buy 10 Wood"; bell: "News, 3 unread"; speed: "Speed 2 times");
@@ -447,4 +467,12 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   ("Server", "(current)": a developer tool, not part of the game).
 
 ## Questions for Milan
+- (#101) Where should the privacy policy live? `apple/store/privacy-policy.md` is written; the
+  store needs a URL (`privacy_url.txt` says https://plebus.milan-kostic.ch/privacy, which does
+  not exist yet — serving it needs a server/client change, not done).
+- (#101) Which server should App Review use: prod, or dev? And should a prepared demo game
+  always run there (also needed for the store screenshots: its id goes to `shots.sh --store`)?
+- (#101) Is the App Store name "Plebus" free? (Check when creating the app record.)
+- (#101) Version for the first upload: package.json says 1.8.1 while develop's changelog is at
+  "2.0.0 – unreleased"; `version.sh` takes package.json. Upload as 2.0.0 after the release?
 -

@@ -25,6 +25,8 @@ public final class GameDriver {
     static let crashWindowMs = 10_000.0
     /// What `start` got, to create the core again after repeated exceptions.
     private var startArgs: (version: String, randomSeed: Int, epochMs: Double, keyboard: Bool)?
+    /// Screenshot mode (#101): open this game at start, no nerd panel. Only for the first core.
+    private var storeGame: String?
     /// How often the core was created again (nerd mode, tests).
     public private(set) var reloads = 0
 
@@ -41,15 +43,23 @@ public final class GameDriver {
     }
 
     /// Creates the core with the stored sessions, shows the first view and connects.
-    public func start(version: String, randomSeed: Int, epochMs: Double, keyboard: Bool = false) {
+    /// `storeGame`: App Store screenshots (`-plebus.game <id>`): watch that game at once and
+    /// keep nerd mode off.
+    public func start(version: String, randomSeed: Int, epochMs: Double, keyboard: Bool = false, storeGame: String? = nil) {
         startArgs = (version, randomSeed, epochMs, keyboard)
+        self.storeGame = storeGame
         create()
         connection.connect()
     }
 
     private func create() {
         guard let args = startArgs else { return }
-        let data = sessions.initData(version: args.version, randomSeed: args.randomSeed, epochMs: args.epochMs, nowMs: clock(), keyboard: args.keyboard)
+        var data = sessions.initData(version: args.version, randomSeed: args.randomSeed, epochMs: args.epochMs, nowMs: clock(), keyboard: args.keyboard)
+        if let game = storeGame {
+            data.openGame = game
+            data.nerd = false
+            storeGame = nil
+        }
         do {
             try bridge.create(CoreJSON.encode(data))
             showView(try bridge.view(now: clock()))

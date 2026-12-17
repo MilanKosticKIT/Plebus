@@ -687,4 +687,9 @@ export interface InitData {
   /** Wall clock (ms since 1970) and `now` at the same moment, for the default save name. */
   epochMs: number;
   nowMs: number;
+  /**
+   * Open this game as soon as the list shows it, as if its button was tapped (App Store
+   * screenshots, `-plebus.game <id>`, #101). Only from the main menu, only once.
+   */
+  openGame?: string;
 }

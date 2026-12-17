@@ -1,0 +1,21 @@
+Plebus is a small economy builder that runs in real time on a shared map. Cut wood, quarry stone, catch fish and bake bread, house your people and turn raw goods into boards, paper, glass and more. Every building has a job, and every chain only works when the one before it delivers.
+
+PLAY TOGETHER
+Several people build on the same map at the same time, each in their own colour. Watch a running game, join it with a name, and pick up where you left off later. The first to reach the victory goal — a number of residents or a pile of gold — wins, and the game goes on.
+
+GROW STEP BY STEP
+- Houses grow when they are fed: fish and bread, and later more.
+- The library unlocks research: sawmills, mines and smithies, paper and glass, quays and caravan routes, replanting and deep mining.
+- Warehouses widen your land and your storage.
+- Forests regrow when you cut them with care; mines run dry when you don't plan ahead.
+
+TRADE AND THE VILLAGE
+A trader docks at your harbour or caravan post now and then. Set what to sell and what to keep. The village next door has its own trader with better prices for what it needs, asks you for help with quests, and once your reputation is full its master builder upgrades a building for free.
+
+ALONE, IF YOU LIKE
+Start a game with a computer opponent — easy, medium or hard — that plays by the same rules and races you to the goal.
+
+MADE FOR IPHONE
+Native controls with Liquid Glass, a map you pan and pinch, a long press for details, haptics, and support for keyboard and mouse on iPad and Mac.
+
+Plebus is the app of the browser game at plebus.milan-kostic.ch and plays on the same servers. It needs an internet connection. No ads, no purchases, no account: just a name.

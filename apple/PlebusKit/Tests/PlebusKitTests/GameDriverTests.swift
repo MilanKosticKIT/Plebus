@@ -196,4 +196,13 @@ final class GameDriverTests: XCTestCase {
         XCTAssertNil(bridge.sceneKnown.last!)
         XCTAssertTrue(scenes.last!.isComplete)
     }
+
+    // MARK: - #101
+
+    func testStoreModeOpensTheGameWithoutNerdMode() {
+        SessionStore(memory).apply(.nerd(true))
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0, storeGame: "g7")
+        XCTAssertTrue(bridge.calls[0].contains("\"openGame\":\"g7\""))
+        XCTAssertTrue(bridge.calls[0].contains("\"nerd\":false"))
+    }
 }

@@ -413,3 +413,18 @@ describe('news center (#22)', () => {
     expect(h.view().news).toBeNull();
   });
 });
+
+describe('App Store screenshots (#101)', () => {
+  it('InitData.openGame opens that game once the list shows it, once', () => {
+    const world = midGame();
+    const h = new Harness({ openGame: GAME_ID });
+    h.online();
+    h.msg({ t: 'games', games: [{ id: 'other', settings: world.settings, players: [], time: 0 }] });
+    expect(h.view().screen).toBe('main');
+    h.msg({ t: 'games', games: [{ id: GAME_ID, settings: world.settings, players: [], time: world.time }] });
+    expect(h.last.send).toContainEqual({ t: 'watch', id: GAME_ID });
+    h.tap('login.back');
+    h.msg({ t: 'games', games: [{ id: GAME_ID, settings: world.settings, players: [], time: world.time }] });
+    expect(h.last.send).not.toContainEqual({ t: 'watch', id: GAME_ID });
+  });
+});

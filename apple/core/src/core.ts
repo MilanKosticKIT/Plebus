@@ -158,6 +158,8 @@ export class ClientCore {
   private out: Output = ClientCore.emptyOutput();
   /** Bumps when the map (terrain) changed. */
   terrainKey = '';
+  /** InitData.openGame, until it was opened (#101). */
+  private autoOpen: string | undefined;
 
   constructor(init: InitData) {
     this.version = init.version;
@@ -171,6 +173,7 @@ export class ClientCore {
     this.seedCounter = init.randomSeed ?? 0;
     this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
     this.wantGame = this.current !== null;
+    this.autoOpen = init.openGame;
     this.newSettings = { seed: this.randomSeed(), ...DEFAULT_SETTINGS };
     this.scene = new SceneModel(this);
   }
@@ -717,6 +720,11 @@ export class ClientCore {
       case 'games':
         this.games = msg.games;
         if (this.screen === 'main') this.changed();
+        if (this.autoOpen !== undefined && this.screen === 'main' && this.games.some((g) => g.id === this.autoOpen)) {
+          const id = this.autoOpen;
+          this.autoOpen = undefined;
+          this.openGame(id);
+        }
         break;
       case 'saves':
         this.saves = msg.saves;

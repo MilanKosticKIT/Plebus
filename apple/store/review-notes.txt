@@ -1,0 +1,11 @@
+Plebus is a real-time multiplayer economy game; it needs an internet connection (WebSocket to plebus.milan-kostic.ch).
+
+No account or login is needed. To try it:
+1. Tap "New game", keep the defaults (or pick "Computer opponent: Easy" to have a rival), tap "Start game".
+2. Type any name, tap "Join the game". The game marks a good spot for your main base: tap it and confirm.
+3. In the build bar at the bottom, pick the Woodcutter, tap a spot near the forest, confirm.
+4. Tap a building to see its panel (upgrade, pause). The bell at the top shows news; the menu (three lines) pauses and saves.
+
+Running games of other players are listed in the main menu; you can watch them. Games with only a computer opponent stand still while no person plays.
+
+[QUESTION FOR MILAN: which server App Review should use (prod or dev), and whether a prepared demo game should always run — see apple/STATUS.md.]

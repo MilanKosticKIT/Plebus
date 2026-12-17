@@ -31,6 +31,13 @@ final class AppModel {
     /// The core's clock: milliseconds, monotonic (like `performance.now()`).
     static func now() -> Double { CACurrentMediaTime() * 1000 }
 
+    /// The value after a launch argument, e.g. `-plebus.game g3` (App Store screenshots, #101).
+    static func launchArgument(_ name: String) -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: name), index + 1 < args.count else { return nil }
+        return args[index + 1]
+    }
+
     /// Duration of the last core call, for nerd mode.
     var lastCoreCallMs: Double { bridge?.lastCallMs ?? 0 }
 
@@ -71,7 +78,7 @@ final class AppModel {
             art = catalog
             ArtStore.shared.catalog = catalog
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-            driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000, keyboard: KeyboardWatcher.shared.present)
+            driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000, keyboard: KeyboardWatcher.shared.present, storeGame: AppModel.launchArgument("-plebus.game"))
             KeyboardWatcher.shared.onChange = { [weak self] present in self?.keyboard(present: present) }
             // #102: no network → no tries, back → at once; memory warning → drop cached art.
             connection.setReachable(SystemWatcher.shared.reachable)

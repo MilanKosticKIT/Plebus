@@ -9,7 +9,8 @@
 	<key>signingStyle</key>
 	<string>automatic</string>
 	<!-- The team comes from Local.xcconfig (DEVELOPMENT_TEAM) through the archive. -->
+	<!-- Version and build number come from scripts/version.sh (#101); Xcode must not change them. -->
 	<key>manageAppVersionAndBuildNumber</key>
-	<true/>
+	<false/>
 </dict>
 </plist>

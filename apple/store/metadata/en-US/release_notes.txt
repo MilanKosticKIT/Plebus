@@ -1,0 +1,4 @@
+The first version of Plebus for iPhone, iPad and Mac, with everything of the browser game 2.0:
+- The village next door: its trader, reputation, quests and a free upgrade by its master builder.
+- News center: warnings, the trader, milestones and quests in one place, each with a toast.
+- A computer opponent (easy, medium, hard) to race against.

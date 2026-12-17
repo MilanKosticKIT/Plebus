@@ -130,6 +130,8 @@ public struct InitData: Codable, Equatable, Sendable {
     public var randomSeed: Int
     public var epochMs: Double
     public var nowMs: Double
+    /// Open this game as soon as the list shows it (App Store screenshots, #101).
+    public var openGame: String?
 
     public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
         self.version = version
@@ -158,5 +160,6 @@ public struct InitData: Codable, Equatable, Sendable {
         try c.encode(randomSeed, forKey: .randomSeed)
         try c.encode(epochMs, forKey: .epochMs)
         try c.encode(nowMs, forKey: .nowMs)
+        try c.encodeIfPresent(openGame, forKey: .openGame)
     }
 }
