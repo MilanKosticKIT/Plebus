@@ -3700,14 +3700,16 @@ var PlebusCoreBundle = (function(exports) {
 		const count = player ? unread(player) : 0;
 		return count === 0 ? null : count > 9 ? "9+" : String(count);
 	}
+	/** A kind from a newer server has no icon here: a plain newspaper instead of "undefined" (#104). */
+	var newsIcon = (kind) => NEWS_ICONS[kind] ? uiEmoji(NEWS_ICONS[kind]) : "📰";
 	/** news.ts toastNew: the text of a new message's toast. */
-	var newsToast = (n) => `${uiEmoji(NEWS_ICONS[n.kind])} ${n.text}`;
+	var newsToast = (n) => `${newsIcon(n.kind)} ${n.text}`;
 	function entry(n, now, unreadFrom) {
 		const lapses = n.expiresAt !== void 0 ? ` · lapses in ${Math.max(0, Math.ceil((n.expiresAt - now) / 6e4))} min` : "";
 		return {
 			id: n.id,
 			kind: n.kind,
-			icon: uiEmoji(NEWS_ICONS[n.kind]),
+			icon: newsIcon(n.kind),
 			text: n.text,
 			small: `${ago(now - n.time)}${lapses}`,
 			unread: n.id > unreadFrom,
@@ -6006,6 +6008,7 @@ var PlebusCoreBundle = (function(exports) {
 			}
 			this.demolishArmedUntil = 0;
 			if (action === "upgradeFree") {
+				if (this.me()?.masterBuilder !== "ready") return this.render();
 				this.send({
 					t: "upgrade",
 					id: b.id,

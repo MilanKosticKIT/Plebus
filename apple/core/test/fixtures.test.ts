@@ -6,8 +6,8 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { artCatalog } from '../src/art.ts';
-import type { TerrainView } from '../src/view.ts';
-import { GAME_ID, Harness, mapMessage, midGame, stateMessage, withHuman } from './helpers.ts';
+import type { SceneView, TerrainView } from '../src/view.ts';
+import { GAME_ID, Harness, mapMessage, midGame, playScene, stateMessage, withHuman } from './helpers.ts';
 
 const DIR = fileURLToPath(new URL('../../PlebusKit/Tests/PlebusKitTests/Fixtures/', import.meta.url));
 
@@ -130,6 +130,15 @@ describe('fixtures for PlebusKit', () => {
     write('output-store', h.tap('build.toggle'));
     h.online(false);
     write('appview-offline', h.view());
+
+    // Scene deltas (#104): 25 states with a warehouse among them, for SceneView.merged(over:).
+    // Kept small: buildings are sent whole every time (not merged), and of the wild plants and
+    // patch ground (hundreds of KB) the first three each are enough to tell versions apart.
+    const strip = (s: SceneView): SceneView => ({ ...s, buildings: [], wilds: s.wilds && s.wilds.slice(0, 3), ground: s.ground && s.ground.slice(0, 3) });
+    const steps = playScene(25);
+    expect(steps.some((s, i) => i > 0 && s.delta.territories !== null)).toBe(true);
+    writeFileSync(`${DIR}scenes-deltas.json`, `${JSON.stringify({ deltas: steps.map((s) => strip(s.delta)), expected: strip(steps.at(-1)!.full) })}\n`);
+    written.add('scenes-deltas.json');
 
     expect(written.size).toBeGreaterThanOrEqual(20);
   }, 60_000);

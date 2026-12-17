@@ -769,6 +769,8 @@ export class ClientCore {
     }
     this.demolishArmedUntil = 0;
     if (action === 'upgradeFree') {
+      // A stale button (the master builder was used meanwhile): the browser has no button then (#104).
+      if (this.me()?.masterBuilder !== 'ready') return this.render();
       this.send({ t: 'upgrade', id: b.id, free: true });
       this.haptic('light');
       return this.render();

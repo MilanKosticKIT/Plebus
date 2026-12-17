@@ -33,7 +33,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 24 | #101 | App Store, TestFlight texts | Schreib | [ ] |
 | 25 | #102 | robustness | Schreib | [ ] |
 | 26 | #103 | measuring tools | Schreib | [ ] |
-| 27 | #104 | more core tests | Schreib | [ ] |
+| 27 | #104 | more core tests | Schreib | [x] |
 
 ## Notes per task
 
@@ -251,6 +251,32 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   same list is the iPad's ⌘ shortcut overlay.
 - Not done: Mac UI tests (the iOS UI test target is iOS only; run the app by hand first),
   signing for the Mac (Milan's team in Local.xcconfig should cover it).
+
+### 27 more core tests (Schreib, 2026-12-17)
+- New `apple/core/test/more.test.ts`; news (#22), village market and Upgrade free were
+  already compared with the browser in `view.test.ts` / `flow.test.ts`.
+- **Scene deltas**: the bot plays 120 states (10 game minutes, a warehouse every 40, selection,
+  placing and cancel in between); after every state `scene(known)` merged over the last scene
+  equals a full `scene()`. The first 25 states are the fixture `scenes-deltas.json` (buildings
+  left out, wild plants and ground cut to three each, to stay at ~230 KB); PlebusKit replays it
+  with `SceneView.merged(over:)` (`FixtureTests.testSceneDeltasMerge`). Merging is correct.
+- **A newer server**: unknown message types, unknown fields in state/players/buildings, an
+  unknown toast kind: nothing throws, the view stays the same.
+- Quests (#25): Accept/No/Deliver send `questAccept`/`questDecline`/`questDeliver`, progress
+  12 / 30 = 0.4, emergency text and icon, Deliver off with an empty store.
+- Village (#24): its buildings have the village colour, no bar, no status; the tip
+  "House · village of Lindenau". Opponent (#19): game description, nerd section with the plan
+  ("thinking" without one).
+- **Found and fixed in the core**:
+  - A news kind the app does not know (newer server) gave `icon: undefined`; Swift's
+    `NewsEntry.icon` is a non-optional String, so the **whole AppView would not decode** and
+    the screen would freeze. Now 📰. (The browser would show "undefined"; not changed there.)
+  - "Upgrade free" from a stale button (master builder used meanwhile, before the next render)
+    still sent `upgrade` with `free: true`; now ignored unless the master builder is ready.
+- Found, ported as is (the browser does the same): the territory key includes `world.nextId`,
+  which the client never gets (always 0), so it only reacts to changed area sizes. A
+  demolished and a new warehouse covering exactly as many cells in one state would leave the
+  old outline until the next change. Harmless in practice.
 
 ## Not verified / needs the Mac
 - 19 (Mac, destination "My Mac (Mac Catalyst)": `xcodebuild -scheme Plebus -destination

@@ -6,6 +6,7 @@ import {
   TERRAIN_CODES,
   addPlayer,
   advance,
+  build,
   createWorld,
   type GameSettings,
   type ServerMessage,
@@ -13,7 +14,7 @@ import {
 } from '../../../shared/src/index.ts';
 import { ClientCore } from '../src/core.ts';
 import type { CoreEvent } from '../src/events.ts';
-import type { InitData, Output } from '../src/view.ts';
+import type { InitData, Output, SceneView } from '../src/view.ts';
 
 export const SETTINGS: GameSettings = { ...DEFAULT_SETTINGS, seed: 4242, mapType: 'coast', mapSize: 'small', start: 'much', peopleGoal: 500, goldGoal: 5000 };
 export const GAME_ID = 'g1';
@@ -111,4 +112,57 @@ export class Harness {
 export function withHuman(world: World): World {
   addPlayer(world, 'p2', 'Milan', '#3e8ef7');
   return world;
+}
+
+/** PlebusKit SceneView.merged(over:), the same rule in TypeScript. */
+export function mergedScene(delta: SceneView, old: SceneView | null): SceneView {
+  if (!old) return delta;
+  const out = { ...delta };
+  if (out.territories === null && delta.versions.territories === old.versions.territories) out.territories = old.territories;
+  if (out.forest === null && delta.versions.forest === old.versions.forest) {
+    out.forest = old.forest;
+    out.trees = old.trees;
+  }
+  if (out.ore === null && delta.versions.ore === old.versions.ore) out.ore = old.ore;
+  if (out.wilds === null && delta.versions.patches === old.versions.patches) {
+    out.wilds = old.wilds;
+    out.ground = old.ground;
+  }
+  return out;
+}
+
+/**
+ * The bot plays on for `steps` states of 5 s each, as the app sees them: after every state the
+ * delta Swift would fetch (scene(known) with the versions it has, as on the wire), that delta
+ * merged over the last scene, and the full scene to compare with. Deterministic.
+ */
+export function playScene(steps: number): { delta: SceneView; merged: SceneView; full: SceneView }[] {
+  const world = midGame(5);
+  const h = new Harness().playAs(world, 'bot');
+  const bot = createBot('bot');
+  const me = world.players.find((p) => p.id === 'bot')!;
+  const wc = world.buildings.find((b) => b.type === 'woodcutter')!;
+  const out: { delta: SceneView; merged: SceneView; full: SceneView }[] = [];
+  let have: SceneView | null = null;
+  for (let step = 0; step < steps; step++) {
+    botTurn(world, bot);
+    // The bot alone grows slowly here: a warehouse now and then so the territory grows too.
+    if (step % 40 === 20) {
+      me.stock.wood += 500;
+      me.stock.stone += 500;
+      me.stock.money += 5000;
+      search: for (let y = 0; y < world.height - 1; y++) for (let x = 0; x < world.width - 1; x++) if (build(world, 'bot', 'warehouse', x, y).ok) break search;
+    }
+    for (let i = 0; i < 5; i++) advance(world, 1_000);
+    h.now += 5_000;
+    h.msg(stateMessage(world, 'bot'));
+    // Now and then something on the map besides the state: a selection, placing, cancel.
+    if (step % 7 === 3) h.ev({ e: 'tapCell', x: wc.x, y: wc.y });
+    if (step % 11 === 5) h.tap('build.pick:woodcutter');
+    if (step % 13 === 8) h.ev({ e: 'cancel' });
+    const delta = JSON.parse(JSON.stringify(h.core.scene.view(have?.versions))) as SceneView;
+    have = mergedScene(delta, have);
+    out.push({ delta, merged: have, full: JSON.parse(JSON.stringify(h.core.scene.view())) as SceneView });
+  }
+  return out;
 }

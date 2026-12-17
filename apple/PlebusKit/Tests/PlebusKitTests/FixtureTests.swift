@@ -12,6 +12,7 @@ final class FixtureTests: XCTestCase {
                 switch name {
                 case let n where n.hasPrefix("appview-"): _ = try CoreJSON.decode(AppView.self, text)
                 case let n where n.hasPrefix("scene-"): _ = try CoreJSON.decode(SceneView.self, text)
+                case let n where n.hasPrefix("scenes-"): _ = try CoreJSON.decode(SceneSequence.self, text)
                 case let n where n.hasPrefix("terrain-"): _ = try CoreJSON.decode(TerrainView.self, text)
                 case let n where n.hasPrefix("art"): _ = try CoreJSON.decode(ArtCatalog.self, text)
                 case let n where n.hasPrefix("output-"): _ = try CoreJSON.decode(CoreOutput.self, text)
@@ -163,6 +164,18 @@ final class FixtureTests: XCTestCase {
         XCTAssertEqual(merged.placing, delta.placing)
     }
 
+    /// A played game's scene deltas (#104), merged one over the other as GameDriver does, end
+    /// up as the core's full scene.
+    func testSceneDeltasMerge() throws {
+        let sequence = try Fixture.decode(SceneSequence.self, "scenes-deltas")
+        XCTAssertGreaterThan(sequence.deltas.count, 10)
+        XCTAssertTrue(sequence.deltas.dropFirst().contains { $0.territories != nil }, "a territory change")
+        XCTAssertTrue(sequence.deltas.dropFirst().contains { $0.wilds == nil }, "deltas leave parts out")
+        var scene: SceneView?
+        for delta in sequence.deltas { scene = delta.merged(over: scene) }
+        XCTAssertEqual(scene, sequence.expected)
+    }
+
     func testTerrainArtOutput() throws {
         let t = try Fixture.decode(TerrainView.self, "terrain-small")
         XCTAssertEqual(t.tiles.count, t.width * t.height)
@@ -192,4 +205,10 @@ final class FixtureTests: XCTestCase {
         XCTAssertEqual(cd.seconds(now: 9999), 0)
         XCTAssertEqual(try CoreJSON.decode(Screen.self, #""space""#), .unknown)
     }
+}
+
+/// fixtures.test.ts scenes-deltas: what scene(known) returned after each state, and the full scene at the end.
+struct SceneSequence: Decodable {
+    let deltas: [SceneView]
+    let expected: SceneView
 }

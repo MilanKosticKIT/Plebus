@@ -20,15 +20,18 @@ export function bellCount(player: Player | undefined): string | null {
   return count === 0 ? null : count > 9 ? '9+' : String(count);
 }
 
+/** A kind from a newer server has no icon here: a plain newspaper instead of "undefined" (#104). */
+const newsIcon = (kind: NewsKind) => (NEWS_ICONS[kind] ? uiEmoji(NEWS_ICONS[kind]) : '📰');
+
 /** news.ts toastNew: the text of a new message's toast. */
-export const newsToast = (n: NewsItem) => `${uiEmoji(NEWS_ICONS[n.kind])} ${n.text}`;
+export const newsToast = (n: NewsItem) => `${newsIcon(n.kind)} ${n.text}`;
 
 function entry(n: NewsItem, now: number, unreadFrom: number): NewsEntry {
   const lapses = n.expiresAt !== undefined ? ` · lapses in ${Math.max(0, Math.ceil((n.expiresAt - now) / 60_000))} min` : '';
   return {
     id: n.id,
     kind: n.kind,
-    icon: uiEmoji(NEWS_ICONS[n.kind]),
+    icon: newsIcon(n.kind),
     text: n.text,
     small: `${ago(now - n.time)}${lapses}`,
     unread: n.id > unreadFrom,
