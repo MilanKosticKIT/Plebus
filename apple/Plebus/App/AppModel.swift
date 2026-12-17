@@ -18,6 +18,8 @@ final class AppModel {
     var camera: CameraCommand?
     /// The server this app talks to (hidden switch: long press on the version text).
     private(set) var server: ServerChoice
+    /// The app is in the foreground; in the background the map and the tick stand still (#102).
+    private(set) var active = true
 
     @ObservationIgnored private var driver: GameDriver?
     @ObservationIgnored private var bridge: JSCoreBridge?
@@ -70,9 +72,11 @@ final class AppModel {
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
             driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000, keyboard: KeyboardWatcher.shared.present)
             KeyboardWatcher.shared.onChange = { [weak self] present in self?.keyboard(present: present) }
-            timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.driver?.tick() }
-            }
+            // #102: no network → no tries, back → at once; memory warning → drop cached art.
+            connection.setReachable(SystemWatcher.shared.reachable)
+            SystemWatcher.shared.onReachable = { [weak self] ok in self?.driver?.connection.setReachable(ok) }
+            SystemWatcher.shared.onMemoryWarning = { [weak self] in self?.memoryWarning() }
+            startTimer()
         } catch {
             coreError = "\(error)"
         }
@@ -176,8 +180,48 @@ final class AppModel {
         send(.object(event))
     }
 
+    /// Scene phase (#102): in the background the tick stops and the map pauses; back in the
+    /// foreground the connection tries at once if it was waiting, and view and scene are
+    /// pulled fresh.
     func setActive(_ active: Bool) {
+        guard active != self.active else { return }
+        self.active = active
         driver?.setActive(active)
+        if active {
+            startTimer()
+            driver?.refresh()
+        } else {
+            timer?.invalidate()
+            timer = nil
+        }
+    }
+
+    private func startTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.driver?.tick() }
+        }
+    }
+
+    private func memoryWarning() {
+        ArtStore.shared.dropCaches()
+        send(.object(["e": .string("memoryWarning")]))
+    }
+
+    // MARK: - Camera restoration (#102)
+
+    /// The map camera of the last game, so a cold start in the same game puts it back.
+    private static let cameraKey = "plebus.camera"
+
+    func saveCamera(_ camera: MapCamera) {
+        guard let key = terrain?.key else { return }
+        UserDefaults.standard.set(["key": key, "zoom": camera.zoom, "cx": camera.cx, "cy": camera.cy], forKey: Self.cameraKey)
+    }
+
+    func savedCamera(for terrainKey: String) -> MapCamera? {
+        guard let d = UserDefaults.standard.dictionary(forKey: Self.cameraKey), d["key"] as? String == terrainKey,
+              let zoom = d["zoom"] as? Double, let cx = d["cx"] as? Double, let cy = d["cy"] as? Double else { return nil }
+        return MapCamera(zoom: zoom, cx: cx, cy: cy)
     }
 
     // MARK: - Haptics

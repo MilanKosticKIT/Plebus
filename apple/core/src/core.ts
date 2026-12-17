@@ -49,7 +49,7 @@ import type { AppView, Haptic, InitData, KnownSession, Output, StoreOp, Toast } 
 import { CATEGORIES, type Category } from './buildbar.ts';
 import { rulesFrom, postToShow } from './market.ts';
 import { selectedTechFor } from './research.ts';
-import { buildView } from './appview.ts';
+import { buildView, offlineText } from './appview.ts';
 import { SceneModel } from './scene.ts';
 import { NerdModel } from './nerd.ts';
 import { newsToast } from './news.ts';
@@ -131,6 +131,10 @@ export class ClientCore {
   saveName = '';
   // --- the app's own ---
   online = false;
+  /** When the connection tries again while offline (#102); null when nobody said. */
+  reconnectAt: number | null = null;
+  /** The offline text last shown, so the tick redraws only when its seconds change. */
+  private offlineShown = '';
   /** The long-press cell (the browser's hover) and whether a finger holds it. */
   hoverCell: { x: number; y: number } | undefined;
   /** A finger presses (long press) or the pointer hovers: the tip and ghost show at hoverCell. */
@@ -259,6 +263,7 @@ export class ClientCore {
     if (!online && this.online) this.nerd.reconnect();
     this.online = online;
     if (online) {
+      this.reconnectAt = null;
       // A new connection is in no game: look at this game again, or resume the session.
       const token = this.current?.token;
       if (this.gameId !== undefined) this.send({ t: 'watch', id: this.gameId });
@@ -328,6 +333,14 @@ export class ClientCore {
         break;
       case 'tick':
         this.onTick(now);
+        break;
+      case 'reconnect':
+        this.reconnectAt = now + e.inMs;
+        this.changed();
+        break;
+      case 'memoryWarning':
+        this.nerd.memoryWarning();
+        if (this.nerdOn) this.changed();
         break;
     }
     return this.flush();
@@ -1243,6 +1256,12 @@ export class ClientCore {
     // The browser redraws the panel CONFIRM_MS after arming Demolish (setTimeout).
     if (this.demolishArmedUntil !== 0 && now >= this.demolishArmedUntil) {
       this.demolishArmedUntil = 0;
+      this.changed();
+    }
+    // The offline banner's countdown (#102).
+    const offline = offlineText(this, now);
+    if (!this.online && offline !== this.offlineShown) {
+      this.offlineShown = offline;
       this.changed();
     }
     // Nerd mode redraws every 500 ms in the browser.

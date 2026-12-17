@@ -191,6 +191,12 @@ const TOUCH_CONTROLS = [
   { term: 'Long press', text: 'What is on a cell: forest, ore, water, a building, or why a building fits or not' },
 ];
 
+/** index.html `#offline`; with the seconds to the next try when the app knows them (#102). */
+export function offlineText(c: ClientCore, now: number): string {
+  const s = c.reconnectAt === null ? 0 : Math.ceil((c.reconnectAt - now) / 1000);
+  return s > 0 ? `Connection lost, reconnecting in ${s} s…` : 'Connection lost, reconnecting…';
+}
+
 function pauseMenu(c: ClientCore): PauseMenuView {
   return {
     title: 'Menu',
@@ -294,7 +300,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     overlay,
     version: c.version,
     offline: !c.online,
-    offlineText: 'Connection lost, reconnecting…',
+    offlineText: offlineText(c, now),
     fps: c.fps,
     keyboard: c.keyboard,
     commands: commands(c),

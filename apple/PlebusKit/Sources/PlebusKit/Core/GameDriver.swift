@@ -19,6 +19,14 @@ public final class GameDriver {
     private let clock: () -> Double
     /// The last full scene, to merge the core's deltas into.
     public private(set) var scene: SceneView?
+    /// Core exceptions while handling server messages within `crashWindowMs` (#102).
+    private var crashes: [Double] = []
+    static let crashLimit = 3
+    static let crashWindowMs = 10_000.0
+    /// What `start` got, to create the core again after repeated exceptions.
+    private var startArgs: (version: String, randomSeed: Int, epochMs: Double, keyboard: Bool)?
+    /// How often the core was created again (nerd mode, tests).
+    public private(set) var reloads = 0
 
     public init(bridge: CoreBridge, sessions: SessionStore, connection: GameConnection, clock: @escaping () -> Double) {
         self.bridge = bridge
@@ -27,18 +35,47 @@ public final class GameDriver {
         self.clock = clock
         connection.onMessage = { [weak self] raw in self?.server(raw) }
         connection.onStatus = { [weak self] online in self?.status(online) }
+        connection.onRetry = { [weak self] seconds in
+            self?.send(.object(["e": .string("reconnect"), "inMs": .number((seconds * 1000).rounded())]))
+        }
     }
 
     /// Creates the core with the stored sessions, shows the first view and connects.
     public func start(version: String, randomSeed: Int, epochMs: Double, keyboard: Bool = false) {
-        let data = sessions.initData(version: version, randomSeed: randomSeed, epochMs: epochMs, nowMs: clock(), keyboard: keyboard)
+        startArgs = (version, randomSeed, epochMs, keyboard)
+        create()
+        connection.connect()
+    }
+
+    private func create() {
+        guard let args = startArgs else { return }
+        let data = sessions.initData(version: args.version, randomSeed: args.randomSeed, epochMs: args.epochMs, nowMs: clock(), keyboard: args.keyboard)
         do {
             try bridge.create(CoreJSON.encode(data))
-            onView(try bridge.view(now: clock()))
+            showView(try bridge.view(now: clock()))
         } catch {
             onError(error)
         }
-        connection.connect()
+    }
+
+    /// Pulls the view and the whole scene again, e.g. back from the background.
+    public func refresh() {
+        let now = clock()
+        do {
+            showView(try bridge.view(now: now))
+            guard scene != nil else { return }
+            let full = try bridge.scene(known: nil)
+            scene = full
+            onScene(full)
+        } catch {
+            onError(error)
+        }
+    }
+
+    private func showView(_ view: AppView) {
+        // The login and the game watch a game: the server sends its state 5× a second there.
+        connection.watching = view.screen == .game || view.screen == .login
+        onView(view)
     }
 
     /// A UI event, e.g. `button.action`.
@@ -55,8 +92,23 @@ public final class GameDriver {
         connection.setActive(active)
     }
 
+    /// A message the core cannot handle is skipped and the connection kept. After
+    /// `crashLimit` exceptions within `crashWindowMs` the core starts over with the stored
+    /// sessions and, if online, watches or resumes its game again (#102).
     private func server(_ raw: String) {
-        run { try bridge.server(raw, now: $0) }
+        let now = clock()
+        do {
+            try apply(bridge.server(raw, now: now), now: now)
+        } catch {
+            onError(error)
+            crashes = crashes.filter { now - $0 < Self.crashWindowMs } + [now]
+            guard crashes.count >= Self.crashLimit else { return }
+            crashes = []
+            reloads += 1
+            scene = nil
+            create()
+            if connection.isOpen { status(true) }
+        }
     }
 
     private func status(_ online: Bool) {
@@ -84,7 +136,7 @@ public final class GameDriver {
             scene = next
             onScene(next)
         }
-        if out.viewChanged { onView(try bridge.view(now: now)) }
+        if out.viewChanged { showView(try bridge.view(now: now)) }
         if let haptic = out.haptic { onHaptic(haptic) }
         if let camera = out.camera { onCamera(camera) }
         if let open = out.open, let url = URL(string: open.url) { onOpen(url) }

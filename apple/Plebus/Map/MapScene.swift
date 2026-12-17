@@ -166,6 +166,10 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         terrainBuilder.build(terrain)
         overlays.buildGrid(width: terrain.width, height: terrain.height)
         cam.reset(mapWidth: terrain.width, mapHeight: terrain.height)
+        // A cold start in the same game: the camera where it was (#102).
+        if let saved = model.savedCamera(for: terrain.key) {
+            cam.restore(zoom: CGFloat(saved.zoom), cellX: saved.cx, cellY: saved.cy)
+        }
         publishCamera()
     }
 
@@ -237,7 +241,10 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
     private func publishCamera() {
         let c = cam.centerCell
         let next = MapCamera(zoom: Double(cam.zoom), cx: Double(c.x), cy: Double(c.y))
-        if model.mapCamera != next { model.mapCamera = next }
+        if model.mapCamera != next {
+            model.mapCamera = next
+            model.saveCamera(next)
+        }
     }
 
     /// scene.ts cull: hides chunks off screen, features and ridges with a TILE margin for overhangs.

@@ -75,11 +75,16 @@ final class FakeBridge: CoreBridge {
     var nextOutput = CoreOutput()
     var sceneKnown: [SceneVersions?] = []
     var sceneFixture = "scene-midgame"
+    var viewFixture = "appview-main"
+    /// Server messages make the core throw (#102).
+    var throwOnServer = false
+    struct Thrown: Error {}
 
     func create(_ initJSON: String) throws { calls.append("create \(initJSON)") }
 
     func server(_ raw: String, now: Double) throws -> CoreOutput {
         calls.append("server \(raw)")
+        if throwOnServer { throw Thrown() }
         return nextOutput
     }
 
@@ -95,7 +100,7 @@ final class FakeBridge: CoreBridge {
 
     func view(now: Double) throws -> AppView {
         calls.append("view")
-        return try Fixture.decode(AppView.self, "appview-main")
+        return try Fixture.decode(AppView.self, viewFixture)
     }
 
     func scene(known: SceneVersions?) throws -> SceneView {

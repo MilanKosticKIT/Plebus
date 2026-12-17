@@ -42,6 +42,7 @@ export class NerdModel {
   private frame: Extract<CoreEvent, { e: 'nerdClient' }> | undefined;
   private readonly messages: { at: number; bytes: number }[] = [];
   private reconnects = 0;
+  private memoryWarnings = 0;
   private stockSamples: { time: number; stock: Record<Resource, number> }[] = [];
   private sampledFor = '';
   private lastDraw = -Infinity;
@@ -57,6 +58,10 @@ export class NerdModel {
 
   reconnect(): void {
     this.reconnects++;
+  }
+
+  memoryWarning(): void {
+    this.memoryWarnings++;
   }
 
   reset(): void {
@@ -109,6 +114,7 @@ export class NerdModel {
       row('Update size', last ? `${fmt(last.bytes / 1024)} KB (${fmt(span ? bytes / 1024 / span : 0)} KB/s)` : '–'),
       row('Last update', last ? `${fmt(now - last.at, 0)} ms ago` : '–'),
       row('Reconnects', String(this.reconnects), this.reconnects ? 'warn' : null),
+      ...(this.memoryWarnings ? [row('Memory warnings', String(this.memoryWarnings), 'warn')] : []),
     ];
   }
 

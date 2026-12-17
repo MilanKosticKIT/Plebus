@@ -12,7 +12,7 @@ struct MapView: View {
     let fps: Int
 
     var body: some View {
-        MapSpriteView(model: model, label: label, fps: fps)
+        MapSpriteView(model: model, label: label, fps: fps, paused: !model.active)
             .ignoresSafeArea()
     }
 }
@@ -23,6 +23,8 @@ private struct MapSpriteView: UIViewRepresentable {
     let model: AppModel
     let label: String
     let fps: Int
+    /// In the background the scene stands still (#102).
+    let paused: Bool
 
     func makeUIView(context: Context) -> SKView {
         let view = SKView()
@@ -44,5 +46,6 @@ private struct MapSpriteView: UIViewRepresentable {
     func updateUIView(_ uiView: SKView, context: Context) {
         uiView.accessibilityLabel = label
         if uiView.preferredFramesPerSecond != fps { uiView.preferredFramesPerSecond = fps }
+        if uiView.isPaused != paused { uiView.isPaused = paused }
     }
 }

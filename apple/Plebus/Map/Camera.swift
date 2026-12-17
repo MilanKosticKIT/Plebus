@@ -74,6 +74,13 @@ final class CameraController {
         centerOn(cellX: Double(mapWidth) / 2, cellY: Double(mapHeight) / 2)
     }
 
+    /// Puts back a saved camera (#102): zoom within the limits, then the centre.
+    func restore(zoom z: CGFloat, cellX: Double, cellY: Double) {
+        zoom = min(CameraController.maxZoom, max(CameraController.minZoom, z))
+        node.setScale(1 / zoom)
+        centerOn(cellX: cellX, cellY: cellY)
+    }
+
     /// The visible part of the world, browser coordinates.
     var visibleRect: CGRect {
         let w = viewSize.width / zoom

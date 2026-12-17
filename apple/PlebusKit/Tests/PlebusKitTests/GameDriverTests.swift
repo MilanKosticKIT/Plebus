@@ -6,17 +6,21 @@ final class GameDriverTests: XCTestCase {
     var sockets: [FakeTransport] = []
     var memory = MemoryStore()
     var driver: GameDriver!
+    var scheduler = FakeScheduler()
+    var now = 1234.0
 
     override func setUp() {
         bridge = FakeBridge()
+        scheduler = FakeScheduler()
+        now = 1234
         sockets = []
         memory = MemoryStore()
         let connection = GameConnection(url: ServerConfig.url(.prod), makeTransport: { [unowned self] in
             let t = FakeTransport()
             self.sockets.append(t)
             return t
-        }, scheduler: FakeScheduler())
-        driver = GameDriver(bridge: bridge, sessions: SessionStore(memory), connection: connection, clock: { 1234 })
+        }, scheduler: scheduler)
+        driver = GameDriver(bridge: bridge, sessions: SessionStore(memory), connection: connection, clock: { [unowned self] in self.now })
     }
 
     func testStartCreatesShowsAndConnects() {
@@ -92,6 +96,67 @@ final class GameDriverTests: XCTestCase {
         driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
         sockets[0].onOpen!()
         sockets[0].onClose!(1006)
-        XCTAssertEqual(bridge.calls.last, "connection false")
+        // Then the countdown to the next try (#102).
+        XCTAssertEqual(bridge.calls.suffix(2).first, "connection false")
+    }
+
+    // MARK: - #102
+
+    func testCoreExceptionsKeepTheConnectionAndReloadAfterThree() {
+        var errors = 0
+        driver.onError = { _ in errors += 1 }
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
+        sockets[0].onOpen!()
+        bridge.throwOnServer = true
+        sockets[0].onText!("{\"t\":\"state\"}")
+        now += 6_000
+        sockets[0].onText!("{\"t\":\"state\"}")
+        // The first one is older than 10 s by now: still two in the window.
+        now += 6_000
+        sockets[0].onText!("{\"t\":\"state\"}")
+        XCTAssertEqual(errors, 3)
+        XCTAssertEqual(driver.reloads, 0)
+        XCTAssertFalse(sockets[0].closed)
+        let creates = bridge.calls.filter { $0.hasPrefix("create ") }.count
+        now += 1_000
+        sockets[0].onText!("{\"t\":\"state\"}")
+        XCTAssertEqual(driver.reloads, 1)
+        XCTAssertEqual(bridge.calls.filter { $0.hasPrefix("create ") }.count, creates + 1)
+        // The new core hears it is online, so it watches or resumes its game again.
+        XCTAssertEqual(bridge.calls.suffix(3), ["create \(bridge.calls.last { $0.hasPrefix("create ") }!.dropFirst(7))", "view", "connection true"])
+        XCTAssertFalse(sockets[0].closed)
+        XCTAssertEqual(sockets.count, 1)
+    }
+
+    func testRetryCountdownGoesToTheCore() {
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
+        sockets[0].onClose!(1006)
+        XCTAssertTrue(bridge.calls.contains { $0.hasPrefix("event {\"e\":\"reconnect\",\"inMs\":") })
+    }
+
+    func testWatchingFollowsTheScreen() {
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
+        XCTAssertFalse(driver.connection.watching)
+        bridge.viewFixture = "appview-game"
+        bridge.nextOutput = CoreOutput(viewChanged: true)
+        driver.tick()
+        XCTAssertTrue(driver.connection.watching)
+        bridge.viewFixture = "appview-main"
+        driver.tick()
+        XCTAssertFalse(driver.connection.watching)
+    }
+
+    func testRefreshPullsTheWholeScene() {
+        var scenes: [SceneView] = []
+        driver.onScene = { scenes.append($0) }
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
+        driver.refresh()
+        XCTAssertTrue(scenes.isEmpty, "no scene yet, nothing to refresh")
+        bridge.nextOutput = CoreOutput(sceneChanged: true)
+        driver.tick()
+        driver.refresh()
+        XCTAssertEqual(scenes.count, 2)
+        XCTAssertNil(bridge.sceneKnown.last!)
+        XCTAssertEqual(bridge.calls.suffix(2), ["view", "scene"])
     }
 }

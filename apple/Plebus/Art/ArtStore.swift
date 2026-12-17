@@ -15,6 +15,14 @@ final class ArtStore {
     private var cellTextures: [ArtCell: SKTexture] = [:]
     private var icons: [String: UIImage] = [:]
 
+    /// Memory warning (#102): drops the decoded images; they are made again on demand. The
+    /// textures stay: nodes on screen hold them anyway, and dropping them would only duplicate.
+    func dropCaches() {
+        atlases.removeAll()
+        cells.removeAll()
+        icons.removeAll()
+    }
+
     /// One atlas file, e.g. `medieval-buildings.webp`; nil when missing.
     func atlas(_ file: String) -> UIImage? {
         if let image = atlases[file] { return image }

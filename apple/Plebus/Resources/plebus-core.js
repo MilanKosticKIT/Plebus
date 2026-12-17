@@ -4406,6 +4406,11 @@ var PlebusCoreBundle = (function(exports) {
 			text: "What is on a cell: forest, ore, water, a building, or why a building fits or not"
 		}
 	];
+	/** index.html `#offline`; with the seconds to the next try when the app knows them (#102). */
+	function offlineText(c, now) {
+		const s = c.reconnectAt === null ? 0 : Math.ceil((c.reconnectAt - now) / 1e3);
+		return s > 0 ? `Connection lost, reconnecting in ${s} s…` : "Connection lost, reconnecting…";
+	}
 	function pauseMenu(c) {
 		return {
 			title: "Menu",
@@ -4497,7 +4502,7 @@ var PlebusCoreBundle = (function(exports) {
 			overlay,
 			version: c.version,
 			offline: !c.online,
-			offlineText: "Connection lost, reconnecting…",
+			offlineText: offlineText(c, now),
 			fps: c.fps,
 			keyboard: c.keyboard,
 			commands: commands(c),
@@ -5101,6 +5106,7 @@ var PlebusCoreBundle = (function(exports) {
 		frame;
 		messages = [];
 		reconnects = 0;
+		memoryWarnings = 0;
 		stockSamples = [];
 		sampledFor = "";
 		lastDraw = -Infinity;
@@ -5116,6 +5122,9 @@ var PlebusCoreBundle = (function(exports) {
 		}
 		reconnect() {
 			this.reconnects++;
+		}
+		memoryWarning() {
+			this.memoryWarnings++;
 		}
 		reset() {
 			this.lastDraw = -Infinity;
@@ -5164,7 +5173,8 @@ var PlebusCoreBundle = (function(exports) {
 				row("Updates", `${fmt(rate)}/s (longest gap ${fmt(gap, 0)} ms)`, gap > 1e3 ? "bad" : null),
 				row("Update size", last ? `${fmt(last.bytes / 1024)} KB (${fmt(span ? bytes / 1024 / span : 0)} KB/s)` : "–"),
 				row("Last update", last ? `${fmt(now - last.at, 0)} ms ago` : "–"),
-				row("Reconnects", String(this.reconnects), this.reconnects ? "warn" : null)
+				row("Reconnects", String(this.reconnects), this.reconnects ? "warn" : null),
+				...this.memoryWarnings ? [row("Memory warnings", String(this.memoryWarnings), "warn")] : []
 			];
 		}
 		view(c, now) {
@@ -5363,6 +5373,10 @@ var PlebusCoreBundle = (function(exports) {
 		loginError = "";
 		saveName = "";
 		online = false;
+		/** When the connection tries again while offline (#102); null when nobody said. */
+		reconnectAt = null;
+		/** The offline text last shown, so the tick redraws only when its seconds change. */
+		offlineShown = "";
 		/** The long-press cell (the browser's hover) and whether a finger holds it. */
 		hoverCell;
 		/** A finger presses (long press) or the pointer hovers: the tip and ghost show at hoverCell. */
@@ -5496,6 +5510,7 @@ var PlebusCoreBundle = (function(exports) {
 			if (!online && this.online) this.nerd.reconnect();
 			this.online = online;
 			if (online) {
+				this.reconnectAt = null;
 				const token = this.current?.token;
 				if (this.gameId !== void 0) this.send({
 					t: "watch",
@@ -5569,7 +5584,16 @@ var PlebusCoreBundle = (function(exports) {
 					this.nerd.client(e);
 					if (this.nerdOn) this.changed();
 					break;
-				case "tick": this.onTick(now);
+				case "tick":
+					this.onTick(now);
+					break;
+				case "reconnect":
+					this.reconnectAt = now + e.inMs;
+					this.changed();
+					break;
+				case "memoryWarning":
+					this.nerd.memoryWarning();
+					if (this.nerdOn) this.changed();
 			}
 			return this.flush();
 		}
@@ -6487,6 +6511,11 @@ var PlebusCoreBundle = (function(exports) {
 			if (this.toasts.length !== before) this.changed();
 			if (this.demolishArmedUntil !== 0 && now >= this.demolishArmedUntil) {
 				this.demolishArmedUntil = 0;
+				this.changed();
+			}
+			const offline = offlineText(this, now);
+			if (!this.online && offline !== this.offlineShown) {
+				this.offlineShown = offline;
 				this.changed();
 			}
 			if (this.nerdOn && this.screen === "game" && this.nerd.due(now)) this.changed();

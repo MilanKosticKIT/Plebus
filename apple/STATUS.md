@@ -31,7 +31,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
 | 23 | #100 | accessibility | Schreib | [ ] |
 | 24 | #101 | App Store, TestFlight texts | Schreib | [ ] |
-| 25 | #102 | robustness | Schreib | [ ] |
+| 25 | #102 | robustness | Schreib | [~] |
 | 26 | #103 | measuring tools | Schreib | [ ] |
 | 27 | #104 | more core tests | Schreib | [x] |
 
@@ -252,6 +252,31 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Not done: Mac UI tests (the iOS UI test target is iOS only; run the app by hand first),
   signing for the Mac (Milan's team in Local.xcconfig should cover it).
 
+### 25 robustness (Schreib, 2026-12-17)
+- `GameConnection` (PlebusKit, tested with the fake clock):
+  - `setReachable(Bool)`: no tries without a network, a try at once when it is back.
+  - A socket that does not open within 10 s is given up (closed, next try after the backoff).
+  - While a game is watched (login or game screen, set by `GameDriver` from the view),
+    15 s without a message counts as dead → close and reconnect.
+  - `onRetry(seconds)` → core event `{e:'reconnect', inMs}`: the offline banner reads
+    "Connection lost, reconnecting in 4 s…" and counts down (the tick redraws once a second).
+- `GameDriver`: a core exception on a server message is reported (`onError`) and skipped, the
+  connection stays. Three within 10 s: the core is created again with the stored sessions
+  and, if online, told so (it resumes its game with the stored token). `refresh()` pulls the
+  view and the whole scene.
+- App: `SystemWatcher` (new file) with `NWPathMonitor` → `setReachable`, and the memory
+  warning → `ArtStore.dropCaches()` (decoded atlases, cells, icons; textures stay, nodes hold
+  them) + core event `memoryWarning` (nerd mode: "Memory warnings" row in Client). Scene
+  phase: not active → the 0.25 s tick stops, the SKView pauses; active again → tick, map,
+  `refresh()`, and the connection tries at once if it was waiting.
+- Camera: saved with the terrain key in UserDefaults at every gesture end; a cold start in
+  the same game puts it back when the terrain arrives. The core's own centring on a new
+  session still wins (as in the browser).
+- Not done, on purpose: restoring the open sheet with `@SceneStorage`. The core owns what is
+  open and starts fresh after a cold start; Swift opening a sheet would bypass it. Shoreline
+  bitmaps of hidden chunks are not dropped on a memory warning (they are built once per map;
+  rebuilding them on demand would mean changing `TerrainBuilder` — not worth the risk now).
+
 ### 27 more core tests (Schreib, 2026-12-17)
 - New `apple/core/test/more.test.ts`; news (#22), village market and Upgrade free were
   already compared with the browser in `view.test.ts` / `flow.test.ts`.
@@ -279,6 +304,19 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   old outline until the next change. Harmless in practice.
 
 ## Not verified / needs the Mac
+- 25 (iPhone simulator against dev):
+  - Background the app (home gesture) for a minute, come back: the map moves again at once,
+    toasts and countdowns are right, no doubled tick (watch the nerd panel's Updates).
+  - Mac Wi-Fi off while in a game: the offline banner counts down ("reconnecting in 2 s…",
+    then 4, 8 …); Wi-Fi on: it reconnects at once (not after the countdown) and the game is
+    back.
+  - Network Link Conditioner "100% Loss": after ~15 s the app counts the connection as dead
+    and reconnects (banner appears); back to normal: it comes back by itself.
+  - Debug → Simulate Memory Warning with nerd mode on: "Memory warnings 1" in Client;
+    buildings and icons still draw (images are made again).
+  - Zoom and move the map, kill the app in the app switcher, start it again and continue the
+    game: the camera is where it was.
+  - `Network` framework import: compiles (`NWPathMonitor`, no entitlement needed).
 - 19 (Mac, destination "My Mac (Mac Catalyst)": `xcodebuild -scheme Plebus -destination
   'platform=macOS,variant=Mac Catalyst' build`):
   - Builds for Catalyst at all (frameworks: JavaScriptCore, SpriteKit, WebKit, GameController

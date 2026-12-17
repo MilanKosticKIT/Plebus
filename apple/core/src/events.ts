@@ -53,6 +53,10 @@ export type CoreEvent =
   /** Once a second from the map: render numbers for nerd mode. */
   | { e: 'nerdClient'; fps: number; frameMs: number; nodes: number; jsMs: number; drawCalls?: number }
   /** About 4× a second: expires toasts and the demolish arming. */
-  | { e: 'tick' };
+  | { e: 'tick' }
+  /** The connection's next try is in `inMs` (#102): the offline banner counts down. */
+  | { e: 'reconnect'; inMs: number }
+  /** The system is short of memory and the app dropped cached art (#102): nerd mode counts it. */
+  | { e: 'memoryWarning' };
 
 export const button = (id: string): CoreEvent => ({ e: 'button', id });
