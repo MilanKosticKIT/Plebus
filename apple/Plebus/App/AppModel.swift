@@ -43,11 +43,23 @@ final class AppModel {
         start()
     }
 
+    /// Checks against a local server with a prepared game (debug builds only):
+    /// launch argument `-plebus.url ws://localhost:8090/ws`.
+    private static var urlOverride: URL? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-plebus.url"), index + 1 < args.count {
+            return URL(string: args[index + 1])
+        }
+        #endif
+        return nil
+    }
+
     private func start() {
         do {
             let bridge = try JSCoreBridge()
             self.bridge = bridge
-            let connection = GameConnection(url: ServerConfig.url(server), makeTransport: { URLSessionWebSocketTransport() })
+            let connection = GameConnection(url: AppModel.urlOverride ?? ServerConfig.url(server), makeTransport: { URLSessionWebSocketTransport() })
             let driver = GameDriver(bridge: bridge, sessions: sessions, connection: connection, clock: AppModel.now)
             driver.onView = { [weak self] in self?.view = $0 }
             driver.onScene = { [weak self] in self?.scene = $0 }
