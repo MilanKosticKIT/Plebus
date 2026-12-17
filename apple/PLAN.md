@@ -299,10 +299,17 @@ the committed file differs — so it can never be stale.
 | 18 | #94 | news count on the bell readable (bug, 2026-12-16) | yes |
 | 19 | #95 | the app on the Mac (Catalyst / Designed for iPad / macOS target) | yes |
 | 20 | #96 | the app on the iPad (size classes, Split View) | yes |
+| 21 | #98 | keyboard, mouse, hover (core + input layer) | to verify |
+| 22 | #99 | 3D preparation: `MapRendering` protocol, RealityKit prototype | to verify |
+| 23 | #100 | accessibility: VoiceOver, Dynamic Type, Reduce Motion | to verify |
+| 24 | #101 | App Store / TestFlight texts, privacy, screenshot plan | no |
+| 25 | #102 | robustness: lifecycle, network changes, memory | to verify |
+| 26 | #103 | measuring tools: signposts, part timings, fewer core calls | to verify |
+| 27 | #104 | more core tests: 2.0 features, scene deltas | no |
 
-The session without a Mac writes **01–03 completely and tested**, and **04–15 as source** that
-has not been compiled. Write the Swift for 04–15 plainly (no exotic APIs, no macros besides
-`@Observable`, no result-builder tricks) so that tonight's compile errors are few and obvious.
-Goal for tonight on the Mac: `xcodegen`, build, run on the iPhone 17 Pro Max simulator and on
-Milan's phone; see the main menu with the running games, join one, see the map, build a
-woodcutter.
+**Roles since 17.12.2026** (details in `AUFTRAG.md`): the **Schreib-Session** (cloud, no Xcode)
+writes the tasks marked "Schreib" in `STATUS.md` on branch `app/cloud`, testing what can be
+tested without a Mac; the **Prüf-Session** (Milan's MacBook) builds `app/iphone`, fixes compile
+errors and checks on the simulator and the iPhone; the **NUC session** merges `app/cloud` into
+`app/iphone` when the GitLab pipeline is green and mirrors to GitHub. Order for the
+Schreib-Session: 21, 20, 19, 27, 25, 26, 23, 24, 22.

@@ -5,14 +5,18 @@ you are on in `apple/tasks/`. The repository's root `CLAUDE.md` describes the ga
 browser client; this file overrides it where they differ.
 
 ## Where you work
-- Branch **`app/iphone`** only. Commit there, push there (`git push origin app/iphone`; on
-  GitHub the remote may be called `origin` too). Never push to `main` or `develop`, never
-  open a merge/pull request — Milan and the local session bring the branch into GitLab.
-- You may not have access to GitLab, the homelab, k3s or a Mac. That is expected. Do not try
-  to reach `git.milan-kostic.ch`, the report page or the test page.
+Find your role in `apple/AUFTRAG.md` first:
+- **Schreib-Session** (cloud, no Xcode): branch **`app/cloud`** only. Before each block of
+  work merge the latest `app/iphone` into it (`git fetch origin && git merge origin/app/iphone`).
+  Push `app/cloud`. The NUC session merges it into `app/iphone`.
+- **Prüf-Session** (Milan's MacBook): branch **`app/iphone`**, follow `apple/AUFTRAG-MAC.md`.
+  You cannot push yourself; ask Milan to `git push`.
+- Never push to `main` or `develop`, never open a merge/pull request.
+- You may not have access to GitLab, the homelab or k3s. That is expected. Do not try to reach
+  `git.milan-kostic.ch` (except the Prüf-Session's git remote), the report page or the test page.
 - You may reach `https://plebus.milan-kostic.ch` (prod) to look at real messages
   (`wss://…/ws`, send `{"t":"listGames"}` or `{"t":"watch","id":…}` only — **never** `join`,
-  `build`, `newGame` or anything that changes a game; other people play there).
+  `build`, `newGame` or anything that changes a game; other people play there). Test on dev.
 
 ## How to report progress (git only)
 - Tickets live in GitLab (#77–#93), which you probably cannot reach. Instead keep

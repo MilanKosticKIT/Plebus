@@ -1,30 +1,39 @@
 # Status — iPhone app (milestone "Apple App iPhone 17 Pro Max")
 
 Updated by every session that works on `app/iphone`. Newest notes first in each task.
+Who: **Schreib** = cloud session (writes code, no Xcode, branch `app/cloud`), **Prüf** = Mac
+session (builds, checks, fixes, branch `app/iphone`); see `AUFTRAG.md`.
 Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] done and verified.
 
-| # | Ticket | Task | State |
-|---|---|---|---|
-| 01 | #77 | skeleton | [x] |
-| 02 | #78 | core (TypeScript) | [x] |
-| 03 | #79 | PlebusKit | [x] |
-| 04 | #80 | app glue | [~] |
-| 05 | #81 | menus | [~] |
-| 06 | #82 | terrain + camera | [~] |
-| 07 | #83 | map objects | [~] |
-| 08 | #84 | building | [~] |
-| 09 | #85 | panel | [~] |
-| 10 | #86 | top bar | [~] |
-| 11 | #87 | research | [~] |
-| 12 | #88 | market | [~] |
-| 13 | #89 | stats, menu, encyclopedia | [~] |
-| 14 | #90 | nerd, tooltips | [~] |
-| 15 | #91 | polish | [~] |
-| 16 | #92 | Mac tests | [~] |
-| 17 | #93 | Mac setup | [ ] |
-| 18 | #94 | news count readable on the bell | [ ] |
-| 19 | #95 | the app on the Mac | [ ] |
-| 20 | #96 | the app on the iPad | [ ] |
+| # | Ticket | Task | Who | State |
+|---|---|---|---|---|
+| 01 | #77 | skeleton | Schreib | [x] |
+| 02 | #78 | core (TypeScript) | Schreib | [x] |
+| 03 | #79 | PlebusKit | Schreib | [x] |
+| 04 | #80 | app glue | Schreib | [~] |
+| 05 | #81 | menus | Schreib | [~] |
+| 06 | #82 | terrain + camera | Schreib | [~] |
+| 07 | #83 | map objects | Schreib | [~] |
+| 08 | #84 | building | Schreib | [~] |
+| 09 | #85 | panel | Schreib | [~] |
+| 10 | #86 | top bar | Schreib | [~] |
+| 11 | #87 | research | Schreib | [~] |
+| 12 | #88 | market | Schreib | [~] |
+| 13 | #89 | stats, menu, encyclopedia | Schreib | [~] |
+| 14 | #90 | nerd, tooltips | Schreib | [~] |
+| 15 | #91 | polish | Schreib | [~] |
+| 16 | #92 | Mac tests | Prüf | [~] |
+| 17 | #93 | Mac setup | Milan + Prüf | [ ] |
+| 18 | #94 | news count readable on the bell | Prüf | [ ] |
+| 19 | #95 | the app on the Mac | Schreib | [ ] |
+| 20 | #96 | the app on the iPad | Schreib | [ ] |
+| 21 | #98 | keyboard, mouse, hover | Schreib | [ ] |
+| 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
+| 23 | #100 | accessibility | Schreib | [ ] |
+| 24 | #101 | App Store, TestFlight texts | Schreib | [ ] |
+| 25 | #102 | robustness | Schreib | [ ] |
+| 26 | #103 | measuring tools | Schreib | [ ] |
+| 27 | #104 | more core tests | Schreib | [ ] |
 
 ## Notes per task
 
@@ -36,7 +45,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   - Only error: `PlebusUITests` had no Info.plist → `GENERATE_INFOPLIST_FILE: YES` in project.yml.
   - Warnings fixed: `Text + Text` (deprecated in iOS 26) → `Text("\(a)\(b)")` in RichTextView,
     ResearchBook, StatsSheet; `MapTextures.detailScale` is `nonisolated` (default argument).
-  - Left: `UIRequiresFullScreen` is deprecated since iOS 26 (still works; see question below).
+  - `UIRequiresFullScreen` (deprecated since iOS 26) removed on 17.12.2026 (Milan).
   - `Plebus/Info.plist` (written by xcodegen from project.yml) and `PlebusKit/.swiftpm/` are ignored.
 - Folders, `project.yml`, xcconfigs, asset catalog (hand-written JSON), README, minimal app,
   `LaunchTests`. YAML and JSON validated. Not run through `xcodegen` (needs the Mac).
@@ -207,7 +216,12 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   fixtures, but not looked at in the simulator: it hung under heavy load on the Mac.
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
-## Decisions by Milan (2026-12-16, answered in the local session)
+## Decisions by Milan (2026-12-16/17, answered in the NUC session)
+- **`UIRequiresFullScreen` removed** (17.12.2026): windows may be resized (iPad Split View,
+  Stage Manager, Mac). No effect on the iPhone.
+- **Mac app = Mac Catalyst** (proposal of the NUC session, 17.12.2026, see task 19).
+- **Two roles**: Schreib-Session (cloud, `app/cloud`) writes, Prüf-Session (Mac, `app/iphone`)
+  builds and checks; the NUC session merges `app/cloud` into `app/iphone` (`AUFTRAG.md`).
 - **iOS 26 only**, Liquid Glass without fallback — done in f85ee23. (`PlebusKit/Package.swift`
   may stay at `.iOS(.v18)`: it has no UI; raise it only if something needs iOS 26 APIs.)
 - **Move the remaining static texts into the core** — done 2026-12-16. New fields in view.ts ↔
@@ -221,5 +235,4 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   ("Server", "(current)": a developer tool, not part of the game).
 
 ## Questions for Milan
-- `UIRequiresFullScreen` is deprecated since iOS 26 and will be ignored later. Keep it for now,
-  or drop it and accept resizable windows (irrelevant on iPhone, matters on iPad)?
+-

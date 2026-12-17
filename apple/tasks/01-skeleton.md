@@ -49,7 +49,6 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        UIRequiresFullScreen: true
         UIStatusBarHidden: false
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false

@@ -1,4 +1,6 @@
-# 18 · News count readable on the bell (#94)
+# 18 · News count readable on the bell (#94) — Prüf-Session
+
+Needs a look at the device, so the Mac session does it.
 
 Bug found by Milan on the iPhone 17 Pro Max (2026-12-16): the red count of unread news on the
 bell in the top bar (#22) lies **behind** the bell. One sees that there is news, not how much.
