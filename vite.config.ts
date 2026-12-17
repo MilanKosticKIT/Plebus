@@ -11,8 +11,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // The game, the admin view at /admin/ (#50) and the test page at /tests/ (#73).
-    rollupOptions: { input: { main: 'client/index.html', admin: 'client/admin/index.html', tests: 'client/tests/index.html', develop: 'client/develop/index.html' } },
+    // The game, the admin view at /admin/ (#50), the test page at /tests/ (#73) and the privacy policy at /privacy/ (#101).
+    rollupOptions: { input: { main: 'client/index.html', admin: 'client/admin/index.html', tests: 'client/tests/index.html', develop: 'client/develop/index.html', privacy: 'client/privacy/index.html' } },
   },
   server: {
     port: 5173,

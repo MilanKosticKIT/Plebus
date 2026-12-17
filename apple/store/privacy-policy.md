@@ -1,5 +1,7 @@
 # Plebus — Privacy Policy
 
+Served at https://plebus.milan-kostic.ch/privacy/ (`client/privacy/index.html`, English and German; keep both in step with this file).
+
 *Last updated: 17 December 2026*
 
 Plebus is a game made by Milan Kostic as a hobby project. This policy covers the Plebus app for

@@ -566,6 +566,15 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   fixtures, but not looked at in the simulator: it hung under heavy load on the Mac.
 - 03: `URLSessionWebSocketTransport` against a real server (only the fake is tested).
 
+## Decisions by Milan (2026-12-17, Schreib-Session)
+- Privacy policy at `/privacy/`: written as `client/privacy/index.html` (English + German, a
+  Vite page like `/admin/`, public), `privacy_url.txt` points there. This is a client change on
+  `app/cloud` on Milan's request; it reaches develop with the app branch.
+- App Review uses the server the app is developed against: **dev**
+  (plebus-dev.milan-kostic.ch); `review-notes.txt` says so. The review build must default to dev
+  then (today the app defaults to prod; the hidden switch or `-plebus.server dev` picks dev) —
+  to decide when archiving the first TestFlight build.
+
 ## Decisions by Milan (2026-12-16/17, answered in the NUC session)
 - **`UIRequiresFullScreen` removed** (17.12.2026): windows may be resized (iPad Split View,
   Stage Manager, Mac). No effect on the iPhone.
@@ -587,10 +596,5 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   ("Server", "(current)": a developer tool, not part of the game).
 
 ## Questions for Milan
-- (#101) Where should the privacy policy live? `apple/store/privacy-policy.md` is written; the
-  store needs a URL (`privacy_url.txt` says https://plebus.milan-kostic.ch/privacy, which does
-  not exist yet — serving it needs a server/client change, not done).
-- (#101) Which server should App Review use: prod, or dev? And should a prepared demo game
-  always run there (also needed for the store screenshots: its id goes to `shots.sh --store`)?
-- (#101) Is the App Store name "Plebus" free? (Check when creating the app record.)
+- (#101) Is the App Store name "Plebus" free? Milan does not know yet: check when creating the app record in App Store Connect.
 -
