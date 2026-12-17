@@ -574,6 +574,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   works, **no macOS error sound**. Pause menu save name: typing "rpm 1" types it, nothing else
   happens. ⌘S, ⌘N, ⌘Q still work. Main menu: Space/Return still press focused buttons.
   Breakpoint in `PlebusApplication.sendEvent` must hit (else `NSPrincipalClass` is ignored).
+  Full screen (Milan): Esc used to leave full screen because the game never got it. Now, in a
+  game, Esc goes to the core (closes menus, stops placing) and must **not** leave full screen;
+  outside a game (main menu) Esc stays the system's and still leaves it.
 - 37 right click (Mac): 1, 1 → woodcutter ghost follows the mouse → right click on the map →
   ghost gone, nothing built, no context menu appears. Select a building → right click →
   deselected. iPad with a mouse: the same. If the Mac still does nothing, the context-menu
