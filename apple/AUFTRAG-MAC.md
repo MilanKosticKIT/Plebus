@@ -11,7 +11,7 @@ zusammen. Du sorgst dafür, dass `app/iphone` baut und läuft.
 
 ## Immer, wenn neuer Code da ist
 1. `git pull` (Branch `app/iphone`).
-2. `cd apple && xcodegen`, dann bauen:
+2. `git fetch --tags`, `cd apple && xcodegen` (schreibt auch die Version, `scripts/version.ts`), dann bauen:
    `xcodebuild -project Plebus.xcodeproj -scheme Plebus -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' build`
 3. Kompilierfehler beheben: kleinstmögliche Änderung, Absicht des Codes beibehalten. Ist etwas
    grundsätzlich falsch, nicht umschreiben, sondern in `STATUS.md` unter „Not verified / needs
@@ -23,10 +23,7 @@ zusammen. Du sorgst dafür, dass `app/iphone` baut und läuft.
 ## Offene Prüfungen (in dieser Reihenfolge)
 | Was | Ticket | Wie |
 |---|---|---|
-| Zahl an der Glocke liegt hinter der Glocke | #94 | Auftrag `tasks/18-news-badge.md`; braucht den Blick auf das Gerät, darum bei dir |
-| Bugs von Milan: Ressourcenleiste über/unter den Knöpfen, Bauliste schneidet letzte Zeile ab, Forschung eckige Ränder über dem Knopf | #105–#107 (bug) | Aufträge `tasks/28-…`, `29-…`, `30-…`; kleine Swift-Änderungen, auf dem Gerät prüfen |
-| 2.0 auf dem iPhone ansehen: Glocke, Nachrichten, Aufträge, Dorf im Markt, Upgrade free, Computergegner | #97 | im dev-Spiel; Aufnahmen für Milan (390 pt breit) |
-| Noch nie ausprobierte Bildschirme: Forschung, Markt, Enzyklopädie, Sieg, Nerd-Modus, Offline-Anzeige | #87–#90, #86, #89 | je ein Blick im Simulator; Ergebnis in STATUS.md |
+| Erledigt 2026-12-17: #94, #105–#107, #97, Forschung/Markt/Enzyklopädie/Sieg/Nerd/Offline | – | Ergebnis in STATUS.md; ein gewachsenes Spiel lässt sich lokal aufsetzen (STATUS „Screens never tried before“) |
 | UI-Tests | #92 | `apple/scripts/test.sh`; Fehler beheben oder notieren |
 | Bildrate auf dem Gerät | #82 | Nerd-Modus beim Schwenken, Einstellung 120 fps; Zahlen in STATUS.md |
 | Neue Aufträge der Schreib-Session (21, 20, 19, …), sobald sie in `app/iphone` sind | #95 ff. | bauen, ausprobieren nach ihrer Liste in STATUS.md |
