@@ -12,21 +12,34 @@ struct TopBar: View {
 
     var body: some View {
         if landscape {
-            GlassGroup(spacing: 8) {
-                HStack(spacing: 8) {
+            // Three glass containers, not one: a container around the scroll view drew the
+            // chips' glass outside the scroll view, over and under the name and the buttons (#28).
+            HStack(spacing: 8) {
+                // As wide as the name needs, at most 150 pt (the container alone is greedy).
+                GlassGroup(spacing: 8) {
                     meButton
-                    ScrollView(.horizontal, showsIndicators: false) {
+                        .frame(maxWidth: 150, alignment: .leading)
+                }
+                .fixedSize()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    GlassGroup(spacing: 6) {
                         HStack(spacing: 6) {
                             goods
                             players
                         }
-                        .padding(.vertical, 4)
                     }
-                    SpeedControl(model: model, speed: top.speed)
-                    newsButton
-                    statsButton
-                    menuButton
+                    .padding(.vertical, 4)
                 }
+                .clipShape(Rectangle())
+                GlassGroup(spacing: 8) {
+                    HStack(spacing: 8) {
+                        SpeedControl(model: model, speed: top.speed)
+                        newsButton
+                        statsButton
+                        menuButton
+                    }
+                }
+                .fixedSize()
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {
