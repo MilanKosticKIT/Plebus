@@ -41,6 +41,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
 | 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [~] |
 | 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
+| 35 | (new) | settings menu (main + pause menu) with interface size | Schreib | [ ] |
+| 36 | (new) | keyboard shortcuts get lost (macOS error sound) | Schreib | [ ] |
+| 37 | (new) | right click stops placing | Schreib | [ ] |
 
 ## Notes per task
 

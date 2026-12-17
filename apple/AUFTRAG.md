@@ -58,6 +58,9 @@ Prüf-Session baut sie danach auf dem Mac. Damit das gut geht:
    | 32 | #109 | Nachrichten wie in Anno: Filter und Löschen – **erst, wenn der Browser es hat** (sonst überspringen) |
    | 33 | #37 | Ton an/aus und Ambient-Musik – **erst, wenn der Browser es hat** (MR !96) |
    | 34 | #110 | Knopf fürs Forschungsbuch in der oberen Leiste – **erst, wenn der Browser es hat** |
+   | 35 | (neu) | Einstellungen im Hauptmenü und Pausenmenü, mit Grösse der Oberfläche |
+   | 36 | (neu) | Tastenkürzel gehen verloren (Fehlerton am Mac) |
+   | 37 | (neu) | Rechtsklick beendet den Baumodus |
 
 4. Je Auftrag: alles, was Logik ist, in den Kern (`apple/core`) mit Tests; Swift so einfach wie
    möglich. In `apple/STATUS.md` den Auftrag auf `[~]` setzen (geschrieben, nicht kompiliert)
