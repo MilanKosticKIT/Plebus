@@ -39,6 +39,8 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 30 | #107 (bug) | research detail: square corners above the button | Prüf | [x] |
 | 31 | #108 | offline play: game server inside the app | Schreib | [ ] |
 | 32 | #109 | manage news like Anno: show/receive filters, delete (after the browser) | Schreib | [ ] |
+| 33 | #37 | sound on/off, ambient track (after the browser, MR !96) | Schreib | [ ] |
+| 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
 
 ## Notes per task
 
@@ -459,6 +461,13 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   in its row like in the browser.
 - Screenshots `ui-shots/app/87-*`, `89-*`, `90-*`, `86-*`, `97-*`, `30-*`, `fix-*`,
   `version-pausenmenue.png`.
+
+### Speed control slides (Milan, 2026-12-17, #86)
+- [x] 1× 2× 5× in the top bar: tap one, or hold and slide the finger across them; the speed
+  under the finger lights up while sliding (selection haptic per step) and is sent once when
+  the finger lifts; lifting beyond the ends picks the first/last. Pause stays a plain button.
+  Checked in the simulator: tap 5×, slide 5× → 1×, slide 1× → 5× ending outside the capsule,
+  tap 2×; the map does not pan while sliding. The browser has no slide (phone only).
 
 ## Not verified / needs the Mac
 - 22 (iPhone simulator, nerd mode on → pause menu → Map renderer → 3D (prototype)):

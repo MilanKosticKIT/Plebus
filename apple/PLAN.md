@@ -311,6 +311,8 @@ the committed file differs — so it can never be stale.
 | 30 | #107 (bug) | research detail: square corners above the Research button | yes |
 | 31 | #108 | offline play: the game server inside the app, single player vs. computer | to verify |
 | 32 | #109 | news filters (show / receive) and delete — after the browser has it | to verify |
+| 33 | #37 | sound on/off and the ambient track (AVAudioPlayer, ambient session) — after the browser | to verify |
+| 34 | #110 | research book button in the top bar — after the browser | to verify |
 
 **Roles since 17.12.2026** (details in `AUFTRAG.md`): the **Schreib-Session** (cloud, no Xcode)
 writes the tasks marked "Schreib" in `STATUS.md` on branch `app/cloud`, testing what can be
