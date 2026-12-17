@@ -6,6 +6,7 @@ import SwiftUI
 /// view-model types of PlebusKit (`MainMenuView`, `PanelView`, …).
 struct RootView: View {
     let model: AppModel
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         ZStack {
@@ -26,6 +27,15 @@ struct RootView: View {
             sheetContent(sheet)
                 .gameKeys(model)
                 .presentationDragIndicator(.visible)
+        }
+        // iPad / Mac (#96): statistics, news, research and market sit in a sidebar next to the
+        // map instead of covering it (the native inspector; compact width keeps the sheet).
+        .inspector(isPresented: inspectorBinding) {
+            if let sheet = inspectorSheet {
+                sheetContent(sheet)
+                    .gameKeys(model)
+                    .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+            }
         }
         .gameKeys(model)
         .preferredColorScheme(.dark)
@@ -85,13 +95,42 @@ struct RootView: View {
         }
     }
 
+    /// Overlays that become a sidebar on a regular-width window.
+    private func isSidebar(_ sheet: Sheet) -> Bool {
+        sheet == .stats || sheet == .news || sheet == .research || sheet == .market
+    }
+
+    private var useSidebar: Bool {
+        sizeClass == .regular && model.view?.screen == .game
+    }
+
+    /// The open overlay when it shows as a sidebar.
+    private var inspectorSheet: Sheet? {
+        guard useSidebar, let open = currentSheet, isSidebar(open) else { return nil }
+        return open
+    }
+
+    private var inspectorBinding: Binding<Bool> {
+        Binding(
+            get: { inspectorSheet != nil },
+            set: { shown in
+                if !shown, let open = inspectorSheet, let action = closeAction(open) {
+                    model.send(action)
+                }
+            }
+        )
+    }
+
     private var sheetBinding: Binding<Sheet?> {
         Binding(
-            get: { currentSheet },
+            get: {
+                guard let open = currentSheet else { return nil }
+                return useSidebar && isSidebar(open) ? nil : open
+            },
             set: { newValue in
                 // Dismissed by the user (swipe): tell the core. Changes by the core itself
                 // arrive through `get` and never land here.
-                if newValue == nil, let open = currentSheet, let action = closeAction(open) {
+                if newValue == nil, let open = currentSheet, !(useSidebar && isSidebar(open)), let action = closeAction(open) {
                     model.send(action)
                 }
             }

@@ -2,7 +2,10 @@ import PlebusKit
 import SwiftUI
 
 /// The game: the map at the bottom, the HUD around it in the browser's phone layout.
-/// Top: top bar, pause banner, nerd panel (left) and, in landscape, the building panel (right).
+/// Top: top bar, pause banner, nerd panel (left) and, in the wide layout, the building panel
+/// (right). "Wide" (passed to the views as `landscape`) = wider than tall, or wider than the
+/// browser's phone breakpoint of 700 pt: iPhone landscape, every iPad window except narrow
+/// Split View / Stage Manager windows, the Mac (#96). Narrow windows get the phone layout.
 /// Bottom (above the build bar): zoom buttons, building panel (portrait), build menu, confirm
 /// bar or placing pill, build bar. Toasts and the offline banner come from RootView.
 struct GameScreen: View {
@@ -11,7 +14,7 @@ struct GameScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height
+            let landscape = geo.size.width > geo.size.height || geo.size.width > 700
             let gap: CGFloat = landscape ? Theme.gap : 8
             ZStack {
                 MapView(model: model, label: hud.mapLabel, fps: model.view?.fps ?? 60)

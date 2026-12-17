@@ -26,7 +26,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 17 | #93 | Mac setup | Milan + Prüf | [ ] |
 | 18 | #94 | news count readable on the bell | Prüf | [ ] |
 | 19 | #95 | the app on the Mac | Schreib | [ ] |
-| 20 | #96 | the app on the iPad | Schreib | [ ] |
+| 20 | #96 | the app on the iPad | Schreib | [~] |
 | 21 | #98 | keyboard, mouse, hover | Schreib | [~] |
 | 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
 | 23 | #100 | accessibility | Schreib | [ ] |
@@ -223,7 +223,30 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Deviation: backspace also demolishes (Mac laptops have no forward delete; the browser only
   knows `Delete`).
 
+### 20 iPad (Schreib, 2026-12-17)
+- `TARGETED_DEVICE_FAMILY: "1,2"`; iPad gets all four orientations (needed for Split View /
+  Stage Manager).
+- Layout by window size, not device: `GameScreen` uses the wide layout (panel in a 340 pt
+  column on the right, one-row top bar, build bar/menu/confirm centred at most 720 pt) when the
+  window is wider than tall **or wider than 700 pt** (the browser's phone breakpoint), so iPad
+  portrait is wide too and narrow Split View windows get the phone layout.
+- Statistics, news, research and market: a native `.inspector` sidebar next to the map on
+  regular width (in the game); compact width keeps the sheets. Closing the sidebar sends the
+  core's close action like swiping a sheet away. Pause menu, encyclopedia and victory stay
+  sheets (form/page sheets on the iPad).
+- Core: no change (same view models on every device). Keyboard/trackpad from #98.
+
 ## Not verified / needs the Mac
+- 20 (iPad Pro 13″ and iPad mini simulators):
+  - Portrait and landscape: panel on the right, top bar in one row, build bar centred; play a
+    game: build, select, upgrade.
+  - Split View / Stage Manager: shrink the window below ~700 pt → phone layout (three top-bar
+    rows, panel from below); widen → wide layout; nothing cut off, map keeps working.
+  - S / R / M / bell open a sidebar on the right; the map stays usable beside it; its ✕ and
+    closing the column close it in the core too (open it again with the key/button). In a
+    narrow window they are sheets again.
+  - Watch for the inspector over the panel column (both on the right): if it looks crowded,
+    the panel could move left while the sidebar is open.
 - 21 (iPad simulator with the Mac keyboard and mouse; Simulator → I/O → Input → send
   keyboard/pointer to device):
   - Every key: R/M open and close research/market (with a library / trade post), S stats, I
