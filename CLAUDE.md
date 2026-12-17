@@ -53,3 +53,6 @@ Spielstände als JSON. Läuft im k3s-Cluster unter https://plebus.milan-kostic.c
   `npm run test:balance`, in CI nur in MRs nach main (`balance-check`); voller Bericht nachts um 01:00
   (`balance-nightly`, nur bei neuem develop-Commit). Nach gewollten Balance-Änderungen die Bereiche bewusst
   nachziehen. Eigene Simulationsläufe im k3s (Namespace `claude-sandbox`), nicht auf dem NUC.
+- Ton und Musik: Ordner `sound/` – Entscheidungen `sound/DECISIONS.md` (S-001 …, neue statt geänderte Zeilen),
+  Prompts für Google Lyria `sound/PROMPTS.md`, Tracks mit Schleifenpunkten `sound/TRACKS.md`, Prüfliste `sound/CHECKLIST.md`.
+  Dateien in `client/src/assets/audio/` (auch die App nimmt sie von dort).
