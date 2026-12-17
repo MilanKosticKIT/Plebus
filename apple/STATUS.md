@@ -34,6 +34,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 25 | #102 | robustness | Schreib | [ ] |
 | 26 | #103 | measuring tools | Schreib | [ ] |
 | 27 | #104 | more core tests | Schreib | [ ] |
+| 28 | – (bug) | resource bar slides over/under the controls | Prüf | [ ] |
+| 29 | – (bug) | build menu cuts off its last row | Prüf | [ ] |
+| 30 | – (bug) | research detail: square corners above the button | Prüf | [ ] |
 
 ## Notes per task
 
