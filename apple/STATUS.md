@@ -206,6 +206,21 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Frame rate of the map selectable in the pause menu: 30 / 60 / 120 fps, default 60 (9b85093).
   Grey texts brighter (`plebusMuted` #cbd5e1, c912675).
 
+### #97 2.0 on the iPhone, looked at (2026-12-17, simulator against dev)
+- [x] New game: "Computer opponent" None/Easy/Medium/Hard and the new hint; login shows
+  "… · easy computer opponent · Duke Heinrich (bot, easy)"; the opponent is in the players row.
+- [x] Village on the map: six level-2 buildings in the village colour, its area outlined, no
+  bars. The long-press tip vanishes with the finger, so it is checked by a core test
+  (`world.test.ts`: colour, no bars, area, "House · village of …").
+- [x] Bell with "2", news sheet: quest offer (Accept / No), milestone of the opponent; Accept →
+  "0 / 40 Fish", progress bar, Deliver; Deliver → "5 / 40", Deliver disabled at 0 in store;
+  the Warnings switch goes off and on through the server.
+- [ ] Village trader in the market and "Upgrade free": need a trade post (library, 50
+  residents, research) and full reputation; not reachable in a fresh game. Covered by the
+  core tests against the browser's HTML (`view.test.ts`) and the fixtures; look at them in a
+  grown game (e.g. Milan's "Iphone First").
+- Screenshots in `ui-shots/app/97-*.png` (390 px wide, not committed).
+
 ### 18 news count on the bell (#94, 2026-12-17)
 - The count was an overlay outside the glass and ended up behind it (the
   `GlassEffectContainer` draws its glass over overlays). Now it is part of the button's label,
