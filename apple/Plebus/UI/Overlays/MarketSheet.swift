@@ -177,7 +177,7 @@ private struct VillageMarketSection: View {
             VStack(alignment: .leading, spacing: 6) {
                 RichTextView(rich: village.reputation, size: 14)
                 ProgressView(value: village.reputationFraction)
-                    .tint(.plebusBad)
+                    .tint(.plebusReputation)
             }
             ForEach(village.goods) { good in
                 VStack(alignment: .leading, spacing: 4) {

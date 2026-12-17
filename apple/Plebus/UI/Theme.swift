@@ -18,6 +18,8 @@ extension Color {
     static let plebusGood = Color(hex: 0x4ade80)
     static let plebusBad = Color(hex: 0xf87171)
     static let plebusAmber = Color(hex: 0xfacc15)
+    /// `.rep-bar i`: the village reputation bar.
+    static let plebusReputation = Color(hex: 0xc9b48a)
 
     /// `Color(hex: 0x38bdf8)`.
     init(hex: UInt32, opacity: Double = 1) {
