@@ -21,6 +21,8 @@ struct GameScreen: View {
                     .ignoresSafeArea()
                 VStack(spacing: gap) {
                     TopBar(model: model, top: hud.topBar, landscape: landscape)
+                        // The HUD grows with Dynamic Type only so far, or it would cover the map (#100).
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     if let banner = hud.pauseBanner {
                         PauseBannerBar(model: model, banner: banner)
                     }
@@ -75,6 +77,7 @@ struct GameScreen: View {
                     HStack {
                         Spacer(minLength: 0)
                         ZoomButtons(model: model, zoom: hud.zoom)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                 }
                 if !landscape, let panel = hud.panel {
@@ -89,6 +92,7 @@ struct GameScreen: View {
                     PlacingPillBar(model: model, pill: pill)
                 }
                 BuildBar(model: model, bar: hud.buildBar, landscape: landscape)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
     }

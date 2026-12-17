@@ -21,11 +21,12 @@ struct SpeedControl: View {
                     .foregroundStyle(speed.paused ? amber : Color.plebusText)
                     .frame(width: 30, height: 28)
                     .background(Capsule().fill(speed.paused ? amber.opacity(0.25) : Color.clear))
-                    .contentShape(Capsule())
+                    // 44 pt tall hit target around the 28 pt segment (#100).
+                    .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.plain)
             .opacity(speed.canPause ? 1 : 0.45)
-            .accessibilityLabel(Text(speed.pause.label.plainText()))
+            .accessibilityLabel(Text(speed.pause.spokenLabel))
             .accessibilityIdentifier(speed.pause.id)
             ForEach(Array(speed.options.enumerated()), id: \.offset) { _, option in
                 Button {
@@ -37,10 +38,10 @@ struct SpeedControl: View {
                         .padding(.horizontal, 8)
                         .frame(height: 28)
                         .background(Capsule().fill(option.active ? Color.plebusAccent.opacity(0.3) : Color.clear))
-                        .contentShape(Capsule())
+                        .contentShape(Rectangle().inset(by: -8))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: option.title))
+                .accessibilityLabel(Text(verbatim: option.a11y ?? option.title))
                 .accessibilityAddTraits(option.active ? .isSelected : [])
                 .accessibilityIdentifier(option.action.actionId)
             }

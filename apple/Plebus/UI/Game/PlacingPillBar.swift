@@ -25,7 +25,7 @@ struct PlacingPillBar: View {
             }
             .glassButtonStyle()
             .buttonBorderShape(.circle)
-            .accessibilityLabel(Text(pill.stop.label.plainText()))
+            .accessibilityLabel(Text(pill.stop.spokenLabel))
             .accessibilityIdentifier(pill.stop.id)
         }
         .padding(.leading, 14)

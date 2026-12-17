@@ -53,7 +53,7 @@ struct NewGameScreen: View {
                         }
                         .buttonStyle(.borderless)
                         .disabled(!newGame.randomSeed.enabled)
-                        .accessibilityLabel(Text(newGame.randomSeed.label.plainText()))
+                        .accessibilityLabel(Text(newGame.randomSeed.spokenLabel))
                         .accessibilityIdentifier(newGame.randomSeed.id)
                     }
                 } header: {

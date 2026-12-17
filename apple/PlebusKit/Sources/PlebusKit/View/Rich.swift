@@ -107,6 +107,11 @@ public struct CoreButton: Codable, Equatable, Identifiable, Sendable {
     public let enabled: Bool
     public let tone: ButtonTone?
     public let action: JSONValue
+    /// The VoiceOver label when the visible one is only icons or numbers (#100).
+    public let a11y: String?
+
+    /// What VoiceOver says: the core's `a11y`, else the label as text.
+    public var spokenLabel: String { a11y ?? label.plainText() }
 }
 
 public struct Row: Codable, Equatable, Sendable {

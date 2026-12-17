@@ -92,7 +92,7 @@ struct StatsSheet: View {
                                 .glassCapsule(tint: active ? Color.plebusAccent : nil, interactive: true)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(player.label.plainText()))
+                        .accessibilityLabel(Text(player.spokenLabel))
                         .accessibilityAddTraits(active ? .isSelected : [])
                         .accessibilityIdentifier(player.id)
                     }

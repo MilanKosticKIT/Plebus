@@ -3529,6 +3529,60 @@ var PlebusCoreBundle = (function(exports) {
 			close: makeButton("research.close", "Back to the game", true, "primary")
 		};
 	}
+	// apple/core/src/a11y.ts
+	/** Rich text as spoken: goods, buildings and people by name, no dots or key hints. */
+	function spoken(r, now = 0) {
+		return r.map((p) => "text" in p ? p.text : "good" in p ? ` ${RESOURCE_NAMES[p.good]} ` : "building" in p ? ` ${BUILDING_NAMES[p.building]} ` : "people" in p ? " residents " : "countdown" in p ? `${Math.max(0, Math.ceil((p.countdown.untilMs - (now - p.countdown.at) * p.countdown.pace) / 1e3))} s` : "").join("").replace(/\s+/g, " ").trim();
+	}
+	var hasWords = (s) => /\p{L}{2}/u.test(s);
+	/** The spoken label of a button whose label alone says too little; undefined when it is fine. */
+	function label(b, newsCount) {
+		const [kind, ...args] = b.id.split(":");
+		const said = spoken(b.label);
+		switch (kind) {
+			case "top.news": return newsCount ? `${said}, ${newsCount} unread` : void 0;
+			case "market.trade":
+			case "market.village": {
+				const [resource, amount] = args;
+				const n = Number(amount);
+				return `${n > 0 ? "Buy" : "Sell"} ${Math.abs(n)} ${RESOURCE_NAMES[resource] ?? resource}`;
+			}
+			case "market.up": return `Sell ${RESOURCE_NAMES[args[0]] ?? args[0]} earlier`;
+			default: return !hasWords(said) ? said || b.id : b.label.some((p) => "good" in p || "building" in p || "people" in p) ? said : void 0;
+		}
+	}
+	function isButton(o) {
+		return typeof o.id === "string" && Array.isArray(o.label) && typeof o.action === "object" && typeof o.enabled === "boolean";
+	}
+	/** Adds `a11y` to the buttons of a built view that need one (walks the whole view once). */
+	function addA11y(view, newsCount) {
+		const walk = (o) => {
+			if (Array.isArray(o)) for (const x of o) walk(x);
+			else if (o && typeof o === "object") {
+				const rec = o;
+				if (isButton(rec)) {
+					const a11y = label(rec, newsCount);
+					if (a11y) rec.a11y = a11y;
+					return;
+				}
+				for (const v of Object.values(rec)) walk(v);
+			}
+		};
+		walk(view);
+		return view;
+	}
+	/** The map as one VoiceOver element: "Map, 131 buildings, your Woodcutter level 2 selected". */
+	function mapLabel(c) {
+		const { world } = c;
+		const parts = [`Map, ${world.buildings.length} buildings`];
+		const b = c.selected();
+		if (b) {
+			const owner = b.owner === c.myId ? "your" : `${c.nameOf(b.owner) ?? "the village"}’s`;
+			parts.push(`${owner} ${BUILDING_NAMES[b.type]} level ${b.level} selected`);
+		}
+		if (c.placing) parts.push(`placing ${BUILDING_NAMES[c.placing]}`);
+		return parts.join(", ");
+	}
 	// apple/core/src/panel.ts
 	var UNPAID = () => rich(text("Unpaid: no money for its upkeep", "bad"));
 	var row$1 = (label, ...value) => ({
@@ -3878,6 +3932,7 @@ var PlebusCoreBundle = (function(exports) {
 				options: SPEEDS.map((s) => ({
 					label: `${s}×`,
 					title: `Speed ${s}×`,
+					a11y: `Speed ${s} times`,
 					active: s === world.speed,
 					action: button(`top.speed:${s}`)
 				}))
@@ -4469,7 +4524,7 @@ var PlebusCoreBundle = (function(exports) {
 				zoomIn: "Zoom in",
 				zoomOut: "Zoom out"
 			},
-			mapLabel: "Map"
+			mapLabel: mapLabel(c)
 		};
 	}
 	/** The Mac menu bar: each item is a button of a screen, enabled only where that screen is. */
@@ -4497,7 +4552,8 @@ var PlebusCoreBundle = (function(exports) {
 		const news = inGame ? newsView(c) : null;
 		if (c.newsUnreadFrom !== null && !news && inGame) c.newsUnreadFrom = null;
 		const overlay = c.helpOpen ? "help" : menu ? "menu" : stats ? "stats" : news ? "news" : research ? "research" : market ? "market" : victoryView ? "victory" : null;
-		return {
+		const game = hud(c, now);
+		return addA11y({
 			screen: c.screen,
 			overlay,
 			version: c.version,
@@ -4511,7 +4567,7 @@ var PlebusCoreBundle = (function(exports) {
 			newGame: c.screen === "newgame" ? newGame(c) : null,
 			load: c.screen === "load" ? load(c) : null,
 			login: c.screen === "login" ? login(c) : null,
-			game: hud(c, now),
+			game,
 			menu,
 			stats,
 			research,
@@ -4525,7 +4581,7 @@ var PlebusCoreBundle = (function(exports) {
 				external: "Open in Safari"
 			} : null,
 			victory: victoryView
-		};
+		}, game?.topBar.newsCount ?? null);
 	}
 	// client/src/outline.ts
 	/**

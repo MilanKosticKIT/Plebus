@@ -32,6 +32,8 @@ export interface Button {
   enabled: boolean;
   tone?: ButtonTone;
   action: CoreEvent;
+  /** VoiceOver label when the visible one is only icons or numbers (#100): "Buy 10 Wood". */
+  a11y?: string;
 }
 
 export interface Row {
@@ -228,8 +230,8 @@ export interface TopBarView {
     paused: boolean;
     pause: Button;
     canPause: boolean;
-    /** `title` is the accessibility label, "Speed 2×". */
-    options: { label: string; title: string; active: boolean; action: CoreEvent }[];
+    /** `title` is the browser's tooltip, "Speed 2×"; `a11y` the spoken label, "Speed 2 times" (#100). */
+    options: { label: string; title: string; a11y: string; active: boolean; action: CoreEvent }[];
   };
   /** The news center's bell (#22) and its unread count ("3", "9+"), null without unread news. */
   news: Button;

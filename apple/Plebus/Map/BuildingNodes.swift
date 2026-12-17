@@ -314,8 +314,10 @@ final class BuildingNodes {
             ship.texture = texture
         }
         // Comes in from further out, along the direction away from the post, and stops on the berth.
-        let out = approaching ? 1 + (3 * max(0, left)) / approachMs : 1
+        // Reduce Motion (#100): no sailing in, the ship is simply at the berth.
+        let moving = approaching && !UIAccessibility.isReduceMotionEnabled
+        let out = moving ? 1 + (3 * max(0, left)) / approachMs : 1
         ship.position = mapPoint(dx * size * out, dy * size * out)
-        ship.alpha = approaching ? CGFloat(min(1, 1.5 - left / approachMs)) : 1
+        ship.alpha = moving ? CGFloat(min(1, 1.5 - left / approachMs)) : 1
     }
 }

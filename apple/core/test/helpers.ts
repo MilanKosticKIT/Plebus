@@ -14,7 +14,7 @@ import {
 } from '../../../shared/src/index.ts';
 import { ClientCore } from '../src/core.ts';
 import type { CoreEvent } from '../src/events.ts';
-import type { InitData, Output, SceneView } from '../src/view.ts';
+import type { Button, InitData, Output, SceneView } from '../src/view.ts';
 
 export const SETTINGS: GameSettings = { ...DEFAULT_SETTINGS, seed: 4242, mapType: 'coast', mapSize: 'small', start: 'much', peopleGoal: 500, goldGoal: 5000 };
 export const GAME_ID = 'g1';
@@ -163,6 +163,17 @@ export function playScene(steps: number): { delta: SceneView; merged: SceneView;
     const delta = JSON.parse(JSON.stringify(h.core.scene.view(have?.versions))) as SceneView;
     have = mergedScene(delta, have);
     out.push({ delta, merged: have, full: JSON.parse(JSON.stringify(h.core.scene.view())) as SceneView });
+  }
+  return out;
+}
+
+/** Every Button in a view (anything with id, label, enabled and action). */
+export function buttons(o: unknown, out: Button[] = []): Button[] {
+  if (Array.isArray(o)) for (const x of o) buttons(x, out);
+  else if (o && typeof o === 'object') {
+    const r = o as Record<string, unknown>;
+    if (typeof r.id === 'string' && Array.isArray(r.label) && typeof r.action === 'object' && typeof r.enabled === 'boolean') out.push(r as unknown as Button);
+    else for (const v of Object.values(r)) buttons(v, out);
   }
   return out;
 }

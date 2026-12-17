@@ -347,6 +347,7 @@
           {
             "label": "1×",
             "title": "Speed 1×",
+            "a11y": "Speed 1 times",
             "active": true,
             "action": {
               "e": "button",
@@ -356,6 +357,7 @@
           {
             "label": "2×",
             "title": "Speed 2×",
+            "a11y": "Speed 2 times",
             "active": false,
             "action": {
               "e": "button",
@@ -365,6 +367,7 @@
           {
             "label": "5×",
             "title": "Speed 5×",
+            "a11y": "Speed 5 times",
             "active": false,
             "action": {
               "e": "button",
@@ -817,7 +820,7 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out"
     },
-    "mapLabel": "Map"
+    "mapLabel": "Map, 113 buildings"
   },
   "menu": null,
   "stats": {
@@ -844,7 +847,8 @@
           "e": "button",
           "id": "stats.player:bot"
         },
-        "tone": "primary"
+        "tone": "primary",
+        "a11y": "Bot (you) residents 670"
       }
     ],
     "residents": 670,

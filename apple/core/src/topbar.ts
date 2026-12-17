@@ -97,7 +97,7 @@ export function topBarView(c: ClientCore): TopBarView | null {
       // aria-disabled in the browser: still clickable, it then says who may pause.
       pause: makeButton('top.pause', isHost ? verb : `Only ${c.nameOf(c.host) ?? 'the host'} can ${verb.toLowerCase()} the game`, true),
       canPause: isHost,
-      options: SPEEDS.map((s) => ({ label: `${s}×`, title: `Speed ${s}×`, active: s === world.speed, action: button(`top.speed:${s}`) })),
+      options: SPEEDS.map((s) => ({ label: `${s}×`, title: `Speed ${s}×`, a11y: `Speed ${s} times`, active: s === world.speed, action: button(`top.speed:${s}`) })),
     },
     // index.html #news-btn, between the speed and the statistics (#22).
     news: makeButton('top.news', 'News'),

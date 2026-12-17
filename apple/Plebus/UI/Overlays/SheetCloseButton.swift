@@ -13,7 +13,7 @@ struct SheetCloseButton: View {
         } label: {
             Image(systemName: "xmark")
         }
-        .accessibilityLabel(Text(button.label.plainText()))
+        .accessibilityLabel(Text(button.spokenLabel))
         .accessibilityIdentifier(button.id)
     }
 }
@@ -35,7 +35,7 @@ struct SmallCoreButton: View {
         .glassButtonStyle(prominent: prominent)
         .controlSize(.small)
         .disabled(!button.enabled)
-        .accessibilityLabel(Text(button.label.plainText()))
+        .accessibilityLabel(Text(button.spokenLabel))
         .accessibilityIdentifier(button.id)
     }
 }

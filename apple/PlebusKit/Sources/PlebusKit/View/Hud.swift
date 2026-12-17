@@ -23,8 +23,10 @@ public struct GoodGroup: Codable, Equatable, Identifiable, Sendable {
 public struct SpeedView: Codable, Equatable, Sendable {
     public struct Option: Codable, Equatable, Sendable {
         public let label: String
-        /// Accessibility label, "Speed 2×".
+        /// The browser's tooltip, "Speed 2×".
         public let title: String
+        /// The spoken label, "Speed 2 times" (#100); optional for older cores.
+        public let a11y: String?
         public let active: Bool
         public let action: JSONValue
     }

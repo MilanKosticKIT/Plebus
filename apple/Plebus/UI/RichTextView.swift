@@ -8,14 +8,18 @@ struct RichTextView: View {
     let rich: Rich
     var size: CGFloat = 15
     var color: Color = .plebusText
+    /// Dynamic Type (#100): the size grows with the user's text size; the HUD caps it with
+    /// `.dynamicTypeSize(...)`.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
+        let scaled = (size * scale).rounded()
         if rich.contains(where: { if case .countdown = $0 { return true } else { return false } }) {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                RichText.text(rich, size: size, color: color, now: AppModel.now())
+                RichText.text(rich, size: scaled, color: color, now: AppModel.now())
             }
         } else {
-            RichText.text(rich, size: size, color: color, now: 0)
+            RichText.text(rich, size: scaled, color: color, now: 0)
         }
     }
 }
@@ -109,7 +113,7 @@ struct CoreButtonView: View {
         .tint(isPrimary ? Color.plebusAccent : (button.tone == .danger ? Color.plebusBad : nil))
         .controlSize(.large)
         .disabled(!button.enabled)
-        .accessibilityLabel(Text(button.label.plainText()))
+        .accessibilityLabel(Text(button.spokenLabel))
         .accessibilityIdentifier(button.id)
     }
 }

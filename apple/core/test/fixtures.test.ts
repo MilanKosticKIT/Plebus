@@ -5,16 +5,19 @@ process.env.TZ = 'UTC';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { spoken } from '../src/a11y.ts';
 import { artCatalog } from '../src/art.ts';
 import type { SceneView, TerrainView } from '../src/view.ts';
-import { GAME_ID, Harness, mapMessage, midGame, playScene, stateMessage, withHuman } from './helpers.ts';
+import { buttons, GAME_ID, Harness, mapMessage, midGame, playScene, stateMessage, withHuman } from './helpers.ts';
 
 const DIR = fileURLToPath(new URL('../../PlebusKit/Tests/PlebusKitTests/Fixtures/', import.meta.url));
 
 const written = new Set<string>();
+const views: [string, unknown][] = [];
 function write(name: string, value: unknown): void {
   writeFileSync(`${DIR}${name}.json`, `${JSON.stringify(value, null, 2)}\n`);
   written.add(`${name}.json`);
+  if (name.startsWith('appview-')) views.push([name, JSON.parse(JSON.stringify(value))]);
 }
 
 describe('fixtures for PlebusKit', () => {
@@ -141,5 +144,15 @@ describe('fixtures for PlebusKit', () => {
     written.add('scenes-deltas.json');
 
     expect(written.size).toBeGreaterThanOrEqual(20);
+
+    // VoiceOver (#100): every button in every view says something in words.
+    let count = 0;
+    for (const [name, view] of views) {
+      for (const b of buttons(view)) {
+        count++;
+        expect(b.a11y ?? spoken(b.label), `${name}: ${b.id}`).toMatch(/\p{L}{2}/u);
+      }
+    }
+    expect(count).toBeGreaterThan(200);
   }, 60_000);
 });

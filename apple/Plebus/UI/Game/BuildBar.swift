@@ -81,7 +81,7 @@ struct BuildBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(bar.toggle.label.plainText()))
+            .accessibilityLabel(Text(bar.toggle.spokenLabel))
             .accessibilityIdentifier(bar.toggle.id)
         } else {
             Button {
@@ -96,7 +96,7 @@ struct BuildBar: View {
             }
             .buttonStyle(.plain)
             .glassCircle(interactive: true)
-            .accessibilityLabel(Text(bar.toggle.label.plainText()))
+            .accessibilityLabel(Text(bar.toggle.spokenLabel))
             .accessibilityIdentifier(bar.toggle.id)
         }
     }

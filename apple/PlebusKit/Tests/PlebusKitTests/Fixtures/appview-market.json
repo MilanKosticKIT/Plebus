@@ -347,6 +347,7 @@
           {
             "label": "1×",
             "title": "Speed 1×",
+            "a11y": "Speed 1 times",
             "active": true,
             "action": {
               "e": "button",
@@ -356,6 +357,7 @@
           {
             "label": "2×",
             "title": "Speed 2×",
+            "a11y": "Speed 2 times",
             "active": false,
             "action": {
               "e": "button",
@@ -365,6 +367,7 @@
           {
             "label": "5×",
             "title": "Speed 5×",
+            "a11y": "Speed 5 times",
             "active": false,
             "action": {
               "e": "button",
@@ -663,7 +666,8 @@
             "e": "button",
             "id": "panel.upgrade"
           },
-          "tone": "action"
+          "tone": "action",
+          "a11y": "Upgrade Wood 20 Stone 18 Money 12 Boards 3 Nails 2"
         },
         {
           "id": "panel.upgradeFree",
@@ -1032,7 +1036,7 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out"
     },
-    "mapLabel": "Map"
+    "mapLabel": "Map, 113 buildings, your Caravan post level 1 selected"
   },
   "menu": null,
   "stats": null,
@@ -1784,7 +1788,8 @@
                 "e": "button",
                 "id": "market.village:glass:-1"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Sell 1 Glass"
             },
             {
               "id": "market.village:glass:-10",
@@ -1798,7 +1803,8 @@
                 "e": "button",
                 "id": "market.village:glass:-10"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Sell 10 Glass"
             }
           ]
         },
@@ -1829,7 +1835,8 @@
                 "e": "button",
                 "id": "market.village:iron:-1"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Sell 1 Iron"
             },
             {
               "id": "market.village:iron:-10",
@@ -1843,7 +1850,8 @@
                 "e": "button",
                 "id": "market.village:iron:-10"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Sell 10 Iron"
             }
           ]
         },
@@ -1874,7 +1882,8 @@
                 "e": "button",
                 "id": "market.village:fish:1"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Buy 1 Fish"
             },
             {
               "id": "market.village:fish:10",
@@ -1888,7 +1897,8 @@
                 "e": "button",
                 "id": "market.village:fish:10"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Buy 10 Fish"
             }
           ]
         },
@@ -1919,7 +1929,8 @@
                 "e": "button",
                 "id": "market.village:bread:1"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Buy 1 Bread"
             },
             {
               "id": "market.village:bread:10",
@@ -1933,7 +1944,8 @@
                 "e": "button",
                 "id": "market.village:bread:10"
               },
-              "tone": "action"
+              "tone": "action",
+              "a11y": "Buy 10 Bread"
             }
           ]
         }
@@ -1991,7 +2003,8 @@
               "e": "button",
               "id": "market.trade:wood:1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 1 Wood"
           },
           {
             "id": "market.trade:wood:10",
@@ -2005,7 +2018,8 @@
               "e": "button",
               "id": "market.trade:wood:10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 10 Wood"
           }
         ],
         "sellPrice": [
@@ -2029,7 +2043,8 @@
               "e": "button",
               "id": "market.trade:wood:-1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 1 Wood"
           },
           {
             "id": "market.trade:wood:-10",
@@ -2043,7 +2058,8 @@
               "e": "button",
               "id": "market.trade:wood:-10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 10 Wood"
           }
         ],
         "auto": {
@@ -2096,7 +2112,8 @@
               "e": "button",
               "id": "market.trade:stone:1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 1 Stone"
           },
           {
             "id": "market.trade:stone:10",
@@ -2110,7 +2127,8 @@
               "e": "button",
               "id": "market.trade:stone:10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 10 Stone"
           }
         ],
         "sellPrice": [
@@ -2134,7 +2152,8 @@
               "e": "button",
               "id": "market.trade:stone:-1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 1 Stone"
           },
           {
             "id": "market.trade:stone:-10",
@@ -2148,7 +2167,8 @@
               "e": "button",
               "id": "market.trade:stone:-10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 10 Stone"
           }
         ],
         "auto": {
@@ -2181,7 +2201,8 @@
               "e": "button",
               "id": "market.up:stone"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell Stone earlier"
           },
           "note": null
         }
@@ -2214,7 +2235,8 @@
               "e": "button",
               "id": "market.trade:fish:1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 1 Fish"
           },
           {
             "id": "market.trade:fish:10",
@@ -2228,7 +2250,8 @@
               "e": "button",
               "id": "market.trade:fish:10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 10 Fish"
           }
         ],
         "sellPrice": [
@@ -2252,7 +2275,8 @@
               "e": "button",
               "id": "market.trade:fish:-1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 1 Fish"
           },
           {
             "id": "market.trade:fish:-10",
@@ -2266,7 +2290,8 @@
               "e": "button",
               "id": "market.trade:fish:-10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 10 Fish"
           }
         ],
         "auto": {
@@ -2299,7 +2324,8 @@
               "e": "button",
               "id": "market.up:fish"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell Fish earlier"
           },
           "note": null
         }
@@ -2332,7 +2358,8 @@
               "e": "button",
               "id": "market.trade:bread:1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 1 Bread"
           },
           {
             "id": "market.trade:bread:10",
@@ -2346,7 +2373,8 @@
               "e": "button",
               "id": "market.trade:bread:10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 10 Bread"
           }
         ],
         "sellPrice": [
@@ -2370,7 +2398,8 @@
               "e": "button",
               "id": "market.trade:bread:-1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 1 Bread"
           },
           {
             "id": "market.trade:bread:-10",
@@ -2384,7 +2413,8 @@
               "e": "button",
               "id": "market.trade:bread:-10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 10 Bread"
           }
         ],
         "auto": {
@@ -2417,7 +2447,8 @@
               "e": "button",
               "id": "market.up:bread"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell Bread earlier"
           },
           "note": null
         }
@@ -2450,7 +2481,8 @@
               "e": "button",
               "id": "market.trade:boards:1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 1 Boards"
           },
           {
             "id": "market.trade:boards:10",
@@ -2464,7 +2496,8 @@
               "e": "button",
               "id": "market.trade:boards:10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Buy 10 Boards"
           }
         ],
         "sellPrice": [
@@ -2488,7 +2521,8 @@
               "e": "button",
               "id": "market.trade:boards:-1"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 1 Boards"
           },
           {
             "id": "market.trade:boards:-10",
@@ -2502,7 +2536,8 @@
               "e": "button",
               "id": "market.trade:boards:-10"
             },
-            "tone": "action"
+            "tone": "action",
+            "a11y": "Sell 10 Boards"
           }
         ],
         "auto": {

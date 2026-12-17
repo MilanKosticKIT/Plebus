@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The colour tokens of the browser's `style.css :root` (PLAN §6).
 enum Theme {
@@ -12,8 +13,10 @@ extension Color {
     static let plebusBorder = Color(red: 148 / 255, green: 163 / 255, blue: 184 / 255, opacity: 0.18)
     static let plebusText = Color(hex: 0xe2e8f0)
     /// Lighter than the browser's `--muted` (#94a3b8): on glass over the bright map that grey was
-    /// hard to read (Milan, 2026-12-16).
-    static let plebusMuted = Color(hex: 0xcbd5e1)
+    /// hard to read (Milan, 2026-12-16). With Increase Contrast it is the text colour (#100).
+    static let plebusMuted = Color(UIColor { traits in
+        traits.accessibilityContrast == .high ? UIColor(red: 0xe2 / 255, green: 0xe8 / 255, blue: 0xf0 / 255, alpha: 1) : UIColor(red: 0xcb / 255, green: 0xd5 / 255, blue: 0xe1 / 255, alpha: 1)
+    })
     static let plebusAccent = Color(hex: 0x38bdf8)
     static let plebusGood = Color(hex: 0x4ade80)
     static let plebusBad = Color(hex: 0xf87171)

@@ -176,6 +176,17 @@ final class FixtureTests: XCTestCase {
         XCTAssertEqual(scene, sequence.expected)
     }
 
+    /// VoiceOver labels from the core (#100): icon and number buttons get words.
+    func testSpokenLabels() throws {
+        let market = try XCTUnwrap(Fixture.decode(AppView.self, "appview-market").market)
+        let plus = try XCTUnwrap(market.goods.flatMap(\.buy).first { $0.id.hasPrefix("market.trade:") && $0.id.hasSuffix(":10") })
+        XCTAssertTrue(plus.spokenLabel.hasPrefix("Buy 10 "), plus.spokenLabel)
+        let news = try XCTUnwrap(Fixture.decode(AppView.self, "appview-game").game?.topBar)
+        XCTAssertEqual(news.stats.spokenLabel, "Statistics")
+        XCTAssertEqual(news.speed.options.first?.a11y, "Speed 1 times")
+        XCTAssertTrue(try XCTUnwrap(Fixture.decode(AppView.self, "appview-game-woodcutter-selected").game?.mapLabel).contains("Woodcutter level"))
+    }
+
     func testTerrainArtOutput() throws {
         let t = try Fixture.decode(TerrainView.self, "terrain-small")
         XCTAssertEqual(t.tiles.count, t.width * t.height)

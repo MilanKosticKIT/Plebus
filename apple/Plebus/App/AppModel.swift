@@ -54,6 +54,7 @@ final class AppModel {
             driver.onView = { [weak self] view in
                 // Key hints ({key} parts) only with a hardware keyboard (#98).
                 RichText.showKeys = view.keyboard
+                self?.announceToasts(view.toasts)
                 self?.view = view
             }
             driver.onScene = { [weak self] in self?.scene = $0 }
@@ -205,6 +206,18 @@ final class AppModel {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.driver?.tick() }
+        }
+    }
+
+    /// VoiceOver reads each new toast once (#100).
+    @ObservationIgnored private var announcedToast = -1
+
+    private func announceToasts(_ toasts: [Toast]) {
+        for toast in toasts where toast.id > announcedToast {
+            announcedToast = toast.id
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: toast.text)
+            }
         }
     }
 

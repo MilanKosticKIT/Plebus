@@ -17,7 +17,7 @@ struct ZoomButtons: View {
                 // ART-FALLBACK: SF Symbols plus/minus/scope for the browser's drawn zoom icons.
                 circle(symbol: "plus", label: zoom.zoomIn, id: "zoom.in") { model.zoom(by: ZoomButtons.step) }
                 circle(symbol: "minus", label: zoom.zoomOut, id: "zoom.out") { model.zoom(by: 1 / ZoomButtons.step) }
-                circle(symbol: "scope", label: zoom.home.label.plainText(), id: zoom.home.id) { model.send(zoom.home.action) }
+                circle(symbol: "scope", label: zoom.home.spokenLabel, id: zoom.home.id) { model.send(zoom.home.action) }
             }
         }
         .accessibilityElement(children: .contain)

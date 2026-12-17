@@ -76,7 +76,7 @@ struct TopBar: View {
         }
         .buttonStyle(.plain)
         .glassCapsule(interactive: true)
-        .accessibilityLabel(Text(top.me.label.plainText()))
+        .accessibilityLabel(Text(top.me.spokenLabel))
         .accessibilityIdentifier(top.me.id)
     }
 
@@ -104,7 +104,7 @@ struct TopBar: View {
             }
             .buttonStyle(.plain)
             .glassCapsule(interactive: true)
-            .accessibilityLabel(Text(player.label.plainText()))
+            .accessibilityLabel(Text(player.spokenLabel))
             .accessibilityIdentifier(player.id)
         }
     }
@@ -125,7 +125,6 @@ struct TopBar: View {
                         .allowsHitTesting(false)
                 }
             }
-            .accessibilityValue(Text(verbatim: top.newsCount ?? ""))
     }
 
     private var statsButton: some View {
@@ -147,12 +146,13 @@ struct TopBar: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.plebusText)
                 .frame(width: 34, height: 34)
-                .contentShape(Circle())
+                // A 44 pt hit target around the 34 pt circle (#100).
+                .contentShape(Circle().inset(by: -5))
         }
         .buttonStyle(.plain)
         .glassCircle(interactive: true)
         .disabled(!button.enabled)
-        .accessibilityLabel(Text(button.label.plainText()))
+        .accessibilityLabel(Text(button.spokenLabel))
         .accessibilityIdentifier(button.id)
     }
 }

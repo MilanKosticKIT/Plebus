@@ -13,7 +13,7 @@ struct BackToolbarButton: View {
             Label(button.label.plainText(), systemImage: "chevron.backward")
         }
         .disabled(!button.enabled)
-        .accessibilityLabel(Text(button.label.plainText()))
+        .accessibilityLabel(Text(button.spokenLabel))
         .accessibilityIdentifier(button.id)
     }
 }

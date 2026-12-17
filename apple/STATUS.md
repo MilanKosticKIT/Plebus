@@ -29,7 +29,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 20 | #96 | the app on the iPad | Schreib | [~] |
 | 21 | #98 | keyboard, mouse, hover | Schreib | [~] |
 | 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
-| 23 | #100 | accessibility | Schreib | [ ] |
+| 23 | #100 | accessibility | Schreib | [~] |
 | 24 | #101 | App Store, TestFlight texts | Schreib | [ ] |
 | 25 | #102 | robustness | Schreib | [~] |
 | 26 | #103 | measuring tools | Schreib | [~] |
@@ -252,6 +252,28 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Not done: Mac UI tests (the iOS UI test target is iOS only; run the app by hand first),
   signing for the Mac (Milan's team in Local.xcconfig should cover it).
 
+### 23 accessibility (Schreib, 2026-12-17)
+- Core (`apple/core/src/a11y.ts`): `Button.a11y` where the label alone says too little,
+  set in one pass over the built view: market ± steps "Buy 10 Wood" / "Sell 1 Fish", the sell
+  order ↑ "Sell Wood earlier" (browser title "Sell earlier"), the bell "News, 3 unread"
+  (index.html aria-label "News" + the badge), and any label with good/building/people icons
+  spoken with names ("Upgrade Wood 12"). Speed options get `a11y` "Speed 2 times". The map's
+  label is a summary: "Map, 131 buildings, your Woodcutter level 2 selected, placing
+  Sawmill". `fixtures.test.ts` checks that every button in every view says something in words.
+- Swift: `CoreButton.spokenLabel` (a11y or label text) on every button; sheets already have
+  navigation titles (headers for VoiceOver), panel and build menu titles are headers. New
+  toasts are announced when VoiceOver runs.
+- Dynamic Type: `RichTextView` scales with `@ScaledMetric(relativeTo: .body)`, so all rich
+  text (panel, sheets, news, market rows) grows; top bar, build bar and zoom buttons are capped
+  at `xxxLarge`. Texts set with a fixed `.font(.system(size:))` outside `RichTextView` do not
+  grow yet (sheet subtitles, small notes) — moving them to text styles would touch many files;
+  left until Milan has looked at the largest size.
+- Reduce Motion: the trader ship no longer sails in, it is at the berth. Camera moves were
+  already jumps, toasts only fade.
+- Increase Contrast: `plebusMuted` becomes the text colour (dynamic `UIColor`).
+- Hit targets: top-bar circles (34 pt) and speed segments (28 pt) get a 44 pt content shape
+  without changing the layout.
+
 ### 25 robustness (Schreib, 2026-12-17)
 - `GameConnection` (PlebusKit, tested with the fake clock):
   - `setReachable(Bool)`: no tries without a network, a try at once when it is back.
@@ -326,6 +348,16 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   old outline until the next change. Harmless in practice.
 
 ## Not verified / needs the Mac
+- 23 (Accessibility Inspector / VoiceOver in the simulator):
+  - Main menu → new game or join → build a woodcutter with VoiceOver only: every button is
+    read with words (market: "Buy 10 Wood"; bell: "News, 3 unread"; speed: "Speed 2 times");
+    the map reads "Map, … buildings, your Woodcutter level 1 selected".
+  - Largest text size (Settings → Accessibility → Larger Text, max): panel, news, market and
+    pause menu grow and stay usable; the top bar stops growing at xxxLarge.
+  - Reduce Motion on: the trader's ship appears at the berth without sailing in.
+  - Increase Contrast on: muted text turns bright.
+  - The 44 pt hit areas (`contentShape(… .inset(by: -5/-8))`) really catch taps just outside
+    the drawn circle/segment, without stealing taps from the neighbour.
 - 26 (please write the numbers here):
   - Compiles: `OSSignposter.beginInterval("part", id:, "\(part, privacy: .public)")` in
     `App/Log.swift`, the `Measure.run` closures in `MapScene.applyScene` (implicit self in

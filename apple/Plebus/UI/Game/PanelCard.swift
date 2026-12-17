@@ -96,7 +96,7 @@ struct PanelCard: View {
         .glassButtonStyle()
         .buttonBorderShape(.circle)
         .controlSize(.small)
-        .accessibilityLabel(Text(panel.help.label.plainText()))
+        .accessibilityLabel(Text(panel.help.spokenLabel))
         .accessibilityIdentifier(panel.help.id)
     }
 }

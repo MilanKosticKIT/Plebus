@@ -1,5 +1,6 @@
 // Builds the AppView: the screens before the game (main.ts renderMain, renderConfigurator,
 // renderSaves, renderLogin; client/index.html), the pause menu, victory, help, and the HUD.
+import { addA11y, mapLabel } from './a11y.ts';
 import {
   MAP_SIZES,
   PLAYER_COLORS,
@@ -249,7 +250,7 @@ function hud(c: ClientCore, now: number): GameHud | null {
     tip: tipView(c),
     nerd: c.nerdOn ? c.nerd.view(c, now) : null,
     zoom: { home: makeButton('zoom.home', 'Centre on my buildings'), zoomIn: 'Zoom in', zoomOut: 'Zoom out' },
-    mapLabel: 'Map',
+    mapLabel: mapLabel(c),
   };
 }
 
@@ -295,7 +296,8 @@ export function buildView(c: ClientCore, now: number): AppView {
             : victoryView
               ? 'victory'
               : null;
-  return {
+  const game = hud(c, now);
+  const view: AppView = {
     screen: c.screen,
     overlay,
     version: c.version,
@@ -309,7 +311,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     newGame: c.screen === 'newgame' ? newGame(c) : null,
     load: c.screen === 'load' ? load(c) : null,
     login: c.screen === 'login' ? login(c) : null,
-    game: hud(c, now),
+    game,
     menu,
     stats,
     research,
@@ -318,4 +320,5 @@ export function buildView(c: ClientCore, now: number): AppView {
     help: c.helpPage ? { url: `${c.manualBase}${c.helpPage}`, open: c.helpOpen, close: makeButton('help.close', 'Close encyclopedia'), title: 'Encyclopedia', external: 'Open in Safari' } : null,
     victory: victoryView,
   };
+  return addA11y(view, game?.topBar.newsCount ?? null);
 }
