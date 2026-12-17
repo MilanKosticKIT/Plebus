@@ -6,6 +6,73 @@
   "offlineText": "Connection lost, reconnecting…",
   "fps": 60,
   "keyboard": false,
+  "commands": {
+    "newGame": {
+      "id": "main.new",
+      "label": [
+        {
+          "text": "New Game"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.new"
+      }
+    },
+    "save": {
+      "id": "top.menu",
+      "label": [
+        {
+          "text": "Save Game…"
+        }
+      ],
+      "enabled": false,
+      "action": {
+        "e": "button",
+        "id": "top.menu"
+      }
+    },
+    "load": {
+      "id": "main.load",
+      "label": [
+        {
+          "text": "Load Game…"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.load"
+      }
+    },
+    "encyclopedia": {
+      "id": "main.help",
+      "label": [
+        {
+          "text": "Encyclopedia"
+        }
+      ],
+      "enabled": true,
+      "action": {
+        "e": "button",
+        "id": "main.help"
+      }
+    },
+    "pause": {
+      "id": "top.pause",
+      "label": [
+        {
+          "text": "Pause Game"
+        }
+      ],
+      "enabled": false,
+      "action": {
+        "e": "button",
+        "id": "top.pause"
+      }
+    }
+  },
   "toasts": [],
   "mainMenu": {
     "title": "Plebus",

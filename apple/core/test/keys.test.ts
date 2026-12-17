@@ -2,6 +2,7 @@
 // (main.ts), buildKey (ui.ts) and onHover, ported into the core.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { World } from '../../../shared/src/index.ts';
+import { plain } from '../src/rich.ts';
 import { Harness, midGame, stateMessage } from './helpers.ts';
 
 let world: World;
@@ -180,5 +181,22 @@ describe('keyboard hints', () => {
 
   it('without the init flag there is no keyboard', () => {
     expect(new Harness().view().keyboard).toBe(false);
+  });
+});
+
+describe('Mac menu bar (#95)', () => {
+  it('items are enabled only where their screen is', () => {
+    const m = new Harness();
+    m.online();
+    let cmd = m.view().commands;
+    expect([cmd.newGame.enabled, cmd.save.enabled, cmd.load.enabled, cmd.pause.enabled]).toEqual([true, false, true, false]);
+    expect(cmd.load.action).toEqual({ e: 'button', id: 'main.load' });
+    cmd = h.view().commands;
+    expect([cmd.newGame.enabled, cmd.save.enabled, cmd.load.enabled, cmd.pause.enabled]).toEqual([false, true, true, true]);
+    expect(cmd.load.action).toEqual({ e: 'button', id: 'menu.load' });
+    expect(plain(cmd.pause.label)).toBe('Pause Game');
+    h.ev(cmd.save.action);
+    expect(h.view().overlay).toBe('menu');
+    expect(h.view().commands.save.enabled).toBe(false);
   });
 });

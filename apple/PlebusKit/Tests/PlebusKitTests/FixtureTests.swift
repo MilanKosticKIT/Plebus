@@ -114,6 +114,9 @@ final class FixtureTests: XCTestCase {
         let v = try Fixture.decode(AppView.self, "appview-menu-keyboard")
         XCTAssertTrue(v.keyboard)
         XCTAssertEqual(v.menu?.controlsTitle, "Controls")
+        XCTAssertEqual(v.commands.newGame.enabled, false)
+        XCTAssertEqual(v.commands.pause.id, "top.pause")
+        XCTAssertTrue(try Fixture.decode(AppView.self, "appview-main").commands.newGame.enabled)
         XCTAssertTrue(CoreJSON.encode(InitData(version: "1", known: [], current: nil, nerd: false, keyboard: true, buildBarOpen: true, manualBase: "", randomSeed: 1, epochMs: 0, nowMs: 0)).contains("\"keyboard\":true"))
     }
 

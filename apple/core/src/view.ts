@@ -63,6 +63,8 @@ export interface AppView {
   fps: number;
   /** A hardware keyboard is there: Swift shows `{key}` parts (the browser's key hints). */
   keyboard: boolean;
+  /** The Mac menu bar (#95): the same buttons the screens have, enabled where they work. */
+  commands: CommandsView;
   toasts: Toast[];
   mainMenu: MainMenuView | null;
   newGame: NewGameView | null;
@@ -78,6 +80,15 @@ export interface AppView {
   /** The encyclopedia page to show (absolute URL); kept while closed so the page survives. */
   help: { url: string; open: boolean; close: Button; title: string; external: string } | null;
   victory: VictoryView | null;
+}
+
+/** Menu bar items (Mac Catalyst); not in the browser, which has no menu bar. */
+export interface CommandsView {
+  newGame: Button;
+  save: Button;
+  load: Button;
+  encyclopedia: Button;
+  pause: Button;
 }
 
 // --- Screens before the game ---------------------------------------------------------------

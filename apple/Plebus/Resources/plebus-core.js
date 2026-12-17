@@ -4465,6 +4465,19 @@ var PlebusCoreBundle = (function(exports) {
 			mapLabel: "Map"
 		};
 	}
+	/** The Mac menu bar: each item is a button of a screen, enabled only where that screen is. */
+	function commands(c) {
+		const inGame = c.screen === "game" && c.myId !== void 0;
+		const paused = c.world.pausedBy !== void 0;
+		const isHost = c.host !== void 0 && c.host === c.myId;
+		return {
+			newGame: makeButton("main.new", "New Game", c.screen === "main"),
+			save: makeButton("top.menu", "Save Game…", inGame && !c.menuOpen),
+			load: makeButton(inGame ? "menu.load" : "main.load", "Load Game…", c.screen === "main" || inGame),
+			encyclopedia: makeButton("main.help", "Encyclopedia", true),
+			pause: makeButton("top.pause", paused ? "Resume Game" : "Pause Game", inGame && isHost)
+		};
+	}
 	function buildView(c, now) {
 		const inGame = c.screen === "game";
 		const research = inGame ? researchView(c) : null;
@@ -4485,6 +4498,7 @@ var PlebusCoreBundle = (function(exports) {
 			offlineText: "Connection lost, reconnecting…",
 			fps: c.fps,
 			keyboard: c.keyboard,
+			commands: commands(c),
 			toasts: c.toasts.filter((t) => t.until > now),
 			mainMenu: c.screen === "main" ? mainMenu(c) : null,
 			newGame: c.screen === "newgame" ? newGame(c) : null,

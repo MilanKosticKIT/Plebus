@@ -21,6 +21,8 @@ public struct AppView: Codable, Equatable, Sendable {
     public let fps: Int
     /// A hardware keyboard is there: show `{key}` parts (the browser's key hints).
     public let keyboard: Bool
+    /// The Mac menu bar (#95).
+    public let commands: CommandsView
     public let toasts: [Toast]
     public let mainMenu: MainMenuView?
     public let newGame: NewGameView?
@@ -52,4 +54,13 @@ public struct VictoryView: Codable, Equatable, Sendable {
     public let title: String
     public let text: String
     public let close: CoreButton
+}
+
+/// Menu bar items (Mac Catalyst): buttons of the screens, enabled where they work.
+public struct CommandsView: Codable, Equatable, Sendable {
+    public let newGame: CoreButton
+    public let save: CoreButton
+    public let load: CoreButton
+    public let encyclopedia: CoreButton
+    public let pause: CoreButton
 }

@@ -19,7 +19,7 @@ import { newsView } from './news.ts';
 import { statsView } from './stats.ts';
 import { tipView } from './tips.ts';
 import { pauseBannerView, topBarView } from './topbar.ts';
-import type { AppView, GameHud, LoadView, LoginView, MainMenuView, NewGameView, Part, PauseMenuView, Rich, SegmentGroup, VictoryView } from './view.ts';
+import type { AppView, CommandsView, GameHud, LoadView, LoginView, MainMenuView, NewGameView, Part, PauseMenuView, Rich, SegmentGroup, VictoryView } from './view.ts';
 
 /** preview.ts COLORS. */
 const COLORS: Record<Terrain, [number, number, number]> = {
@@ -247,6 +247,21 @@ function hud(c: ClientCore, now: number): GameHud | null {
   };
 }
 
+/** The Mac menu bar: each item is a button of a screen, enabled only where that screen is. */
+function commands(c: ClientCore): CommandsView {
+  const inGame = c.screen === 'game' && c.myId !== undefined;
+  const paused = c.world.pausedBy !== undefined;
+  const isHost = c.host !== undefined && c.host === c.myId;
+  return {
+    newGame: makeButton('main.new', 'New Game', c.screen === 'main'),
+    // Saving happens in the pause menu (name field), like in the browser.
+    save: makeButton('top.menu', 'Save Game…', inGame && !c.menuOpen),
+    load: makeButton(inGame ? 'menu.load' : 'main.load', 'Load Game…', c.screen === 'main' || inGame),
+    encyclopedia: makeButton('main.help', 'Encyclopedia', true),
+    pause: makeButton('top.pause', paused ? 'Resume Game' : 'Pause Game', inGame && isHost),
+  };
+}
+
 export function buildView(c: ClientCore, now: number): AppView {
   const inGame = c.screen === 'game';
   const research = inGame ? researchView(c) : null;
@@ -282,6 +297,7 @@ export function buildView(c: ClientCore, now: number): AppView {
     offlineText: 'Connection lost, reconnecting…',
     fps: c.fps,
     keyboard: c.keyboard,
+    commands: commands(c),
     toasts: c.toasts.filter((t) => t.until > now),
     mainMenu: c.screen === 'main' ? mainMenu(c) : null,
     newGame: c.screen === 'newgame' ? newGame(c) : null,

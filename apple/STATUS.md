@@ -25,7 +25,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 16 | #92 | Mac tests | Prüf | [~] |
 | 17 | #93 | Mac setup | Milan + Prüf | [ ] |
 | 18 | #94 | news count readable on the bell | Prüf | [ ] |
-| 19 | #95 | the app on the Mac | Schreib | [ ] |
+| 19 | #95 | the app on the Mac | Schreib | [~] |
 | 20 | #96 | the app on the iPad | Schreib | [~] |
 | 21 | #98 | keyboard, mouse, hover | Schreib | [~] |
 | 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
@@ -236,7 +236,33 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   sheets (form/page sheets on the iPad).
 - Core: no change (same view models on every device). Keyboard/trackpad from #98.
 
+### 19 Mac (Schreib, 2026-12-17)
+- **Way: Mac Catalyst** (decided 17.12.2026), "Optimize for Mac": `TARGETED_DEVICE_FAMILY
+  "1,2,6"`, `SUPPORTS_MACCATALYST`, no "Designed for iPad", `MACOSX_DEPLOYMENT_TARGET 26.0`,
+  same bundle id (`DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO`; set it to YES if signing
+  wants `maccatalyst.ch.milan-kostic.plebus`).
+- Window: default 1280 × 800, minimum 480 × 560, freely resizable; the layout follows the window
+  (#96: wide above 700 pt, sidebar for stats/news/research/market on regular width).
+- Mouse, trackpad, keyboard: from #98 (hover tooltip, right click cancels, scroll zooms, keys;
+  a keyboard always counts as present on the Mac, so key hints and the Controls list show).
+- Menu bar: File → New Game ⌘N, Load Game… ⌘O, Save Game… ⌘S (opens the pause menu with its
+  save field, like the browser), Game → Pause/Resume Game, Help → Encyclopedia ⌘?. The items
+  come from the core (`AppView.commands`: label, enabled, action), Swift only shows them; the
+  same list is the iPad's ⌘ shortcut overlay.
+- Not done: Mac UI tests (the iOS UI test target is iOS only; run the app by hand first),
+  signing for the Mac (Milan's team in Local.xcconfig should cover it).
+
 ## Not verified / needs the Mac
+- 19 (Mac, destination "My Mac (Mac Catalyst)": `xcodebuild -scheme Plebus -destination
+  'platform=macOS,variant=Mac Catalyst' build`):
+  - Builds for Catalyst at all (frameworks: JavaScriptCore, SpriteKit, WebKit, GameController
+    exist there; `UIImpactFeedbackGenerator` is a no-op).
+  - Starts against dev (`-plebus.server dev` as launch argument in the scheme), main menu,
+    new game, login, a game played with mouse and keyboard: build (click builds at once),
+    panel, market, news.
+  - Window from small (480 × 560: phone layout) to full screen (wide layout, sidebar).
+  - Menu bar items enable/disable with the screen (New Game only on the main menu, Pause only
+    for the host) and do what they say; ⌘S opens the pause menu.
 - 20 (iPad Pro 13″ and iPad mini simulators):
   - Portrait and landscape: panel on the right, top bar in one row, build bar centred; play a
     game: build, select, upgrade.
