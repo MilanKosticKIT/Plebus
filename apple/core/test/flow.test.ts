@@ -428,3 +428,28 @@ describe('App Store screenshots (#101)', () => {
     expect(h.last.send).not.toContainEqual({ t: 'watch', id: GAME_ID });
   });
 });
+
+describe('map renderer (#99)', () => {
+  it('the 3D prototype is a nerd-mode setting, stored, and shown only with nerd mode on', () => {
+    const h = new Harness().playAs(midGame(), 'bot');
+    h.tap('top.menu');
+    expect(h.view().menu!.renderer).toBeNull();
+    h.tap('menu.nerd');
+    const group = h.view().menu!.renderer!;
+    expect(group.options.map((o) => [o.label, o.selected])).toEqual([
+      ['2D', true],
+      ['3D (prototype)', false],
+    ]);
+    h.tap('menu.renderer:3d');
+    expect(h.last.store).toContainEqual({ set: 'renderer', value: '3d' });
+    expect(h.view().renderer).toBe('3d');
+    // Nerd mode off: back to 2D on screen, the choice stays.
+    h.tap('menu.nerd');
+    expect(h.view().renderer).toBe('2d');
+    expect(h.view().menu!.renderer).toBeNull();
+    // A new start with the stored choice and nerd mode on.
+    const again = new Harness({ renderer: '3d', nerd: true }).playAs(midGame(), 'bot');
+    expect(again.view().renderer).toBe('3d');
+    expect(new Harness({ renderer: 'vr', nerd: true }).view().renderer).toBe('2d');
+  });
+});

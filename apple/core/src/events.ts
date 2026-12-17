@@ -16,7 +16,7 @@
 //   market.village:<resource>:<amount>
 //   news.show:<x>,<y> · news.quest:<questAccept|questDecline|questDeliver>:<id> · news.mute:<kind> · news.close
 //   stats.player:<playerId> · stats.close
-//   menu.save · menu.help · menu.nerd · menu.fps:<30|60|120> · menu.load · menu.main · menu.end · menu.close
+//   menu.save · menu.help · menu.nerd · menu.fps:<30|60|120> · menu.renderer:<2d|3d> · menu.load · menu.main · menu.end · menu.close
 //   help.close · victory.close
 export type InputField = 'name' | 'seed' | 'saveName' | 'reserve' | 'autoSellKeep' | 'autoSellMax';
 

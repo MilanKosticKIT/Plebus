@@ -67,6 +67,19 @@ struct PauseMenuSheet: View {
                     }
                 }
 
+                // Nerd mode only: the map renderer, 2D or the RealityKit prototype (#99).
+                if let renderer = menu.renderer {
+                    Section {
+                        CoreSegmentedPicker(model: model, group: renderer, idPrefix: "menu")
+                    } header: {
+                        Text(verbatim: renderer.label)
+                    } footer: {
+                        if let small = renderer.options.first(where: { $0.selected })?.small {
+                            Text(verbatim: small)
+                        }
+                    }
+                }
+
                 Section {
                     menuButton(menu.loadGame, systemImage: "tray.and.arrow.up")
                     menuButton(menu.mainMenu, systemImage: "house")

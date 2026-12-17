@@ -32,3 +32,5 @@ Controls drawn as SF Symbols (no painting wanted): zoom `plus`/`minus`/`scope`, 
 the browser's own drawn forest shapes stand in if `medieval-forest-regrowth.webp` cannot be
 read (`ForestNodes.swift`). The news center and village market show the emoji of
 `client/src/ui-icons.ts` until the painted interface icons of [ui.md](ui.md) exist.
+
+3D models for the RealityKit prototype (#99) are listed in `art/areas/apple-3d.md`.

@@ -45,7 +45,7 @@ import {
   type World,
 } from '../../../shared/src/index.ts';
 import type { CoreEvent } from './events.ts';
-import type { AppView, Haptic, InitData, KnownSession, Output, StoreOp, Toast } from './view.ts';
+import type { AppView, Haptic, InitData, KnownSession, Output, Renderer, StoreOp, Toast } from './view.ts';
 import { CATEGORIES, type Category } from './buildbar.ts';
 import { rulesFrom, postToShow } from './market.ts';
 import { selectedTechFor } from './research.ts';
@@ -119,6 +119,8 @@ export class ClientCore {
   buildBarOpen: boolean;
   /** The map's frame rate (app setting). */
   fps: Fps;
+  /** The chosen map renderer (#99); shown only while nerd mode is on. */
+  renderer: Renderer;
   openCategory: Category | null = null;
   /** The card touched last in the build menu (the browser's mouse hover; touch shows the category). */
   hovered: BuildingType | null = null;
@@ -170,6 +172,7 @@ export class ClientCore {
     this.buildBarOpen = init.buildBarOpen ?? true;
     this.keyboard = init.keyboard ?? false;
     this.fps = FPS_OPTIONS.includes(init.fps as Fps) ? (init.fps as Fps) : DEFAULT_FPS;
+    this.renderer = init.renderer === '3d' ? '3d' : '2d';
     this.seedCounter = init.randomSeed ?? 0;
     this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
     this.wantGame = this.current !== null;
@@ -1199,6 +1202,13 @@ export class ClientCore {
         return this.send({ t: 'saveGame', name: this.saveName });
       case 'menu.nerd':
         return this.setNerd(!this.nerdOn);
+      case 'menu.renderer': {
+        const renderer = arg === '3d' ? '3d' : '2d';
+        if (renderer === this.renderer) return;
+        this.renderer = renderer;
+        this.store({ set: 'renderer', value: renderer });
+        return this.changed();
+      }
       case 'menu.fps': {
         const fps = Number(arg) as Fps;
         if (!FPS_OPTIONS.includes(fps) || fps === this.fps) return;

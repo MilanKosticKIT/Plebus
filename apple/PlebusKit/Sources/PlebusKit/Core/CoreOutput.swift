@@ -38,6 +38,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
     case current(CurrentSession?)
     case nerd(Bool)
     case fps(Int)
+    case renderer(String)
     case buildBarOpen(Bool)
     case unknown(String)
 
@@ -51,6 +52,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case "current": self = .current(try c.decodeIfPresent(CurrentSession.self, forKey: .value))
         case "nerd": self = .nerd(try c.decode(Bool.self, forKey: .value))
         case "fps": self = .fps(try c.decode(Int.self, forKey: .value))
+        case "renderer": self = .renderer(try c.decode(String.self, forKey: .value))
         case "buildBarOpen": self = .buildBarOpen(try c.decode(Bool.self, forKey: .value))
         default: self = .unknown(set)
         }
@@ -63,6 +65,7 @@ public enum StoreOp: Codable, Equatable, Sendable {
         case .current(let v): try c.encode("current", forKey: .set); try c.encode(v, forKey: .value)
         case .nerd(let v): try c.encode("nerd", forKey: .set); try c.encode(v, forKey: .value)
         case .fps(let v): try c.encode("fps", forKey: .set); try c.encode(v, forKey: .value)
+        case .renderer(let v): try c.encode("renderer", forKey: .set); try c.encode(v, forKey: .value)
         case .buildBarOpen(let v): try c.encode("buildBarOpen", forKey: .set); try c.encode(v, forKey: .value)
         case .unknown(let s): try c.encode(s, forKey: .set)
         }
@@ -123,6 +126,8 @@ public struct InitData: Codable, Equatable, Sendable {
     public var nerd: Bool
     /// The saved frame rate; nil lets the core choose its default.
     public var fps: Int?
+    /// The saved map renderer (#99); nil means 2D.
+    public var renderer: String?
     /// A hardware keyboard is connected (iPad with keyboard, Mac).
     public var keyboard: Bool
     public var buildBarOpen: Bool
@@ -133,12 +138,13 @@ public struct InitData: Codable, Equatable, Sendable {
     /// Open this game as soon as the list shows it (App Store screenshots, #101).
     public var openGame: String?
 
-    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
+    public init(version: String, known: [KnownSession], current: CurrentSession?, nerd: Bool, fps: Int? = nil, renderer: String? = nil, keyboard: Bool = false, buildBarOpen: Bool, manualBase: String, randomSeed: Int, epochMs: Double, nowMs: Double) {
         self.version = version
         self.known = known
         self.current = current
         self.nerd = nerd
         self.fps = fps
+        self.renderer = renderer
         self.keyboard = keyboard
         self.buildBarOpen = buildBarOpen
         self.manualBase = manualBase
@@ -154,6 +160,7 @@ public struct InitData: Codable, Equatable, Sendable {
         try c.encode(current, forKey: .current)
         try c.encode(nerd, forKey: .nerd)
         try c.encodeIfPresent(fps, forKey: .fps)
+        try c.encodeIfPresent(renderer, forKey: .renderer)
         try c.encode(keyboard, forKey: .keyboard)
         try c.encode(buildBarOpen, forKey: .buildBarOpen)
         try c.encode(manualBase, forKey: .manualBase)

@@ -17,8 +17,7 @@ struct GameScreen: View {
             let landscape = geo.size.width > geo.size.height || geo.size.width > 700
             let gap: CGFloat = landscape ? Theme.gap : 8
             ZStack {
-                MapView(model: model, label: hud.mapLabel, fps: model.view?.fps ?? 60)
-                    .ignoresSafeArea()
+                mapView(hud)
                 VStack(spacing: gap) {
                     TopBar(model: model, top: hud.topBar, landscape: landscape)
                         // The HUD grows with Dynamic Type only so far, or it would cover the map (#100).
@@ -95,5 +94,21 @@ struct GameScreen: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
+    }
+
+    /// The 2D map, or the RealityKit prototype when nerd mode chose it (#99; not on the Mac yet).
+    @ViewBuilder
+    private func mapView(_ hud: GameHud) -> some View {
+        #if !targetEnvironment(macCatalyst)
+        if model.view?.renderer == "3d" {
+            RealityMapView(model: model)
+        } else {
+            MapView(model: model, label: hud.mapLabel, fps: model.view?.fps ?? 60)
+                .ignoresSafeArea()
+        }
+        #else
+        MapView(model: model, label: hud.mapLabel, fps: model.view?.fps ?? 60)
+            .ignoresSafeArea()
+        #endif
     }
 }

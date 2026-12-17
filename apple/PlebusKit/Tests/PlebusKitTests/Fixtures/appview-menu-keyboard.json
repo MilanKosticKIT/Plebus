@@ -5,6 +5,7 @@
   "offline": false,
   "offlineText": "Connection lost, reconnecting…",
   "fps": 60,
+  "renderer": "2d",
   "keyboard": true,
   "commands": {
     "newGame": {
@@ -953,6 +954,30 @@
           "action": {
             "e": "button",
             "id": "menu.fps:120"
+          }
+        }
+      ]
+    },
+    "renderer": {
+      "key": "renderer",
+      "label": "Map renderer",
+      "options": [
+        {
+          "label": "2D",
+          "small": null,
+          "selected": true,
+          "action": {
+            "e": "button",
+            "id": "menu.renderer:2d"
+          }
+        },
+        {
+          "label": "3D (prototype)",
+          "small": "RealityKit: 3D woodcutters, the rest as boards",
+          "selected": false,
+          "action": {
+            "e": "button",
+            "id": "menu.renderer:3d"
           }
         }
       ]

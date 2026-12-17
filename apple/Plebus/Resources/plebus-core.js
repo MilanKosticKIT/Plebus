@@ -4487,6 +4487,21 @@ var PlebusCoreBundle = (function(exports) {
 					action: button(`menu.fps:${f}`)
 				}))
 			},
+			renderer: c.nerdOn ? {
+				key: "renderer",
+				label: "Map renderer",
+				options: [{
+					label: "2D",
+					small: null,
+					selected: c.renderer === "2d",
+					action: button("menu.renderer:2d")
+				}, {
+					label: "3D (prototype)",
+					small: "RealityKit: 3D woodcutters, the rest as boards",
+					selected: c.renderer === "3d",
+					action: button("menu.renderer:3d")
+				}]
+			} : null,
 			loadGame: makeButton("menu.load", "Load game", true, "action"),
 			mainMenu: makeButton("menu.main", "Main menu", true, "action"),
 			hint: "Main menu leaves the game; it runs on and you can come back. End game stops it for everyone and keeps it as “Autosave” in Load game.",
@@ -4560,6 +4575,7 @@ var PlebusCoreBundle = (function(exports) {
 			offline: !c.online,
 			offlineText: offlineText(c, now),
 			fps: c.fps,
+			renderer: c.nerdOn && c.renderer === "3d" ? "3d" : "2d",
 			keyboard: c.keyboard,
 			commands: commands(c),
 			toasts: c.toasts.filter((t) => t.until > now),
@@ -5421,6 +5437,8 @@ var PlebusCoreBundle = (function(exports) {
 		buildBarOpen;
 		/** The map's frame rate (app setting). */
 		fps;
+		/** The chosen map renderer (#99); shown only while nerd mode is on. */
+		renderer;
 		openCategory = null;
 		/** The card touched last in the build menu (the browser's mouse hover; touch shows the category). */
 		hovered = null;
@@ -5468,6 +5486,7 @@ var PlebusCoreBundle = (function(exports) {
 			this.buildBarOpen = init.buildBarOpen ?? true;
 			this.keyboard = init.keyboard ?? false;
 			this.fps = FPS_OPTIONS.includes(init.fps) ? init.fps : 60;
+			this.renderer = init.renderer === "3d" ? "3d" : "2d";
 			this.seedCounter = init.randomSeed ?? 0;
 			this.epochAtInit = (init.epochMs ?? 0) - (init.nowMs ?? 0);
 			this.wantGame = this.current !== null;
@@ -6510,6 +6529,16 @@ var PlebusCoreBundle = (function(exports) {
 						name: this.saveName
 					});
 				case "menu.nerd": return this.setNerd(!this.nerdOn);
+				case "menu.renderer": {
+					const renderer = arg === "3d" ? "3d" : "2d";
+					if (renderer === this.renderer) return;
+					this.renderer = renderer;
+					this.store({
+						set: "renderer",
+						value: renderer
+					});
+					return this.changed();
+				}
 				case "menu.fps": {
 					const fps = Number(arg);
 					if (!FPS_OPTIONS.includes(fps) || fps === this.fps) return;

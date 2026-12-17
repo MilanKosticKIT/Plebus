@@ -63,6 +63,8 @@ export interface AppView {
   offlineText: string;
   /** Frames per second of the map (app setting, not in the browser): 30, 60 or 120. */
   fps: number;
+  /** The map renderer to show (#99): '3d' only while nerd mode is on and 3D was chosen. */
+  renderer: Renderer;
   /** A hardware keyboard is there: Swift shows `{key}` parts (the browser's key hints). */
   keyboard: boolean;
   /** The Mac menu bar (#95): the same buttons the screens have, enabled where they work. */
@@ -311,6 +313,9 @@ export interface GameHud {
 
 // --- Overlays ------------------------------------------------------------------------------
 
+/** The map renderers (#99): SpriteKit 2D, or the RealityKit prototype. */
+export type Renderer = '2d' | '3d';
+
 export interface PauseMenuView {
   title: string;
   saveTitle: string;
@@ -323,6 +328,8 @@ export interface PauseMenuView {
   nerd: Button;
   /** The map's frame rate (app only): "Frame rate" and the options 30, 60, 120. */
   fps: SegmentGroup;
+  /** Nerd mode only (#99): the map renderer, "2D" or "3D (prototype)"; null otherwise. */
+  renderer: SegmentGroup | null;
   loadGame: Button;
   mainMenu: Button;
   hint: string;
@@ -641,6 +648,7 @@ export type StoreOp =
   | { set: 'current'; value: { token: string; gameId: string | null } | null }
   | { set: 'nerd'; value: boolean }
   | { set: 'fps'; value: number }
+  | { set: 'renderer'; value: Renderer }
   | { set: 'buildBarOpen'; value: boolean };
 
 export interface KnownSession {
@@ -678,6 +686,8 @@ export interface InitData {
   nerd: boolean;
   /** The saved frame rate; missing or unknown means the default. */
   fps?: number;
+  /** The saved map renderer (#99); missing or unknown means '2d'. */
+  renderer?: string;
   /** A hardware keyboard is connected (iPad with keyboard, Mac); missing = none. */
   keyboard?: boolean;
   buildBarOpen: boolean;

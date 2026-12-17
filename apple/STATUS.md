@@ -28,7 +28,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 19 | #95 | the app on the Mac | Schreib | [~] |
 | 20 | #96 | the app on the iPad | Schreib | [~] |
 | 21 | #98 | keyboard, mouse, hover | Schreib | [~] |
-| 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
+| 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [~] |
 | 23 | #100 | accessibility | Schreib | [~] |
 | 24 | #101 | App Store, TestFlight texts | Schreib | [~] |
 | 25 | #102 | robustness | Schreib | [~] |
@@ -252,6 +252,28 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Not done: Mac UI tests (the iOS UI test target is iOS only; run the app by hand first),
   signing for the Mac (Milan's team in Local.xcconfig should cover it).
 
+### 22 3D preparation (Schreib, 2026-12-17)
+- Core: nerd mode → pause menu → "Map renderer: 2D / 3D (prototype)", store op `renderer`,
+  `InitData.renderer`, `AppView.renderer` ('3d' only while nerd mode is on; the choice stays).
+- `Map/MapRendering.swift`: the protocol from the task; `MapScene` conforms with a thin
+  extension at its end (its own `cell(at:)` lost `private`). Both renderers still read the
+  model themselves; the protocol is the seam, `MapView`/tooltip were not rewired (no visible
+  change wanted, and the tooltip uses `model.mapCamera`).
+- `GroundCamera` (PlebusKit, tested): 55° camera from the south, ray onto the ground for taps,
+  screen point of a cell, pan that keeps the ground under the finger, clamped zoom.
+- `Map3D/RealityMap.swift` + `RealityMapView.swift` (RealityView, not on Mac Catalyst yet:
+  `#if !targetEnvironment(macCatalyst)`): ground as one mesh with a texture of flat colours per
+  terrain code; forest as one merged mesh of pyramids (cut trees left out, thinner smaller);
+  woodcutter procedural (plate in the owner's colour, hut, cone roof, logs, stumps; taller per
+  level); every other building a plate plus a camera-facing board with its 2D art; selection
+  as a translucent slab. Pan, pinch, tap → `tapCell`; core camera commands and zoom buttons
+  move the 3D camera.
+- **Deviation**: the ground is flat colours, not the painted 2D chunks via
+  `SKView.texture(from:)` — that needs an offscreen SKView with the terrain built and is the
+  next step once the prototype runs. No bars, territories, area or ghost in 3D yet; the
+  tooltip sits at the 2D position.
+- Art request: `art/areas/apple-3d.md` (woodcutter USDZ: 2 × 2 m, ≤ 3 000 triangles, prompt).
+
 ### 23 accessibility (Schreib, 2026-12-17)
 - Core (`apple/core/src/a11y.ts`): `Button.a11y` where the label alone says too little,
   set in one pass over the built view: market ± steps "Buy 10 Wood" / "Sell 1 Fish", the sell
@@ -365,6 +387,18 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   old outline until the next change. Harmless in practice.
 
 ## Not verified / needs the Mac
+- 22 (iPhone simulator, nerd mode on → pause menu → Map renderer → 3D (prototype)):
+  - Compiles: RealityKit APIs used — `RealityView`, `PerspectiveCamera`, `DirectionalLight`,
+    `MeshDescriptor` + `MeshResource.generate(from:)`, `generateCone`/`generateCylinder`,
+    `TextureResource(image:options:)`, `UnlitMaterial.blending`, `BillboardComponent`.
+  - The map shows: ground colours the right way round (if upside down, swap the v values in
+    `makeGround`), forest pyramids where the 2D forest is, woodcutters as huts, others as
+    boards with their art.
+  - Pan, pinch, tap select the building under the finger (if taps are off sideways, the
+    camera's field of view may be horizontal — check `PerspectiveCameraComponent`'s fov
+    orientation against `GroundCamera.fov`, which is vertical).
+  - Build a woodcutter in 3D (tap, confirm): it appears as a hut; fps in nerd mode.
+  - Switch back to 2D without restart; nerd mode off also returns to 2D.
 - 24: `apple/scripts/shots.sh --store <id>` with a running dev game (the game opens by itself,
   no nerd panel, status bar 9:41); `apple/scripts/version.sh` on macOS (BSD sed) then an
   archive shows the numbers in Organizer; App Store Connect accepts the privacy manifest.

@@ -462,7 +462,7 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
     /// scene.ts toCell: the cell under a screen point, nil outside the map. While placing, the
     /// finger is the centre of the 2 × 2 footprint, so the cell is its top-left
     /// (`offset = FOOTPRINT / 2 − 0.5`).
-    private func cell(at point: CGPoint) -> (x: Int, y: Int)? {
+    func cell(at point: CGPoint) -> (x: Int, y: Int)? {
         let w = cam.world(fromScreen: point)
         let wx = Double(w.x)
         let wy = Double(w.y)
@@ -472,5 +472,40 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         let offset = current?.placing != nil ? footprint / 2 - 0.5 : 0
         if wx < 0 || wy < 0 || wx >= Double(width) * mapTile || wy >= Double(height) * mapTile { return nil }
         return (x: Int((wx / mapTile - offset).rounded(.down)), y: Int((wy / mapTile - offset).rounded(.down)))
+    }
+}
+
+// MARK: - MapRendering (#99): a thin adapter over what the scene already does.
+
+extension MapScene: MapRendering {
+    func apply(terrain: TerrainView, art: ArtCatalog?) {
+        applyTerrain(terrain)
+    }
+
+    func apply(scene: SceneView) {
+        applyScene(scene)
+    }
+
+    func setFrameRate(_ fps: Int) {
+        view?.preferredFramesPerSecond = fps
+    }
+
+    var camera: MapCameraState {
+        let c = cam.centerCell
+        return MapCamera(zoom: Double(cam.zoom), cx: Double(c.x), cy: Double(c.y))
+    }
+
+    func screenPoint(ofCell x: Double, _ y: Double) -> CGPoint {
+        camera.screenPoint(cellX: x, cellY: y, in: size)
+    }
+
+    func zoom(by factor: Double, around point: CGPoint?) {
+        if let point { cam.zoomAt(point, factor: CGFloat(factor)) } else { cam.zoomBy(CGFloat(factor)) }
+        publishCamera()
+    }
+
+    func centerOn(x: Double, y: Double) {
+        cam.centerOn(cellX: x, cellY: y)
+        publishCamera()
     }
 }

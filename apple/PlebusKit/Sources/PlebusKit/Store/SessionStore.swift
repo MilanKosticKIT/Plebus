@@ -7,6 +7,7 @@ public final class SessionStore {
         public static let current = "plebus.current"
         public static let nerd = "plebus.nerd"
         public static let fps = "plebus.fps"
+        public static let renderer = "plebus.renderer"
         public static let buildBar = "plebus.buildbar"
         public static let server = "plebus.server"
     }
@@ -31,6 +32,8 @@ public final class SessionStore {
     public var nerd: Bool { read(Bool.self, Key.nerd) ?? false }
     /// nil until the player picks one; the core then uses its default.
     public var fps: Int? { read(Int.self, Key.fps) }
+    /// The map renderer (#99), "2d" or "3d"; nil until chosen.
+    public var renderer: String? { read(String.self, Key.renderer) }
     /// The browser's build bar starts open.
     public var buildBarOpen: Bool { read(Bool.self, Key.buildBar) ?? true }
 
@@ -46,12 +49,13 @@ public final class SessionStore {
             if let v { write(v, Key.current) } else { store.set(nil, forKey: Key.current) }
         case .nerd(let v): write(v, Key.nerd)
         case .fps(let v): write(v, Key.fps)
+        case .renderer(let v): write(v, Key.renderer)
         case .buildBarOpen(let v): write(v, Key.buildBar)
         case .unknown: break
         }
     }
 
     public func initData(version: String, randomSeed: Int, epochMs: Double, nowMs: Double, keyboard: Bool = false) -> InitData {
-        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, keyboard: keyboard, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs)
+        InitData(version: version, known: known, current: current, nerd: nerd, fps: fps, renderer: renderer, keyboard: keyboard, buildBarOpen: buildBarOpen, manualBase: ServerConfig.manualBase(server), randomSeed: randomSeed, epochMs: epochMs, nowMs: nowMs)
     }
 }

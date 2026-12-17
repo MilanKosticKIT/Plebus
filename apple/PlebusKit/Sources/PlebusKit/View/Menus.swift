@@ -117,6 +117,8 @@ public struct PauseMenuView: Codable, Equatable, Sendable {
     public let nerd: CoreButton
     /// The map's frame rate (app only): 30, 60 or 120 fps.
     public let fps: SegmentGroup
+    /// Nerd mode only (#99): "Map renderer", 2D or 3D (prototype).
+    public let renderer: SegmentGroup?
     public let loadGame: CoreButton
     public let mainMenu: CoreButton
     public let hint: String

@@ -45,4 +45,13 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(value["known"], .array([]))
         XCTAssertEqual(value["randomSeed"], .number(7))
     }
+
+    func testRendererIsStoredAndSentInInit() {
+        let memory = MemoryStore()
+        let store = SessionStore(memory)
+        XCTAssertNil(store.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0).renderer)
+        store.apply(try! CoreJSON.decode(StoreOp.self, "{\"set\":\"renderer\",\"value\":\"3d\"}"))
+        XCTAssertEqual(store.renderer, "3d")
+        XCTAssertTrue(CoreJSON.encode(store.initData(version: "1", randomSeed: 1, epochMs: 0, nowMs: 0)).contains("\"renderer\":\"3d\""))
+    }
 }
