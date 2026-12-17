@@ -1,4 +1,4 @@
-# 29 · Bug: the build menu cuts off its last row (ticket: open, label bug)
+# 29 · Bug: the build menu cuts off its last row (#106, label bug)
 
 Found by Milan on the iPhone 17 Pro Max (2026-12-16, 22:38), portrait, category Workshops:
 the third row (Joinery, Bookbindery, Weaving mill) is cut at the bottom; "Research

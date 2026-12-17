@@ -34,9 +34,9 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 25 | #102 | robustness | Schreib | [ ] |
 | 26 | #103 | measuring tools | Schreib | [ ] |
 | 27 | #104 | more core tests | Schreib | [ ] |
-| 28 | – (bug) | resource bar slides over/under the controls | Prüf | [x] |
-| 29 | – (bug) | build menu cuts off its last row | Prüf | [x] |
-| 30 | – (bug) | research detail: square corners above the button | Prüf | [~] |
+| 28 | #105 (bug) | resource bar slides over/under the controls | Prüf | [x] |
+| 29 | #106 (bug) | build menu cuts off its last row | Prüf | [x] |
+| 30 | #107 (bug) | research detail: square corners above the button | Prüf | [~] |
 
 ## Notes per task
 
@@ -206,7 +206,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Frame rate of the map selectable in the pause menu: 30 / 60 / 120 fps, default 60 (9b85093).
   Grey texts brighter (`plebusMuted` #cbd5e1, c912675).
 
-### 28–30 bugs from Milan (2026-12-17)
+### 28–30 bugs from Milan (#105–#107, 2026-12-17)
 - [x] 28 resource bar (landscape): three glass containers instead of one around the scroll
   view; the goods row is clipped at its own edges, the name keeps its width (max 150 pt).
   Checked in the simulator: chips end before the speed control and stay behind "Test" when

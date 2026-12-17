@@ -306,9 +306,9 @@ the committed file differs — so it can never be stale.
 | 25 | #102 | robustness: lifecycle, network changes, memory | to verify |
 | 26 | #103 | measuring tools: signposts, part timings, fewer core calls | to verify |
 | 27 | #104 | more core tests: 2.0 features, scene deltas | no |
-| 28 | – (bug) | resource bar slides over/under the controls (landscape) | yes |
-| 29 | – (bug) | build menu cuts off its last row (LazyVGrid in FitOrScroll) | yes |
-| 30 | – (bug) | research detail: square corners above the Research button | yes |
+| 28 | #105 (bug) | resource bar slides over/under the controls (landscape) | yes |
+| 29 | #106 (bug) | build menu cuts off its last row (LazyVGrid in FitOrScroll) | yes |
+| 30 | #107 (bug) | research detail: square corners above the Research button | yes |
 
 **Roles since 17.12.2026** (details in `AUFTRAG.md`): the **Schreib-Session** (cloud, no Xcode)
 writes the tasks marked "Schreib" in `STATUS.md` on branch `app/cloud`, testing what can be

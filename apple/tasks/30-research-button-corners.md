@@ -1,4 +1,4 @@
-# 30 · Bug: research detail, square corners above the round Research button (ticket: open, label bug)
+# 30 · Bug: research detail, square corners above the round Research button (#107, label bug)
 
 Found by Milan on the iPhone 17 Pro Max (2026-12-17), research book → Sawmill: the card with the
 cost and "Finished at once" ends with square lower corners right on top of the round

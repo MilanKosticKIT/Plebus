@@ -24,7 +24,7 @@ zusammen. Du sorgst dafür, dass `app/iphone` baut und läuft.
 | Was | Ticket | Wie |
 |---|---|---|
 | Zahl an der Glocke liegt hinter der Glocke | #94 | Auftrag `tasks/18-news-badge.md`; braucht den Blick auf das Gerät, darum bei dir |
-| Bugs von Milan: Ressourcenleiste über/unter den Knöpfen, Bauliste schneidet letzte Zeile ab, Forschung eckige Ränder über dem Knopf | (bug, Ticket offen) | Aufträge `tasks/28-…`, `29-…`, `30-…`; kleine Swift-Änderungen, auf dem Gerät prüfen |
+| Bugs von Milan: Ressourcenleiste über/unter den Knöpfen, Bauliste schneidet letzte Zeile ab, Forschung eckige Ränder über dem Knopf | #105–#107 (bug) | Aufträge `tasks/28-…`, `29-…`, `30-…`; kleine Swift-Änderungen, auf dem Gerät prüfen |
 | 2.0 auf dem iPhone ansehen: Glocke, Nachrichten, Aufträge, Dorf im Markt, Upgrade free, Computergegner | #97 | im dev-Spiel; Aufnahmen für Milan (390 pt breit) |
 | Noch nie ausprobierte Bildschirme: Forschung, Markt, Enzyklopädie, Sieg, Nerd-Modus, Offline-Anzeige | #87–#90, #86, #89 | je ein Blick im Simulator; Ergebnis in STATUS.md |
 | UI-Tests | #92 | `apple/scripts/test.sh`; Fehler beheben oder notieren |

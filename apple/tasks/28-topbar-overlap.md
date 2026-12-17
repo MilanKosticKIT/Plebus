@@ -1,4 +1,4 @@
-# 28 · Bug: the resource bar slides over and under the other controls (ticket: open, label bug)
+# 28 · Bug: the resource bar slides over and under the other controls (#105, label bug)
 
 Found by Milan on the iPhone 17 Pro Max (2026-12-17), landscape, game "Iphone First".
 
