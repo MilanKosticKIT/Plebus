@@ -49,6 +49,7 @@ Prüf-Session baut sie danach auf dem Mac. Damit das gut geht:
    | 20 | #96 | iPad-App: Layout nach Size Class, Split View, jede Fenstergrösse |
    | 19 | #95 | Mac-App (Mac Catalyst): Fenster, Menüleiste, Zeiger, Tastenkürzel |
    | 27 | #104 | Kern-Tests für 2.0 und Szenen-Deltas ausbauen |
+   | 31 | #108 | Offline spielen: Spielserver lokal in der App, Einzelspieler gegen Computergegner |
    | 25 | #102 | Robustheit: Lebenszyklus, Netzwechsel, Speicherwarnungen |
    | 26 | #103 | Messwerkzeuge: Signposts, Zeiten je Teil, Kern-Aufrufe bündeln |
    | 23 | #100 | Barrierefreiheit: VoiceOver, Dynamic Type, Bewegung reduzieren |

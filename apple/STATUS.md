@@ -37,6 +37,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 28 | #105 (bug) | resource bar slides over/under the controls | Prüf | [x] |
 | 29 | #106 (bug) | build menu cuts off its last row | Prüf | [x] |
 | 30 | #107 (bug) | research detail: square corners above the button | Prüf | [x] |
+| 31 | #108 | offline play: game server inside the app | Schreib | [ ] |
 
 ## Notes per task
 
@@ -292,6 +293,8 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - **`UIRequiresFullScreen` removed** (17.12.2026): windows may be resized (iPad Split View,
   Stage Manager, Mac). No effect on the iPhone.
 - **Mac app = Mac Catalyst** (proposal of the NUC session, 17.12.2026, see task 19).
+- **Offline play in the iPhone milestone** (17.12.2026), before the App Store release: task 31
+  (#108), the real server runs in the app's JavaScriptCore.
 - **Two roles**: Schreib-Session (cloud, `app/cloud`) writes, Prüf-Session (Mac, `app/iphone`)
   builds and checks; the NUC session merges `app/cloud` into `app/iphone` (`AUFTRAG.md`).
 - **iOS 26 only**, Liquid Glass without fallback — done in f85ee23. (`PlebusKit/Package.swift`
