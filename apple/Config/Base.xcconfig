@@ -1,6 +1,9 @@
-MARKETING_VERSION = 1.8.1
+// Fallbacks; apple/scripts/version.ts (run by xcodegen) writes the real ones into Version.xcconfig.
+MARKETING_VERSION = 2.0.0
+PLEBUS_VERSION_LABEL = $(MARKETING_VERSION)
 CURRENT_PROJECT_VERSION = 1
 SWIFT_VERSION = 5.0
 IPHONEOS_DEPLOYMENT_TARGET = 26.0
 CODE_SIGN_STYLE = Automatic
+#include? "Version.xcconfig"
 #include? "Local.xcconfig"

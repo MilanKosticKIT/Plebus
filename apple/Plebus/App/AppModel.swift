@@ -75,7 +75,9 @@ final class AppModel {
             let catalog = try bridge.art()
             art = catalog
             ArtStore.shared.catalog = catalog
-            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+            // "2.0.0-dev.257" like the browser (apple/scripts/version.ts); the plain version as fallback.
+            let info = Bundle.main.infoDictionary
+            let version = (info?["PlebusVersionLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? info?["CFBundleShortVersionString"] as? String ?? "0"
             driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000)
             timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.driver?.tick() }

@@ -23,9 +23,10 @@ Everything here is text and configuration — no Mac needed to write it.
   launches with a launch argument selecting a prepared dev game and hides the nerd/debug UI).
 - `ExportOptions.plist`, `README.md` TestFlight section: check they match (team from
   `Local.xcconfig`, `app-store-connect`, upload).
-- Version/build numbers: `MARKETING_VERSION` from `package.json`, `CURRENT_PROJECT_VERSION`
-  = a number that grows (e.g. the GitLab pipeline id, or `git rev-list --count HEAD`); write a
-  script `apple/scripts/version.sh` that sets both in `Config/Base.xcconfig` before an archive.
+- Version/build numbers: `MARKETING_VERSION` and the shown label come from
+  `apple/scripts/version.ts` (xcodegen `preGenCommand`, writes `Config/Version.xcconfig`, the
+  rule of `ci/version.ts`). Still to do: `CURRENT_PROJECT_VERSION` = a number that grows (e.g.
+  the GitLab pipeline id, or `git rev-list --count HEAD`), written by the same script.
 - Age rating answers (`age-rating.md`): no violence beyond hunting animals shown, no chat,
   no purchases → 4+.
 

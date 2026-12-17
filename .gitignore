@@ -17,6 +17,7 @@ apple/*.xcodeproj
 apple/Plebus/Info.plist
 apple/PlebusKit/.swiftpm/
 apple/Config/Local.xcconfig
+apple/Config/Version.xcconfig
 apple/PlebusKit/.build
 apple/build/
 *.xcuserstate
