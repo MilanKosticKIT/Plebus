@@ -32,7 +32,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 23 | #100 | accessibility | Schreib | [ ] |
 | 24 | #101 | App Store, TestFlight texts | Schreib | [ ] |
 | 25 | #102 | robustness | Schreib | [~] |
-| 26 | #103 | measuring tools | Schreib | [ ] |
+| 26 | #103 | measuring tools | Schreib | [~] |
 | 27 | #104 | more core tests | Schreib | [x] |
 
 ## Notes per task
@@ -277,6 +277,28 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   bitmaps of hidden chunks are not dropped on a memory warning (they are built once per map;
   rebuilding them on demand would mean changing `TerrainBuilder` — not worth the risk now).
 
+### 26 measuring tools (Schreib, 2026-12-17)
+- **One JS call per message**: the bundle entry (`apple/core/src/index.ts`) puts the new view
+  and the scene delta into every output (`Output.view`, `.scene`), the delta against what it
+  last handed out (full after a new map, `create` or `scene()`). `GameDriver` uses them and
+  only calls `view()`/`scene()` when they are missing; a delta that does not fit (parts
+  missing after merging) makes it fetch the whole scene once (`SceneView.isComplete`).
+- **Measured in Node** (midgame at 120 min, 128 × 80, ~100 buildings): a state message of
+  23 KB takes 0.9 ms in `server()` including the inlined view and scene; the output is 34 KB,
+  of which the view is 5.9 KB and the scene delta 28 KB (almost all `buildings`).
+- **Not done, on purpose: `view()` diffing.** The view is 6 KB and builds in 0.05 ms; the
+  research book and the other overlays are only in it while open. The bulk is the scene's
+  `buildings` array (sent whole every state). If Instruments shows `decode.output` or
+  `map.buildings` as the cost, diffing buildings (only changed ones, by id) is the next step.
+- App: `Log` (`Logger` categories net/core/map/ui instead of `print`) and `Measure.run(part)`
+  (new file `App/Log.swift`): an `OSSignposter` interval "part" with the part name as message
+  plus a sample in `PartTimes` (PlebusKit, tested): core calls, JSON decoding per kind, each
+  map part in `MapScene.applyScene`, terrain build, shore painting per chunk (off main).
+  Nerd mode gets the 2 s averages in `nerdClient.parts`; the core shows them as `⏱ part`
+  rows in the Client section (amber > 4 ms, red > 8 ms).
+- `apple/scripts/profile.sh`: Release build, simulator, Time Profiler + Points of Interest
+  into `apple/build/profile-*.trace`; README section "Measuring".
+
 ### 27 more core tests (Schreib, 2026-12-17)
 - New `apple/core/test/more.test.ts`; news (#22), village market and Upgrade free were
   already compared with the browser in `view.test.ts` / `flow.test.ts`.
@@ -304,6 +326,16 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   old outline until the next change. Harmless in practice.
 
 ## Not verified / needs the Mac
+- 26 (please write the numbers here):
+  - Compiles: `OSSignposter.beginInterval("part", id:, "\(part, privacy: .public)")` in
+    `App/Log.swift`, the `Measure.run` closures in `MapScene.applyScene` (implicit self in
+    non-escaping closures), the signpost in the detached shore task.
+  - Nerd mode in a big dev game: the `⏱` rows appear and move; note `core.server`,
+    `decode.output`, `map.buildings` while panning.
+  - `apple/scripts/profile.sh 60` runs (xctrace flags: `--instrument 'Points of Interest'`,
+    `--device <udid>`, `--launch -- app args`); the trace shows the "part" intervals.
+  - Before/after: JS time per state (`core.server` + `decode.output` now vs. the old
+    `core.server` + `core.view` + `core.scene` + their decodes) — one number each into STATUS.
 - 25 (iPhone simulator against dev):
   - Background the app (home gesture) for a minute, come back: the map moves again at once,
     toasts and countdowns are right, no doubled tick (watch the nerd panel's Updates).

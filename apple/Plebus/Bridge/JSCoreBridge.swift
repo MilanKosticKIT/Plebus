@@ -20,7 +20,7 @@ final class JSCoreBridge: CoreBridge {
             let message = exception?.toString() ?? "unknown error"
             let stack = exception?.objectForKeyedSubscript("stack")?.toString() ?? ""
             let text = stack.isEmpty ? message : "\(message)\n\(stack)"
-            print("[core] exception: \(text)")
+            Log.core.error("exception: \(text, privacy: .public)")
             self?.lastException = text
         }
         installConsole()
@@ -40,7 +40,8 @@ final class JSCoreBridge: CoreBridge {
         for level in ["log", "info", "warn", "error", "debug"] {
             let fn: @convention(block) () -> Void = {
                 let args = JSContext.currentArguments()?.compactMap { ($0 as? JSValue)?.toString() } ?? []
-                print("[core] \(level): \(args.joined(separator: " "))")
+                let line = args.joined(separator: " ")
+                if level == "error" || level == "warn" { Log.core.error("\(level, privacy: .public): \(line, privacy: .public)") } else { Log.core.log("\(level, privacy: .public): \(line, privacy: .public)") }
             }
             console?.setObject(fn, forKeyedSubscript: level as NSString)
         }
@@ -59,7 +60,7 @@ final class JSCoreBridge: CoreBridge {
         guard let core else { throw CoreError("core not loaded") }
         lastException = nil
         let start = CACurrentMediaTime()
-        let result = core.invokeMethod(name, withArguments: args)
+        let result = Measure.run("core.\(name)") { core.invokeMethod(name, withArguments: args) }
         lastCallMs = (CACurrentMediaTime() - start) * 1000
         try check()
         guard let result, result.isString else { return "" }
@@ -70,28 +71,33 @@ final class JSCoreBridge: CoreBridge {
         _ = try call("create", [initJSON])
     }
 
+    /// JSON → Swift, measured per kind (`decode.output` includes an inlined view and scene).
+    private func decode<T: Decodable>(_ type: T.Type, _ part: String, _ text: String) throws -> T {
+        try Measure.run("decode.\(part)") { try CoreJSON.decode(type, text) }
+    }
+
     func server(_ raw: String, now: Double) throws -> CoreOutput {
-        try CoreJSON.decode(CoreOutput.self, call("server", [raw, now]))
+        try decode(CoreOutput.self, "output", call("server", [raw, now]))
     }
 
     func event(_ event: JSONValue, now: Double) throws -> CoreOutput {
-        try CoreJSON.decode(CoreOutput.self, call("event", [event.jsonString(), now]))
+        try decode(CoreOutput.self, "output", call("event", [event.jsonString(), now]))
     }
 
     func connection(online: Bool, now: Double) throws -> CoreOutput {
-        try CoreJSON.decode(CoreOutput.self, call("connection", [online, now]))
+        try decode(CoreOutput.self, "output", call("connection", [online, now]))
     }
 
     func view(now: Double) throws -> AppView {
-        try CoreJSON.decode(AppView.self, call("view", [now]))
+        try decode(AppView.self, "view", call("view", [now]))
     }
 
     func scene(known: SceneVersions?) throws -> SceneView {
-        try CoreJSON.decode(SceneView.self, call("scene", [known.map { CoreJSON.encode($0) } ?? ""]))
+        try decode(SceneView.self, "scene", call("scene", [known.map { CoreJSON.encode($0) } ?? ""]))
     }
 
     func terrain() throws -> TerrainView {
-        try CoreJSON.decode(TerrainView.self, call("terrain", []))
+        try decode(TerrainView.self, "terrain", call("terrain", []))
     }
 
     func art() throws -> ArtCatalog {

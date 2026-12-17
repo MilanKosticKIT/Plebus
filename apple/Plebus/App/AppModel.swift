@@ -62,7 +62,7 @@ final class AppModel {
             driver.onCamera = { [weak self] in self?.camera = $0 }
             driver.onOpen = { url in UIApplication.shared.open(url) }
             driver.onError = { [weak self] error in
-                print("[app] core error: \(error)")
+                Log.core.error("core error: \(String(describing: error), privacy: .public)")
                 self?.coreError = "\(error)"
             }
             self.driver = driver
@@ -74,7 +74,10 @@ final class AppModel {
             KeyboardWatcher.shared.onChange = { [weak self] present in self?.keyboard(present: present) }
             // #102: no network → no tries, back → at once; memory warning → drop cached art.
             connection.setReachable(SystemWatcher.shared.reachable)
-            SystemWatcher.shared.onReachable = { [weak self] ok in self?.driver?.connection.setReachable(ok) }
+            SystemWatcher.shared.onReachable = { [weak self] ok in
+                Log.net.log("network \(ok ? "back" : "gone", privacy: .public)")
+                self?.driver?.connection.setReachable(ok)
+            }
             SystemWatcher.shared.onMemoryWarning = { [weak self] in self?.memoryWarning() }
             startTimer()
         } catch {
@@ -177,6 +180,8 @@ final class AppModel {
             "nodes": .number(Double(nodes)), "jsMs": .number(lastCoreCallMs),
         ]
         if let drawCalls { event["drawCalls"] = .number(Double(drawCalls)) }
+        // Rolling averages per measured part (#103).
+        event["parts"] = .object(Measure.averages().mapValues { .number(($0 * 100).rounded() / 100) })
         send(.object(event))
     }
 
@@ -204,6 +209,7 @@ final class AppModel {
     }
 
     private func memoryWarning() {
+        Log.ui.warning("memory warning: dropping cached art")
         ArtStore.shared.dropCaches()
         send(.object(["e": .string("memoryWarning")]))
     }

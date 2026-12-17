@@ -96,8 +96,12 @@ public struct CoreOutput: Codable, Equatable, Sendable {
     public let viewChanged: Bool
     public let sceneChanged: Bool
     public let terrainChanged: Bool
+    /// The new view and scene delta, inlined by the bundle entry so one JS call is enough
+    /// (#103); nil from older bundles and fakes, then the driver calls `view()`/`scene()`.
+    public let view: AppView?
+    public let scene: SceneView?
 
-    public init(send: [JSONValue] = [], store: [StoreOp] = [], haptic: Haptic? = nil, open: OpenURL? = nil, camera: CameraCommand? = nil, viewChanged: Bool = false, sceneChanged: Bool = false, terrainChanged: Bool = false) {
+    public init(send: [JSONValue] = [], store: [StoreOp] = [], haptic: Haptic? = nil, open: OpenURL? = nil, camera: CameraCommand? = nil, viewChanged: Bool = false, sceneChanged: Bool = false, terrainChanged: Bool = false, view: AppView? = nil, scene: SceneView? = nil) {
         self.send = send
         self.store = store
         self.haptic = haptic
@@ -106,6 +110,8 @@ public struct CoreOutput: Codable, Equatable, Sendable {
         self.viewChanged = viewChanged
         self.sceneChanged = sceneChanged
         self.terrainChanged = terrainChanged
+        self.view = view
+        self.scene = scene
     }
 }
 

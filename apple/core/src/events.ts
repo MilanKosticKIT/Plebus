@@ -50,8 +50,11 @@ export type CoreEvent =
    * return pressed): reserves and auto-sell only send then.
    */
   | { e: 'input'; field: InputField; value: string; key?: string; commit?: boolean }
-  /** Once a second from the map: render numbers for nerd mode. */
-  | { e: 'nerdClient'; fps: number; frameMs: number; nodes: number; jsMs: number; drawCalls?: number }
+  /**
+   * Once a second from the map: render numbers for nerd mode. `parts`: average ms per measured
+   * part over the last 2 s (#103), e.g. { 'core.server': 0.8, 'map.buildings': 1.2 }.
+   */
+  | { e: 'nerdClient'; fps: number; frameMs: number; nodes: number; jsMs: number; drawCalls?: number; parts?: Record<string, number> }
   /** About 4× a second: expires toasts and the demolish arming. */
   | { e: 'tick' }
   /** The connection's next try is in `inMs` (#102): the offline banner counts down. */

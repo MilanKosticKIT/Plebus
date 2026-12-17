@@ -159,4 +159,41 @@ final class GameDriverTests: XCTestCase {
         XCTAssertNil(bridge.sceneKnown.last!)
         XCTAssertEqual(bridge.calls.suffix(2), ["view", "scene"])
     }
+
+    // MARK: - #103
+
+    func testInlinedViewAndSceneNeedNoMoreCalls() throws {
+        var scenes: [SceneView] = []
+        var views = 0
+        driver.onScene = { scenes.append($0) }
+        driver.onView = { _ in views += 1 }
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
+        sockets[0].onOpen!()
+        let full = try Fixture.decode(SceneView.self, "scene-midgame")
+        bridge.nextOutput = CoreOutput(viewChanged: true, sceneChanged: true, view: try Fixture.decode(AppView.self, "appview-game"), scene: full)
+        bridge.calls = []
+        sockets[0].onText!("{\"t\":\"state\"}")
+        XCTAssertEqual(bridge.calls, ["server {\"t\":\"state\"}"])
+        XCTAssertEqual(scenes.last, full)
+        XCTAssertTrue(driver.connection.watching)
+        // A delta merges over it.
+        bridge.nextOutput = CoreOutput(sceneChanged: true, scene: try Fixture.decode(SceneView.self, "scene-placing"))
+        sockets[0].onText!("{\"t\":\"state\"}")
+        XCTAssertEqual(bridge.calls.last, "server {\"t\":\"state\"}")
+        XCTAssertEqual(scenes.last?.wilds, full.wilds)
+        XCTAssertEqual(scenes.last?.placing?.type, "woodcutter")
+    }
+
+    func testADeltaThatDoesNotFitFetchesTheWholeScene() throws {
+        var scenes: [SceneView] = []
+        driver.onScene = { scenes.append($0) }
+        driver.start(version: "1.8.1", randomSeed: 3, epochMs: 0)
+        sockets[0].onOpen!()
+        // A delta while the driver has no scene (e.g. after an error): parts missing.
+        bridge.nextOutput = CoreOutput(sceneChanged: true, scene: try Fixture.decode(SceneView.self, "scene-placing"))
+        sockets[0].onText!("{\"t\":\"state\"}")
+        XCTAssertEqual(bridge.calls.last, "scene")
+        XCTAssertNil(bridge.sceneKnown.last!)
+        XCTAssertTrue(scenes.last!.isComplete)
+    }
 }

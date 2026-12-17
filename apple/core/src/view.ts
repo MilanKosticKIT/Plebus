@@ -658,6 +658,14 @@ export interface Output {
   viewChanged: boolean;
   sceneChanged: boolean;
   terrainChanged: boolean;
+  /**
+   * Filled by the bundle entry (index.ts, #103) so Swift needs one JS call per message instead
+   * of three: the new view when `viewChanged`, and the scene delta when `sceneChanged` or
+   * `terrainChanged` (against the versions the bundle last handed out; full after a terrain
+   * change). Missing from ClientCore's own output.
+   */
+  view?: AppView;
+  scene?: SceneView;
 }
 
 /** What Swift passes to `create`. */

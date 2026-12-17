@@ -163,7 +163,7 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         ghost.apply(nil)
         shownVersions = nil
         guard let terrain else { return }
-        terrainBuilder.build(terrain)
+        Measure.run("map.terrain") { terrainBuilder.build(terrain) }
         overlays.buildGrid(width: terrain.width, height: terrain.height)
         cam.reset(mapWidth: terrain.width, mapHeight: terrain.height)
         // A cold start in the same game: the camera where it was (#102).
@@ -181,32 +181,39 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         let v = scene.versions
         let width = terrainBuilder.width > 0 ? terrainBuilder.width : scene.width
         let placing = scene.placing != nil
+        // Each part measured (#103): signposts in Instruments, averages in nerd mode.
         if old?.buildings != v.buildings {
-            buildingNodes.apply(scene.buildings)
+            Measure.run("map.buildings") { buildingNodes.apply(scene.buildings) }
         }
         if old?.forest != v.forest {
-            forestNodes.applyTrees(scene.trees ?? [], treesByCell: terrainBuilder.treesByCell)
-            forestNodes.applyMarks(scene.forest ?? [], mapWidth: width)
+            Measure.run("map.forest") {
+                forestNodes.applyTrees(scene.trees ?? [], treesByCell: terrainBuilder.treesByCell)
+                forestNodes.applyMarks(scene.forest ?? [], mapWidth: width)
+            }
         }
         if old?.ore != v.ore {
-            oreNodes.apply(scene.ore ?? [], mapWidth: width)
+            Measure.run("map.ore") { oreNodes.apply(scene.ore ?? [], mapWidth: width) }
         }
         if old?.patches != v.patches {
-            wildNodes.applyWilds(scene.wilds ?? [])
-            wildNodes.applyGround(scene.ground ?? [], mapWidth: width, mapHeight: terrainBuilder.height > 0 ? terrainBuilder.height : scene.height)
+            Measure.run("map.wilds") {
+                wildNodes.applyWilds(scene.wilds ?? [])
+                wildNodes.applyGround(scene.ground ?? [], mapWidth: width, mapHeight: terrainBuilder.height > 0 ? terrainBuilder.height : scene.height)
+            }
         }
         if old?.territories != v.territories {
-            overlays.setTerritories(scene.territories ?? [], placing: placing)
+            Measure.run("map.territories") { overlays.setTerritories(scene.territories ?? [], placing: placing) }
         }
-        if old?.area != v.area {
-            overlays.setArea(scene.area, mapWidth: width)
-        }
-        if old?.selection != v.selection {
-            overlays.setSelection(scene.selection)
-        }
-        if old?.placing != v.placing {
-            overlays.setPlacing(placing)
-            ghost.apply(scene.placing?.ghost)
+        Measure.run("map.overlays") {
+            if old?.area != v.area {
+                overlays.setArea(scene.area, mapWidth: width)
+            }
+            if old?.selection != v.selection {
+                overlays.setSelection(scene.selection)
+            }
+            if old?.placing != v.placing {
+                overlays.setPlacing(placing)
+                ghost.apply(scene.placing?.ghost)
+            }
         }
         shownVersions = v
     }

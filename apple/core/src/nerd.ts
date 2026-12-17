@@ -114,6 +114,10 @@ export class NerdModel {
       row('Update size', last ? `${fmt(last.bytes / 1024)} KB (${fmt(span ? bytes / 1024 / span : 0)} KB/s)` : '–'),
       row('Last update', last ? `${fmt(now - last.at, 0)} ms ago` : '–'),
       row('Reconnects', String(this.reconnects), this.reconnects ? 'warn' : null),
+      // The app's measured parts (#103), slowest first.
+      ...Object.entries(f?.parts ?? {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([part, ms]) => row(`⏱ ${part}`, `${fmt(ms, 1)} ms`, ms > 8 ? 'bad' : ms > 4 ? 'warn' : null)),
       ...(this.memoryWarnings ? [row('Memory warnings', String(this.memoryWarnings), 'warn')] : []),
     ];
   }

@@ -5174,6 +5174,7 @@ var PlebusCoreBundle = (function(exports) {
 				row("Update size", last ? `${fmt(last.bytes / 1024)} KB (${fmt(span ? bytes / 1024 / span : 0)} KB/s)` : "–"),
 				row("Last update", last ? `${fmt(now - last.at, 0)} ms ago` : "–"),
 				row("Reconnects", String(this.reconnects), this.reconnects ? "warn" : null),
+				...Object.entries(f?.parts ?? {}).sort((a, b) => b[1] - a[1]).map(([part, ms]) => row(`⏱ ${part}`, `${fmt(ms, 1)} ms`, ms > 8 ? "bad" : ms > 4 ? "warn" : null)),
 				...this.memoryWarnings ? [row("Memory warnings", String(this.memoryWarnings), "warn")] : []
 			];
 		}
@@ -6529,30 +6530,46 @@ var PlebusCoreBundle = (function(exports) {
 	};
 	// apple/core/src/index.ts
 	var core;
+	/** The scene versions Swift has: what this entry last handed out (scene() or an output). */
+	var sceneHas;
 	function need() {
 		if (!core) throw new Error("PlebusCore.create was not called");
 		return core;
 	}
 	var json = (value) => JSON.stringify(value);
+	/** One round trip (#103): the changed view and scene delta travel inside the output. */
+	function withViews(out, now) {
+		const c = need();
+		if (out.terrainChanged) sceneHas = void 0;
+		if (out.viewChanged) out.view = c.view(now);
+		if (out.sceneChanged || out.terrainChanged) {
+			out.scene = c.scene.view(sceneHas);
+			sceneHas = out.scene.versions;
+		}
+		return json(out);
+	}
 	var PlebusCore = {
 		create(init) {
 			core = new ClientCore(JSON.parse(init));
+			sceneHas = void 0;
 		},
 		server(raw, now) {
-			return json(need().server(raw, now));
+			return withViews(need().server(raw, now), now);
 		},
 		event(e, now) {
-			return json(need().event(JSON.parse(e), now));
+			return withViews(need().event(JSON.parse(e), now), now);
 		},
 		connection(online, now) {
-			return json(need().connection(online, now));
+			return withViews(need().connection(online, now), now);
 		},
 		view(now) {
 			return json(need().view(now));
 		},
 		/** `known`: the SceneView.versions Swift already has ('' for none); unchanged heavy parts come back null. */
 		scene(known) {
-			return json(need().scene.view(known ? JSON.parse(known) : void 0));
+			const view = need().scene.view(known ? JSON.parse(known) : void 0);
+			sceneHas = view.versions;
+			return json(view);
 		},
 		terrain() {
 			const c = need();

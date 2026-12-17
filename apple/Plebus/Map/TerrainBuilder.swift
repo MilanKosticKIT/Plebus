@@ -170,17 +170,23 @@ final class TerrainBuilder {
             let chunkIndex = job.chunk
             let squares = job.squares
             Task.detached(priority: .userInitiated) { [weak self] in
+                // Shore painting per chunk (#103): a signpost here, the time recorded on main.
+                let state = Log.signposter.beginInterval("part", id: Log.signposter.makeSignpostID(), "map.shore")
+                let start = CACurrentMediaTime()
                 var painted: [PaintedShore] = []
                 for square in squares {
                     if let image = painter.paint(square) { painted.append(PaintedShore(square: square, image: image)) }
                 }
+                Log.signposter.endInterval("part", state)
+                let ms = (CACurrentMediaTime() - start) * 1000
                 let result = painted
-                await self?.addShore(result, chunk: chunkIndex, token: token)
+                await self?.addShore(result, chunk: chunkIndex, token: token, ms: ms)
             }
         }
     }
 
-    private func addShore(_ painted: [PaintedShore], chunk index: Int, token: Int) {
+    private func addShore(_ painted: [PaintedShore], chunk index: Int, token: Int, ms: Double) {
+        Measure.record("map.shore", ms: ms)
         guard token == generation, index < chunks.count else { return }
         let ground = chunks[index].ground
         for item in painted {

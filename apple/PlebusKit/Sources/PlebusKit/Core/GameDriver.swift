@@ -132,11 +132,14 @@ public final class GameDriver {
             onTerrain(try bridge.terrain())
         }
         if out.sceneChanged || out.terrainChanged {
-            let next = try bridge.scene(known: scene?.versions).merged(over: scene)
+            var next = try (out.scene ?? bridge.scene(known: scene?.versions)).merged(over: scene)
+            // The inlined delta was made against what the bundle last handed out; if that is not
+            // what this driver has (an error in between), take the whole scene once.
+            if !next.isComplete { next = try bridge.scene(known: nil) }
             scene = next
             onScene(next)
         }
-        if out.viewChanged { showView(try bridge.view(now: now)) }
+        if out.viewChanged { showView(try out.view ?? bridge.view(now: now)) }
         if let haptic = out.haptic { onHaptic(haptic) }
         if let camera = out.camera { onCamera(camera) }
         if let open = out.open, let url = URL(string: open.url) { onOpen(url) }

@@ -50,9 +50,29 @@ prod for testing.**
 | PlebusKit | `cd apple/PlebusKit && swift build && swift test` | Linux or Mac |
 | app + UI tests | `apple/scripts/test.sh` | Mac only |
 | screenshots | `apple/scripts/shots.sh` | Mac only |
+| profiling | `apple/scripts/profile.sh [seconds]` | Mac only |
 
 The core tests write JSON fixtures into `PlebusKit/Tests/PlebusKitTests/Fixtures/`; the
 Swift tests decode every one of them, so the two sides of the contract cannot drift apart.
+
+## Measuring (#103)
+
+- **Nerd mode** (pause menu → Nerd mode): the Client section lists `⏱ <part>` rows, the
+  average milliseconds of the last 2 s per part, slowest first (amber over 4 ms, red over
+  8 ms): `core.server` / `core.event` / … (the JS call), `decode.output` / `decode.view` /
+  `decode.scene` (JSON → Swift), `map.buildings`, `map.forest`, `map.ore`, `map.wilds`,
+  `map.territories`, `map.overlays`, `map.terrain`, `map.shore` (per chunk, off the main
+  thread). Updates/s and KB/s are in the same section.
+- **Instruments**: `apple/scripts/profile.sh 60` builds Release for the simulator, launches
+  it against dev and records 60 s of Time Profiler plus Points of Interest into
+  `apple/build/profile-<time>.trace`. Open it (`open apple/build/profile-*.trace`), pick the
+  Points of Interest track: every interval is named `part`, its message is the part name
+  above, so you can filter for e.g. `map.buildings` and see the time per call. Play a while
+  (pan, zoom, open sheets) during the recording.
+- **Logs**: `Logger` categories `net`, `core`, `map`, `ui` under the app's bundle id
+  (Console.app → filter by subsystem `ch.milan-kostic.plebus`).
+- One JS call per message: the core's output carries the new view and scene delta
+  (`CoreOutput.view`, `.scene`); `view()`/`scene()` are only for the first load.
 
 ## App icon
 

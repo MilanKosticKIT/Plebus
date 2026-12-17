@@ -160,6 +160,11 @@ public struct SceneView: Codable, Equatable, Sendable {
     /// `now` when the last state arrived.
     public let at: Double
 
+    /// Every heavy part is there (a full scene, or a delta merged over the right one).
+    public var isComplete: Bool {
+        territories != nil && forest != nil && trees != nil && ore != nil && wilds != nil && ground != nil
+    }
+
     /// This delta with the parts it left out taken from `old` (same versions there).
     public func merged(over old: SceneView?) -> SceneView {
         guard let old else { return self }
