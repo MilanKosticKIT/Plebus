@@ -71,6 +71,7 @@ import { initResearch, renderResearch, type BookIcons } from './library.ts';
 import { initMarket, renderMarket, showPost } from './market.ts';
 import { Connection, sessions } from './net.ts';
 import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
+import { isSound, setSound } from './sound.ts';
 import { renderBell, renderNews, resetNewsToasts, toastNew } from './news.ts';
 import { initVillageMarket, renderVillageMarket } from './village-market.ts';
 import { drawPreview } from './preview.ts';
@@ -1218,6 +1219,8 @@ window.addEventListener('keydown', (e) => {
 });
 $('menu-nerd').addEventListener('click', () => setNerd(!isNerd()));
 setNerd(isNerd());
+$('menu-sound').addEventListener('click', () => setSound(!isSound()));
+setSound(isSound());
 
 function frame(): void {
   tickPanel(selected(), me()?.traders ?? {}, (performance.now() - receivedAt) * pace());
