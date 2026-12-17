@@ -9,6 +9,7 @@ import { ManualTests, checksFrom, handleManualTests } from './manual-tests.ts';
 import { Reports, handleReports } from './reports.ts';
 import { Lobby, type Client } from './lobby.ts';
 import { SaveStore } from './saves.ts';
+import { parseRange } from './range.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -35,6 +36,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
   '.ico': 'image/x-icon',
 };
 
@@ -94,7 +96,27 @@ const http = createServer(async (req, res) => {
   }
   // index.html must always be fresh so a reload picks up a new build; built assets have hashed names.
   const cache = extname(file) === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable';
-  res.writeHead(200, { 'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': cache });
+  const type = CONTENT_TYPES[extname(file)] ?? 'application/octet-stream';
+  // Music (#37): Safari only plays audio when it can ask for byte ranges.
+  if (type.startsWith('audio/')) {
+    const range = parseRange(req.headers.range, body.length);
+    if (range === 'invalid') {
+      res.writeHead(416, { 'Content-Range': `bytes */${body.length}` }).end();
+      return;
+    }
+    if (range) {
+      res.writeHead(206, {
+        'Content-Type': type,
+        'Cache-Control': cache,
+        'Accept-Ranges': 'bytes',
+        'Content-Range': `bytes ${range.start}-${range.end}/${body.length}`,
+        'Content-Length': range.end - range.start + 1,
+      });
+      res.end(req.method === 'HEAD' ? undefined : body.subarray(range.start, range.end + 1));
+      return;
+    }
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, ...(type.startsWith('audio/') ? { 'Accept-Ranges': 'bytes' } : {}) });
   res.end(req.method === 'HEAD' ? undefined : body);
 });
 
