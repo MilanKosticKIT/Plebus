@@ -276,6 +276,13 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Screenshots `ui-shots/app/87-*`, `89-*`, `90-*`, `86-*`, `97-*`, `30-*`, `fix-*`,
   `version-pausenmenue.png`.
 
+### Speed control slides (Milan, 2026-12-17, #86)
+- [x] 1× 2× 5× in the top bar: tap one, or hold and slide the finger across them; the speed
+  under the finger lights up while sliding (selection haptic per step) and is sent once when
+  the finger lifts; lifting beyond the ends picks the first/last. Pause stays a plain button.
+  Checked in the simulator: tap 5×, slide 5× → 1×, slide 1× → 5× ending outside the capsule,
+  tap 2×; the map does not pan while sliding. The browser has no slide (phone only).
+
 ## Not verified / needs the Mac
 - 2.0 (news, quests, village market, Upgrade free, opponent): compiled for the device,
   `swift test` and all fixtures green, installed on the iPhone "iP17" — **not looked at** yet
