@@ -24,7 +24,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 15 | #91 | polish | Schreib | [~] |
 | 16 | #92 | Mac tests | Prüf | [~] |
 | 17 | #93 | Mac setup | Milan + Prüf | [ ] |
-| 18 | #94 | news count readable on the bell | Prüf | [ ] |
+| 18 | #94 | news count readable on the bell | Prüf | [x] |
 | 19 | #95 | the app on the Mac | Schreib | [ ] |
 | 20 | #96 | the app on the iPad | Schreib | [ ] |
 | 21 | #98 | keyboard, mouse, hover | Schreib | [ ] |
@@ -202,6 +202,13 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
     `client/src/ui-icons.ts`, so the core can import it; ui-art.ts re-exports it.
 - Frame rate of the map selectable in the pause menu: 30 / 60 / 120 fps, default 60 (9b85093).
   Grey texts brighter (`plebusMuted` #cbd5e1, c912675).
+
+### 18 news count on the bell (#94, 2026-12-17)
+- The count was an overlay outside the glass and ended up behind it (the
+  `GlassEffectContainer` draws its glass over overlays). Now it is part of the button's label,
+  like the bell symbol (`TopBar.circleButton(badge:)`). Checked in the simulator against dev:
+  "2" readable in front of the bell, gone after opening the news; the news sheet looks right.
+  Landscape uses the same button, but had no unread news at the time of the check.
 
 ## Not verified / needs the Mac
 - 2.0 (news, quests, village market, Upgrade free, opponent): compiled for the device,

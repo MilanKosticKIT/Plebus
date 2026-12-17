@@ -111,20 +111,9 @@ struct TopBar: View {
 
     private var newsButton: some View {
         // ART-FALLBACK: SF Symbol bell for the browser's 🔔 news button (#22).
-        circleButton(top.news, symbol: "bell.fill")
-            .overlay(alignment: .topTrailing) {
-                if let count = top.newsCount {
-                    Text(verbatim: count)
-                        .font(.system(size: 10, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 16, minHeight: 16)
-                        .background(Capsule().fill(Color.plebusBad))
-                        .offset(x: 4, y: -4)
-                        .allowsHitTesting(false)
-                }
-            }
+        // The count is part of the button's content, like the symbol: an overlay outside the glass
+        // ends up behind it, because the GlassEffectContainer draws its glass over overlays.
+        circleButton(top.news, symbol: "bell.fill", badge: top.newsCount)
             .accessibilityValue(Text(verbatim: top.newsCount ?? ""))
     }
 
@@ -139,7 +128,8 @@ struct TopBar: View {
     }
 
     /// A round glass icon button; its core label is the accessibility label.
-    private func circleButton(_ button: CoreButton, symbol: String) -> some View {
+    /// `badge`: a red count at the top right, drawn in front of the glass.
+    private func circleButton(_ button: CoreButton, symbol: String, badge: String? = nil) -> some View {
         Button {
             model.send(button.action)
         } label: {
@@ -147,6 +137,20 @@ struct TopBar: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.plebusText)
                 .frame(width: 34, height: 34)
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        Text(verbatim: badge)
+                            .font(.system(size: 10, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(Capsule().fill(Color.plebusBad))
+                            .fixedSize()
+                            .offset(x: 5, y: -5)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
