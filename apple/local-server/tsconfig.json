@@ -1,0 +1,10 @@
+{
+  // The offline server: no DOM and no Node at run time (JavaScriptCore has neither).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "lib": ["es2023"],
+    "types": ["node"]
+  },
+  "include": ["src", "build.ts", "test"]
+}

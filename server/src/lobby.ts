@@ -1,6 +1,6 @@
 import { SPEEDS, population, type AdminGame, type ClientMessage, type GameInfo, type SaveInfo, type ServerMessage, type Speed } from '../../shared/src/index.ts';
 import { GameServer, type GameAction } from './game-server.ts';
-import { newSaveId, type SaveStore } from './saves.ts';
+import { newSaveId, type SaveStorage } from './save-storage.ts';
 
 /** How many games may run at the same time. */
 export const MAX_GAMES = 8;
@@ -27,11 +27,11 @@ export class Lobby {
   private readonly seats = new Map<Client, Seat>();
   /** Since when a game has had neither players nor viewers. */
   private readonly emptySince = new Map<string, number>();
-  private readonly running: SaveStore;
-  private readonly saves: SaveStore;
+  private readonly running: SaveStorage;
+  private readonly saves: SaveStorage;
   private readonly log: (line: string) => void;
 
-  constructor(running: SaveStore, saves: SaveStore, log: (line: string) => void = console.log) {
+  constructor(running: SaveStorage, saves: SaveStorage, log: (line: string) => void = console.log) {
     this.running = running;
     this.saves = saves;
     this.log = log;
@@ -41,7 +41,7 @@ export class Lobby {
    * Continues every game that was running before a restart. `legacy` is the single running game of
    * versions before several games (data/current.json): it moves over to the running games.
    */
-  restore(legacy?: SaveStore): void {
+  restore(legacy?: SaveStorage): void {
     const old = legacy?.read('current');
     if (old) {
       const game = GameServer.fromSave(old, old.gameId);

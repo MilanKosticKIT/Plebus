@@ -22,6 +22,6 @@ export default defineConfig({
   // night (npm run test:balance), not with every npm test.
   test: {
     root: '.',
-    include: process.env.BALANCE ? ['sim/test/**/*.test.ts'] : ['shared/test/**/*.test.ts', 'server/test/**/*.test.ts', 'client/test/**/*.test.ts', 'apple/core/test/**/*.test.ts'],
+    include: process.env.BALANCE ? ['sim/test/**/*.test.ts'] : ['shared/test/**/*.test.ts', 'server/test/**/*.test.ts', 'client/test/**/*.test.ts', 'apple/core/test/**/*.test.ts', 'apple/local-server/test/**/*.test.ts'],
   },
 });

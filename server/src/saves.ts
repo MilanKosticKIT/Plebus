@@ -2,9 +2,12 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import type { SaveInfo } from '../../shared/src/index.ts';
 import { SAVE_ID_PATTERN, saveInfo, type SaveData } from './game-server.ts';
+import type { SaveStorage } from './save-storage.ts';
+
+export { newSaveId } from './save-storage.ts';
 
 /** Saved games as JSON files in one directory, one file per save. */
-export class SaveStore {
+export class SaveStore implements SaveStorage {
   private readonly dir: string;
 
   constructor(dir: string) {
@@ -45,16 +48,4 @@ export class SaveStore {
     writeFileSync(`${file}.tmp`, JSON.stringify(data));
     renameSync(`${file}.tmp`, file);
   }
-}
-
-/** A file-safe id from a save name plus the time, so saves with the same name do not overwrite each other. */
-export function newSaveId(name: string, date = new Date()): string {
-  const slug = name
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 40);
-  const stamp = date.toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-  return `${slug || 'save'}-${stamp}`;
 }

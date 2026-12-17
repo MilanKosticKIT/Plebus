@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   BUILDING_TYPES,
   EMPTY_STOCK,
@@ -116,6 +115,14 @@ export type GameAction = Extract<
 >;
 
 const NAME_PATTERN = /^[\p{L}\p{N} _-]{1,16}$/u;
+
+/** Makes game, player and token ids. The global Web Crypto by default; the app's offline server brings its own. */
+let randomUUID: () => string = () => crypto.randomUUID();
+
+/** Replaces the id source, for runtimes without Web Crypto (the iPhone app's local server, #108). */
+export function setIdSource(next: () => string): void {
+  randomUUID = next;
+}
 
 /** One running game: the world and its player sessions. Knows nothing about sockets or files. */
 export class GameServer {
