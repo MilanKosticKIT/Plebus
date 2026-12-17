@@ -340,6 +340,12 @@ export class ClientCore {
       case 'cancel':
         this.onCancel();
         break;
+      case 'rightClick':
+        // main.ts onCancel: plant mode, placing, selection — menus stay as they are.
+        if (this.plantFor !== null) this.setPlantFor(null);
+        else if (this.placing) this.setPlacing(null);
+        else this.select(null);
+        break;
       case 'button':
         this.onButton(e.id, now);
         break;

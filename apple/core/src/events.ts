@@ -57,6 +57,8 @@ export type CoreEvent =
   | { e: 'nerdClient'; fps: number; frameMs: number; nodes: number; jsMs: number; drawCalls?: number; parts?: Record<string, number> }
   /** About 4× a second: expires toasts and the demolish arming. */
   | { e: 'tick' }
+  /** A right click on the map (#98, Auftrag 37): main.ts onCancel, not the Esc cascade. */
+  | { e: 'rightClick' }
   /** The connection's next try is in `inMs` (#102): the offline banner counts down. */
   | { e: 'reconnect'; inMs: number }
   /** The system is short of memory and the app dropped cached art (#102): nerd mode counts it. */

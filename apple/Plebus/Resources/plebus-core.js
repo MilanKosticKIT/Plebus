@@ -5678,6 +5678,11 @@ var PlebusCoreBundle = (function(exports) {
 				case "cancel":
 					this.onCancel();
 					break;
+				case "rightClick":
+					if (this.plantFor !== null) this.setPlantFor(null);
+					else if (this.placing) this.setPlacing(null);
+					else this.select(null);
+					break;
 				case "button":
 					this.onButton(e.id, now);
 					break;

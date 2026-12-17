@@ -199,6 +199,11 @@ final class AppModel {
         send(.object(["e": .string("pressEnd")]))
     }
 
+    /// A right click on the map (Auftrag 37): the browser's onCancel, not the Esc cascade.
+    func rightClick() {
+        send(.object(["e": .string("rightClick")]))
+    }
+
     func cancel() {
         send(.object(["e": .string("cancel")]))
     }

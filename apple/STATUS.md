@@ -43,7 +43,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 34 | #110 | research book button in the top bar (after the browser) | Schreib | [ ] |
 | 35 | (new) | settings menu (main + pause menu) with interface size | Schreib | [ ] |
 | 36 | (new) | keyboard shortcuts get lost (macOS error sound) | Schreib | [ ] |
-| 37 | (new) | right click stops placing | Schreib | [ ] |
+| 37 | (new) | right click stops placing | Schreib | [~] |
 
 ## Notes per task
 
@@ -523,7 +523,18 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
   `setVolume(_:fadeDuration:)`, pause after the fade, `.ambient` session), driven from
   `AppModel` (view's `sound` + scene phase), speaker symbol in the pause menu. Not compiled.
 
+### 37 right click stops placing (Schreib, 2026-12-17, Milan)
+- [x] Core event `rightClick` = the browser's `onCancel` (plant mode → placing → selection, menus
+  stay). 2 tests. The Esc cascade (`cancel`) is unchanged.
+- [~] `MapScene`: right click now sends `rightClick`; on Mac Catalyst it comes from a
+  `UIContextMenuInteraction` that returns no menu (`RightClickCatcher`), because the
+  secondary-button tap apparently never fired there. iPad keeps the tap. Not compiled.
+
 ## Not verified / needs the Mac
+- 37 right click (Mac): 1, 1 → woodcutter ghost follows the mouse → right click on the map →
+  ghost gone, nothing built, no context menu appears. Select a building → right click →
+  deselected. iPad with a mouse: the same. If the Mac still does nothing, the context-menu
+  delegate is not called: check `view.addInteraction` on the SKView in `MapScene.didMove`.
 - 33 sound (#37), after develop is merged (the MP3 must be in `client/src/assets/audio/`):
   - Menu → "Sound: off" → tap → "Sound: on", music fades in; tap again → fades out.
   - iPhone silent switch on → silent; a podcast in another app keeps playing alongside.

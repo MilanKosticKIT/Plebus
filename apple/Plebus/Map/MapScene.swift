@@ -34,6 +34,9 @@ private enum LayerZ {
 final class MapScene: SKScene, UIGestureRecognizerDelegate {
     private let model: AppModel
     private let cam = CameraController()
+    /// Mac right click (Auftrag 37), see `RightClickCatcher`.
+    private let rightClickCatcher = RightClickCatcher()
+    private var rightClickInteraction: UIContextMenuInteraction?
 
     private let groundLayer = MapScene.layer(LayerZ.ground)
     private let patchLayer = MapScene.layer(LayerZ.patches)
@@ -121,6 +124,8 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
     override func willMove(from view: SKView) {
         for recognizer in recognizers { view.removeGestureRecognizer(recognizer) }
         recognizers = []
+        if let rightClickInteraction { view.removeInteraction(rightClickInteraction) }
+        rightClickInteraction = nil
     }
 
     override func didChangeSize(_ oldSize: CGSize) {
@@ -343,7 +348,18 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         scroll.allowedScrollTypesMask = .all
         scroll.maximumNumberOfTouches = 0 // scroll events only, never fingers
 
+        #if targetEnvironment(macCatalyst)
+        // The secondary-button tap does not fire on the Mac (Auftrag 37): there the right click
+        // comes through the system's context-menu hook, which shows no menu.
+        recognizers = [pan, pinch, tap, press, hover, scroll]
+        let rightClick = UIContextMenuInteraction(delegate: rightClickCatcher)
+        rightClickCatcher.onRightClick = { [weak self] in self?.model.rightClick() }
+        view.addInteraction(rightClick)
+        rightClickInteraction = rightClick
+        _ = secondary
+        #else
         recognizers = [pan, pinch, tap, press, hover, secondary, scroll]
+        #endif
         for recognizer in recognizers { view.addGestureRecognizer(recognizer) }
     }
 
@@ -422,7 +438,7 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
 
     /// Right click on the map = the browser's contextmenu → cancel.
     @objc private func handleSecondaryClick(_ recognizer: UITapGestureRecognizer) {
-        if recognizer.state == .ended { model.cancel() }
+        if recognizer.state == .ended { model.rightClick() }
     }
 
     /// scene.ts wheel: zoom around the pointer by `1.0015^(−deltaY)`. UIKit's scroll translation
@@ -507,5 +523,16 @@ extension MapScene: MapRendering {
     func centerOn(x: Double, y: Double) {
         cam.centerOn(cellX: x, cellY: y)
         publishCamera()
+    }
+}
+
+/// Turns the context-menu request of a right click into the browser's right click, without a
+/// menu (Mac Catalyst, Auftrag 37).
+final class RightClickCatcher: NSObject, UIContextMenuInteractionDelegate {
+    var onRightClick: () -> Void = {}
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        onRightClick()
+        return nil
     }
 }

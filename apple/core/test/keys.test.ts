@@ -200,3 +200,32 @@ describe('Mac menu bar (#95)', () => {
     expect(h.view().commands.save.enabled).toBe(false);
   });
 });
+
+describe('right click (Auftrag 37)', () => {
+  it('stops placing at once, then deselects — like main.ts onCancel', () => {
+    key('1');
+    key('1');
+    expect(h.core.placing).toBe('woodcutter');
+    h.ev({ e: 'rightClick' });
+    expect(h.core.placing).toBeNull();
+    const wc = world.buildings.find((b) => b.owner === 'bot' && b.type === 'woodcutter')!;
+    h.ev({ e: 'tapCell', x: wc.x, y: wc.y });
+    expect(h.view().game!.panel).not.toBeNull();
+    h.ev({ e: 'rightClick' });
+    expect(h.view().game!.panel).toBeNull();
+  });
+
+  it('leaves the build menu alone and ends plant mode first', () => {
+    key('1');
+    expect(h.core.openCategory).toBe('raw');
+    h.ev({ e: 'rightClick' });
+    expect(h.core.openCategory).toBe('raw');
+    key('Escape');
+    const wc = world.buildings.find((b) => b.owner === 'bot' && b.type === 'woodcutter')!;
+    h.ev({ e: 'tapCell', x: wc.x, y: wc.y });
+    h.tap('panel.plant');
+    expect(h.core.plantFor).toBe(wc.id);
+    h.ev({ e: 'rightClick' });
+    expect(h.core.plantFor).toBeNull();
+  });
+});
