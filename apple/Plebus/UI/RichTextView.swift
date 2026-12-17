@@ -22,6 +22,9 @@ struct RichTextView: View {
 
 @MainActor
 enum RichText {
+    /// Show `{key}` parts: set from `AppView.keyboard` before each new view is shown.
+    static var showKeys = false
+
     static func toneColor(_ tone: Tone?, default base: Color) -> Color {
         switch tone {
         case .good: return .plebusGood
@@ -70,7 +73,13 @@ enum RichText {
             return Text(verbatim: "●").foregroundColor(Color(css: css))
         case .countdown(let cd):
             return Text(verbatim: String(cd.seconds(now: now)))
-        case .key, .unknown:
+        case .key(let k):
+            // The browser's `.key-hint`: small and muted, only with a hardware keyboard (#98).
+            guard showKeys else { return Text(verbatim: "") }
+            return Text(verbatim: " \(k)")
+                .font(.system(size: size * 0.8, weight: .medium, design: .monospaced))
+                .foregroundColor(.plebusMuted)
+        case .unknown:
             return Text(verbatim: "")
         }
     }
@@ -96,6 +105,7 @@ struct CoreButtonView: View {
                 .padding(.vertical, 2)
         }
         .glassButtonStyle(prominent: isPrimary)
+        .hoverEffect(.highlight)
         .tint(isPrimary ? Color.plebusAccent : (button.tone == .danger ? Color.plebusBad : nil))
         .controlSize(.large)
         .disabled(!button.enabled)

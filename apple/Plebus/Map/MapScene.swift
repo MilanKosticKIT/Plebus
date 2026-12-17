@@ -67,6 +67,10 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
 
     private var recognizers: [UIGestureRecognizer] = []
     private var pressedCell: (x: Int, y: Int)?
+    /// The cell under the mouse/trackpad pointer, so only cell changes go to the core (#98).
+    private var hoveredCell: (x: Int, y: Int)?
+    /// The last touch the tap recogniser got came from a mouse/trackpad (builds at once).
+    private var tapByPointer = false
 
     // Frame numbers for nerd mode, sent about once a second.
     private var statsStart: TimeInterval = 0
@@ -314,7 +318,18 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         // The browser's touch threshold before a tap turns into a drag.
         press.allowableMovement = 10
 
-        recognizers = [pan, pinch, tap, press]
+        tap.delegate = self
+
+        // Mouse and trackpad (#98): hover = the browser's onHover, secondary click = right click
+        // (cancel), scroll wheel / two-finger scroll = zoom around the pointer.
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
+        let secondary = UITapGestureRecognizer(target: self, action: #selector(handleSecondaryClick(_:)))
+        secondary.buttonMaskRequired = .secondary
+        let scroll = UIPanGestureRecognizer(target: self, action: #selector(handleScroll(_:)))
+        scroll.allowedScrollTypesMask = .all
+        scroll.maximumNumberOfTouches = 0 // scroll events only, never fingers
+
+        recognizers = [pan, pinch, tap, press, hover, secondary, scroll]
         for recognizer in recognizers { view.addGestureRecognizer(recognizer) }
     }
 
@@ -352,10 +367,63 @@ final class MapScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer is UITapGestureRecognizer { tapByPointer = touch.type == .indirectPointer }
+        return true
+    }
+
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
         guard let view, recognizer.state == .ended else { return }
         if let cell = cell(at: recognizer.location(in: view)) {
-            model.tapCell(x: cell.x, y: cell.y)
+            model.tapCell(x: cell.x, y: cell.y, pointer: tapByPointer)
+        }
+    }
+
+    /// scene.ts pointermove/pointerleave for a mouse: the hover cell, only when it changes.
+    @objc private func handleHover(_ recognizer: UIHoverGestureRecognizer) {
+        guard let view else { return }
+        switch recognizer.state {
+        case .began, .changed:
+            let cell = cell(at: recognizer.location(in: view))
+            guard let cell else {
+                if hoveredCell != nil {
+                    hoveredCell = nil
+                    model.hoverEnd()
+                }
+                return
+            }
+            if cell.x != hoveredCell?.x || cell.y != hoveredCell?.y {
+                hoveredCell = cell
+                model.hoverCell(x: cell.x, y: cell.y)
+            }
+        case .ended, .cancelled, .failed:
+            if hoveredCell != nil {
+                hoveredCell = nil
+                model.hoverEnd()
+            }
+        default:
+            break
+        }
+    }
+
+    /// Right click on the map = the browser's contextmenu → cancel.
+    @objc private func handleSecondaryClick(_ recognizer: UITapGestureRecognizer) {
+        if recognizer.state == .ended { model.cancel() }
+    }
+
+    /// scene.ts wheel: zoom around the pointer by `1.0015^(−deltaY)`. UIKit's scroll translation
+    /// points the other way than the browser's deltaY (scrolling down = content up).
+    @objc private func handleScroll(_ recognizer: UIPanGestureRecognizer) {
+        guard let view else { return }
+        switch recognizer.state {
+        case .changed:
+            let deltaY = -recognizer.translation(in: view).y
+            cam.zoomAt(recognizer.location(in: view), factor: CGFloat(pow(1.0015, -Double(deltaY))))
+            recognizer.setTranslation(.zero, in: view)
+        case .ended, .cancelled, .failed:
+            publishCamera()
+        default:
+            break
         }
     }
 

@@ -49,7 +49,11 @@ final class AppModel {
             self.bridge = bridge
             let connection = GameConnection(url: ServerConfig.url(server), makeTransport: { URLSessionWebSocketTransport() })
             let driver = GameDriver(bridge: bridge, sessions: sessions, connection: connection, clock: AppModel.now)
-            driver.onView = { [weak self] in self?.view = $0 }
+            driver.onView = { [weak self] view in
+                // Key hints ({key} parts) only with a hardware keyboard (#98).
+                RichText.showKeys = view.keyboard
+                self?.view = view
+            }
             driver.onScene = { [weak self] in self?.scene = $0 }
             driver.onTerrain = { [weak self] in self?.terrain = $0 }
             driver.onHaptic = { [weak self] in self?.play($0) }
@@ -64,7 +68,8 @@ final class AppModel {
             art = catalog
             ArtStore.shared.catalog = catalog
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-            driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000)
+            driver.start(version: version, randomSeed: Int.random(in: 0..<1_000_000), epochMs: Date().timeIntervalSince1970 * 1000, keyboard: KeyboardWatcher.shared.present)
+            KeyboardWatcher.shared.onChange = { [weak self] present in self?.keyboard(present: present) }
             timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.driver?.tick() }
             }
@@ -94,8 +99,33 @@ final class AppModel {
         driver?.send(action)
     }
 
-    func tapCell(x: Int, y: Int) {
-        send(.object(["e": .string("tapCell"), "x": .number(Double(x)), "y": .number(Double(y))]))
+    /// `pointer`: a mouse/trackpad click, which builds at once like the browser's mouse click.
+    func tapCell(x: Int, y: Int, pointer: Bool = false) {
+        var event: [String: JSONValue] = ["e": .string("tapCell"), "x": .number(Double(x)), "y": .number(Double(y))]
+        if pointer { event["pointer"] = .bool(true) }
+        send(.object(event))
+    }
+
+    // MARK: - Keyboard and pointer (#98)
+
+    /// The mouse/trackpad pointer moved onto a cell (main.ts onHover).
+    func hoverCell(x: Int, y: Int) {
+        send(.object(["e": .string("hoverCell"), "x": .number(Double(x)), "y": .number(Double(y))]))
+    }
+
+    /// The pointer left the map.
+    func hoverEnd() {
+        send(.object(["e": .string("hoverEnd")]))
+    }
+
+    /// A hardware key, named like the browser's `KeyboardEvent.key`.
+    func key(_ name: String) {
+        send(.object(["e": .string("key"), "key": .string(name)]))
+    }
+
+    /// A hardware keyboard connected or went away.
+    func keyboard(present: Bool) {
+        send(.object(["e": .string("keyboard"), "present": .bool(present)]))
     }
 
     func pressCell(x: Int, y: Int) {

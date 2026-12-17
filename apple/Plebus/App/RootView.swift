@@ -24,8 +24,10 @@ struct RootView: View {
         // core's close action, so the core stays the only owner of what is open.
         .sheet(item: sheetBinding) { sheet in
             sheetContent(sheet)
+                .gameKeys(model)
                 .presentationDragIndicator(.visible)
         }
+        .gameKeys(model)
         .preferredColorScheme(.dark)
     }
 

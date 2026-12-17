@@ -27,7 +27,7 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 | 18 | #94 | news count readable on the bell | Prüf | [ ] |
 | 19 | #95 | the app on the Mac | Schreib | [ ] |
 | 20 | #96 | the app on the iPad | Schreib | [ ] |
-| 21 | #98 | keyboard, mouse, hover | Schreib | [ ] |
+| 21 | #98 | keyboard, mouse, hover | Schreib | [~] |
 | 22 | #99 | 3D preparation, RealityKit prototype | Schreib | [ ] |
 | 23 | #100 | accessibility | Schreib | [ ] |
 | 24 | #101 | App Store, TestFlight texts | Schreib | [ ] |
@@ -203,7 +203,42 @@ Legend: [ ] open · [~] written, not verified (e.g. Swift not compiled) · [x] d
 - Frame rate of the map selectable in the pause menu: 30 / 60 / 120 fps, default 60 (9b85093).
   Grey texts brighter (`plebusMuted` #cbd5e1, c912675).
 
+### 21 keyboard, mouse, hover (Schreib, 2026-12-17)
+- Core: events `key` (browser key names), `hoverCell` / `hoverEnd`, `keyboard {present}`,
+  `tapCell.pointer`; `InitData.keyboard`, `AppView.keyboard`. `onKey` is main.ts's keydown
+  handler 1:1 (help Esc first, then menu/stats/news/books only close with Esc or their key,
+  R M S I E B 1–9 Esc U P Delete Space + = - H N); `buildKey` from ui.ts; zoom keys and H give
+  `camera` outputs (`zoomBy`, `centerOn`). Hover sets the tip, ghost and area like the long
+  press. A pointer click builds at once (browser mouse), a finger still shows the spot first.
+  With a keyboard: the pause menu shows the browser's "Controls" list instead of "Touch", the
+  pause banner says "Space to resume". Tests: `apple/core/test/keys.test.ts` (12), fixture
+  `appview-menu-keyboard`.
+- Swift: `Input/KeyCommands.swift` (`.gameKeys(model)` = `.onKeyPress` on RootView and on
+  every sheet), `Input/KeyboardWatcher.swift` (GameController `GCKeyboard`, connect/disconnect;
+  always on with Catalyst), `{key}` parts shown in RichText when `AppView.keyboard`,
+  `.hoverEffect(.highlight)` on core buttons; map: `UIHoverGestureRecognizer` (only cell
+  changes), secondary click = cancel, scroll pan (`allowedScrollTypesMask = .all`) = zoom
+  around the pointer by `1.0015^(−deltaY)`, tap knows mouse vs finger (`touch.type`);
+  `UIApplicationSupportsIndirectInputEvents` in project.yml.
+- Deviation: backspace also demolishes (Mac laptops have no forward delete; the browser only
+  knows `Delete`).
+
 ## Not verified / needs the Mac
+- 21 (iPad simulator with the Mac keyboard and mouse; Simulator → I/O → Input → send
+  keyboard/pointer to device):
+  - Every key: R/M open and close research/market (with a library / trade post), S stats, I
+    news, E encyclopedia (Esc closes it), B folds the build bar, 1 then 1 picks the woodcutter,
+    U/P/Delete on a selected building (Delete twice demolishes), Space pauses (host), + − zoom
+    around the centre, H centres, N nerd mode. Keys must do nothing while typing a save name.
+  - Esc cascade: plant mode → build menu → placing → selection → pause menu → closes it.
+  - The focus: keys must work right after start and after a sheet closes (`.focusable()` +
+    `@FocusState` in `GameKeysModifier`; if keys are dead, focus is the suspect).
+  - Hover: tooltip follows the mouse over buildings; while placing the ghost and the area
+    (woodcutter reach) follow the pointer; a click builds at once.
+  - Right click cancels placing / deselects. Scroll wheel and two-finger trackpad scroll zoom
+    around the pointer — check the direction (scroll down = zoom out, like the browser).
+  - Key hints (small grey letters, e.g. "Pause P" in the panel) only with a keyboard;
+    disconnecting it hides them, the pause menu switches Controls ↔ Touch.
 - 2.0 (news, quests, village market, Upgrade free, opponent): compiled for the device,
   `swift test` and all fixtures green, installed on the iPhone "iP17" — **not looked at** yet
   (the simulator hung under load). Please check: bell and badge in the top bar (portrait is
