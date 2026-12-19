@@ -4,7 +4,10 @@ import {
   WARNING_DELAY_MS,
   addPlayer,
   collectNews,
+  deleteNews,
   muteNews,
+  newsTopic,
+  receiveNews,
   postNews,
   readNews,
   type Building,
@@ -135,7 +138,7 @@ describe('news center (#22)', () => {
     step(1);
     expect(texts()).toEqual([]);
     expect(muteNews(w, 'ann', 'milestone', false)).toEqual({ ok: true });
-    expect(ann.newsMuted).toEqual([]);
+    expect(ann.newsOff).toEqual([]);
   });
 
   it('keeps the latest messages, drops lapsed offers and remembers what was read', () => {
@@ -151,6 +154,52 @@ describe('news center (#22)', () => {
     expect(readNews(w, 'ann', 30)).toEqual({ ok: true });
     readNews(w, 'ann', 10);
     expect(ann.newsRead).toBe(30);
+  });
+
+  it('gives every message its topic, also old ones without (#109)', () => {
+    const { w, ann, step } = setup({ goldGoal: 5000 });
+    place(w, { type: 'mine', noOre: true, progressMs: 0, paused: false } as Partial<Producer> & { type: 'mine' });
+    ann.stock.money = 3800;
+    ann.libraryLevel = 1;
+    step(1);
+    expect(ann.news!.map((n) => n.topic)).toEqual(['noOre', 'milestoneOwn', 'goal']);
+    for (const n of ann.news!) expect(newsTopic({ kind: n.kind, text: n.text })).toBe(n.topic);
+    expect(newsTopic({ kind: 'warning', text: 'A house is hungry: no fish or bread, so no money from it' })).toBe('hungry');
+    expect(newsTopic({ kind: 'milestone', text: 'Bob has citizens' })).toBe('milestoneRival');
+    expect(newsTopic({ kind: 'trader', text: 'The trader of Elmwick is at your trade post for 60 s: the village needs fish' })).toBe('traderVillage');
+  });
+
+  it('receives a topic switched on again from now on only, never from before (#109)', () => {
+    const { w, ann, step, texts } = setup();
+    expect(receiveNews(w, 'ann', 'milestoneOwn', false)).toEqual({ ok: true });
+    expect(receiveNews(w, 'ann', 'village', false)).toEqual({ ok: false, error: 'Offers and quests always come' });
+    place(w, { type: 'mine', noOre: true, progressMs: 0, paused: false } as Partial<Producer> & { type: 'mine' });
+    ann.libraryLevel = 1;
+    step(1);
+    expect(texts()).toEqual(['Iron mine: its ore veins are empty']);
+    expect(receiveNews(w, 'ann', 'milestoneOwn', true)).toEqual({ ok: true });
+    step(1);
+    expect(texts()).toHaveLength(1); // level 1 came while it was off
+    ann.libraryLevel = 2;
+    step(1);
+    expect(texts().at(-1)).toBe('Your library reached level 2');
+  });
+
+  it('turns switched-off kinds of older saves into topics', () => {
+    const { w, ann } = setup();
+    ann.newsMuted = ['trader'];
+    expect(receiveNews(w, 'ann', 'traderOwn', true)).toEqual({ ok: true });
+    expect(ann.newsMuted).toBeUndefined();
+    expect(ann.newsOff).toEqual(['traderVillage']);
+  });
+
+  it('deletes messages for good (#109)', () => {
+    const { w, ann } = setup();
+    for (let i = 0; i < 4; i++) postNews(w, ann, 'trader', `n${i}`);
+    const [a, b, c] = ann.news!.map((n) => n.id);
+    expect(deleteNews(w, 'ann', [a!, c!, 999])).toEqual({ ok: true });
+    expect(ann.news!.map((n) => n.id)).toEqual([b, ann.news!.at(-1)!.id]);
+    expect(ann.news!.map((n) => n.text)).toEqual(['n1', 'n3']);
   });
 
   it('tells computer opponents nothing', () => {

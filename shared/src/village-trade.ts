@@ -87,7 +87,7 @@ export function addReputation(world: World, player: Player, points: number): voi
   player.reputation = Math.min(REPUTATION_MAX, reputationOf(player) + points);
   if (player.reputation >= REPUTATION_MAX && !player.masterBuilder) {
     player.masterBuilder = 'ready';
-    postNews(world, player, 'milestone', `The village of ${world.village?.name ?? ''} sends you its master builder: one upgrade is free`);
+    postNews(world, player, 'milestone', `The village of ${world.village?.name ?? ''} sends you its master builder: one upgrade is free`, undefined, undefined, 'village');
   }
 }
 

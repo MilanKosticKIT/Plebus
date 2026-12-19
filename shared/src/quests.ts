@@ -112,7 +112,7 @@ export function runQuests(world: World): void {
       quests.splice(quests.indexOf(q), 1);
       if (q.state === 'active') {
         loseReputation(player, LATE_REPUTATION);
-        postNews(world, player, 'quest', `Too late for ${world.village.name}: ${q.delivered} of ${q.amount} ${RESOURCE_NAMES[q.resource].toLowerCase()} came; reputation −${LATE_REPUTATION}`);
+        postNews(world, player, 'quest', `Too late for ${world.village.name}: ${q.delivered} of ${q.amount} ${RESOURCE_NAMES[q.resource].toLowerCase()} came; reputation −${LATE_REPUTATION}`, undefined, undefined, 'village');
       }
     }
     player.nextQuestAt ??= world.time + QUEST_FIRST_MS;
@@ -122,7 +122,7 @@ export function runQuests(world: World): void {
     if (busy) continue;
     const quest = makeQuest(world, player, world.nextId++);
     quests.push(quest);
-    quest.newsId = postNews(world, player, 'quest', questText(world, quest), undefined, quest.until);
+    quest.newsId = postNews(world, player, 'quest', questText(world, quest), undefined, quest.until, 'village');
   }
 }
 
@@ -172,6 +172,6 @@ export function deliverQuest(world: World, playerId: string, id: number): Result
   player.quests = player.quests!.filter((q) => q !== quest);
   player.stock.money += quest.money;
   addReputation(world, player, quest.reputation);
-  postNews(world, player, 'quest', `${world.village?.name ?? 'The village'} thanks you: +${quest.money} money, +${quest.reputation} reputation`);
+  postNews(world, player, 'quest', `${world.village?.name ?? 'The village'} thanks you: +${quest.money} money, +${quest.reputation} reputation`, undefined, undefined, 'village');
   return { ok: true };
 }

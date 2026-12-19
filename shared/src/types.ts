@@ -300,8 +300,10 @@ export interface Player {
   news?: NewsItem[];
   /** The highest news id the player has seen. */
   newsRead?: number;
-  /** Kinds of news the player switched off (warnings, trader, milestones). */
+  /** Kinds of news the player switched off (warnings, trader, milestones). Older saves; now newsOff. */
   newsMuted?: NewsKind[];
+  /** Topics of news the player does not receive (#109); they are not made at all. */
+  newsOff?: NewsTopic[];
   /** What the news center already told, so each thing comes once (server side). */
   newsMemo?: NewsMemo;
   /** Set once the player first had enough residents for a library. */
@@ -368,11 +370,30 @@ export interface Quest {
 /** Kinds of messages in the news center (#22); offers and quests cannot be switched off. */
 export type NewsKind = 'warning' | 'trader' | 'milestone' | 'offer' | 'quest';
 
+/**
+ * Finer topics of the news (#109), for the show and receive filters: warnings, the trader,
+ * milestones and the village. Each belongs to one kind (its icon).
+ */
+export type NewsTopic =
+  | 'hungry'
+  | 'unpaid'
+  | 'noOre'
+  | 'noForest'
+  | 'starved'
+  | 'traderOwn'
+  | 'traderVillage'
+  | 'milestoneOwn'
+  | 'milestoneRival'
+  | 'goal'
+  | 'village';
+
 export interface NewsItem {
   id: number;
   /** Game time it came in. */
   time: number;
   kind: NewsKind;
+  /** Its topic (#109); older saves have none (newsTopic finds it). */
+  topic?: NewsTopic;
   text: string;
   /** Where "Show" goes: a building's or cell's position. */
   at?: { x: number; y: number };

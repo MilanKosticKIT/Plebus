@@ -17,7 +17,7 @@ centred, transparent background, no frame, no circle behind it, no letters or nu
 
 ## Requirements
 
-`ui-icons.webp`, cells of **96 × 96 px**, **one row of 9 cells**, left to right in this order.
+`ui-icons.webp`, cells of **96 × 96 px**, **one row of 11 cells**, left to right in this order.
 Status: **missing** (emoji meanwhile).
 
 | # | Name in code | Where it appears | Motif | Fallback |
@@ -31,6 +31,8 @@ Status: **missing** (emoji meanwhile).
 | 7 | `village` | market: the village's trader | a small village gate with a thatched roof | 🏘️ |
 | 8 | `reputation` | market: your reputation with the village | a heart-shaped village seal on a ribbon | ❤️ |
 | 9 | `masterBuilder` | market and building panel: the master builder's free upgrade | a mason's square and trowel crossed | 🛠️ |
+| 10 | `filter` | news: the filter (which topics to show and to receive, #109) | a small brass funnel or a magnifying glass over a scroll | 🔎 |
+| 11 | `trash` | news: delete a message, delete all shown (#109) | a small wicker waste basket with a crumpled note | 🗑️ |
 
 ## Planned
 
