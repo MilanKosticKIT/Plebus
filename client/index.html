@@ -247,8 +247,21 @@
         <h2>News</h2>
         <div id="quests" class="quests"></div>
         <ul id="news-list" class="news-list"></ul>
-        <div id="news-kinds" class="news-kinds"></div>
-        <p class="hint">Each warning comes once and again only after things got better. Offers and quests always come.</p>
+        <div class="news-bar">
+          <span id="news-status" class="hint"></span>
+          <button id="news-delete-shown" type="button" class="action">Delete all</button>
+        </div>
+        <!-- #109: which topics to show (this device) and to receive at all (the server) -->
+        <details id="news-filter" class="news-filter">
+          <summary><span id="news-filter-icon"></span> Filter</summary>
+          <h3>Show</h3>
+          <p class="hint">Only on this device. Hidden messages stay and come back when shown again.</p>
+          <div id="news-show" class="news-show"></div>
+          <h3>Receive</h3>
+          <p class="hint">Topics switched off are not made at all. Switched on again, they come from now on, nothing from before. Offers and quests of the village always come.</p>
+          <div id="news-kinds" class="news-kinds"></div>
+        </details>
+        <p class="hint">Each warning comes once and again only after things got better. Deleted messages are gone on every device.</p>
         <button id="news-close" type="button" class="primary">Back to the game</button>
       </div>
     </div>

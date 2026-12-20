@@ -2647,6 +2647,89 @@ button.primary-action {
   margin: 0;
 }
 
+/* #109: per message Show and Delete; below the list what the filter hides and Delete shown */
+.news-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.news-item .news-delete {
+  min-width: 36px;
+  padding: 4px 8px;
+}
+
+.news-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.news-bar .hint {
+  margin: 0;
+}
+
+.news-bar .action {
+  width: auto;
+  margin: 0 0 0 auto;
+}
+
+.news-filter {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+}
+
+.news-filter summary {
+  cursor: pointer;
+  min-height: 32px;
+  line-height: 32px;
+  font-weight: 600;
+}
+
+.news-filter h3 {
+  margin: 12px 0 2px;
+  font-size: 14px;
+}
+
+.news-filter .hint {
+  margin: 0 0 6px;
+}
+
+.news-group h4 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.news-group .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.news-all {
+  display: flex;
+  gap: 6px;
+}
+
+.news-all .action {
+  width: auto;
+  margin: 0;
+}
+
+.news-kinds .news-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
+.news-kinds .news-group h4 {
+  flex-basis: 100%;
+}
+
 .news-kinds {
   display: flex;
   flex-wrap: wrap;

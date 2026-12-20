@@ -46,8 +46,11 @@ import {
   type World,
   type BotLevel,
   type NewsKind,
+  type NewsTopic,
   RESOURCE_NAMES,
   MUTABLE_NEWS,
+  NEWS_LIMIT,
+  RECEIVABLE_TOPICS,
   collectNews,
   placeVillage,
   runVillageTraders,
@@ -57,6 +60,8 @@ import {
   deliverQuest,
   villageTrade,
   muteNews,
+  receiveNews,
+  deleteNews,
   readNews,
 } from '../../shared/src/index.ts';
 import { BOT_PROFILES, botTurn, createBot, type Bot } from '../../shared/src/bot.ts';
@@ -111,6 +116,8 @@ export type GameAction = Extract<
       | 'questDeliver'
       | 'newsRead'
       | 'newsMute'
+      | 'newsReceive'
+      | 'newsDelete'
       | 'reforest';
   }
 >;
@@ -239,7 +246,7 @@ export class GameServer {
   /** Handles a player's in-game action. */
   handle(playerId: string, msg: GameAction): Result {
     // While paused players may look around but not act; the speed may still be set (#49).
-    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed' && msg.t !== 'newsRead' && msg.t !== 'newsMute') return { ok: false, error: 'The game is paused' };
+    if (this.world.pausedBy !== undefined && msg.t !== 'setSpeed' && !msg.t.startsWith('news')) return { ok: false, error: 'The game is paused' };
     switch (msg.t) {
       case 'build':
         return build(this.world, playerId, msg.type, msg.x, msg.y);
@@ -280,6 +287,10 @@ export class GameServer {
         return readNews(this.world, playerId, msg.upTo);
       case 'newsMute':
         return muteNews(this.world, playerId, msg.kind, msg.muted);
+      case 'newsReceive':
+        return receiveNews(this.world, playerId, msg.topic, msg.on);
+      case 'newsDelete':
+        return deleteNews(this.world, playerId, msg.ids);
       case 'reforest':
         return reforest(this.world, playerId, msg.id, msg.x, msg.y);
     }
@@ -391,6 +402,11 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
       return isInt(m.upTo) ? { t: 'newsRead', upTo: m.upTo } : undefined;
     case 'newsMute':
       return MUTABLE_NEWS.includes(m.kind as NewsKind) && typeof m.muted === 'boolean' ? { t: 'newsMute', kind: m.kind as NewsKind, muted: m.muted } : undefined;
+    case 'newsReceive':
+      return RECEIVABLE_TOPICS.includes(m.topic as NewsTopic) && typeof m.on === 'boolean' ? { t: 'newsReceive', topic: m.topic as NewsTopic, on: m.on } : undefined;
+    case 'newsDelete':
+      // At most a full list (NEWS_LIMIT) at once.
+      return Array.isArray(m.ids) && m.ids.length <= NEWS_LIMIT && m.ids.every(isInt) ? { t: 'newsDelete', ids: m.ids as number[] } : undefined;
     case 'reforest':
       return isInt(m.id) && isInt(m.x) && isInt(m.y) ? { t: 'reforest', id: m.id, x: m.x, y: m.y } : undefined;
     case 'setReserve':

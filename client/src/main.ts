@@ -58,7 +58,7 @@ import {
   type ServerMessage,
   type Speed,
   type TechId,
-  type NewsKind,
+  type NewsTopic,
   VILLAGE_COLOR,
   VILLAGE_ID,
   isVillage,
@@ -72,7 +72,7 @@ import { initMarket, renderMarket, showPost } from './market.ts';
 import { Connection, sessions } from './net.ts';
 import { isNerd, nerdFrame, nerdMessage, nerdReconnect, renderNerd, setNerd } from './nerd.ts';
 import { isSound, setSound } from './sound.ts';
-import { renderBell, renderNews, resetNewsToasts, toastNew } from './news.ts';
+import { renderBell, renderNews, resetNewsToasts, setShown, shownNews, toastNew } from './news.ts';
 import { initVillageMarket, renderVillageMarket } from './village-market.ts';
 import { drawPreview } from './preview.ts';
 import { Scene } from './scene.ts';
@@ -1006,11 +1006,42 @@ $('news').addEventListener('click', (e) => {
   const [t, id] = value.split(':') as ['questAccept' | 'questDecline' | 'questDeliver', string];
   conn.send({ t, id: Number(id) });
 });
+// #109: receive a topic or not (the server), show it or not (this device), delete messages.
 $('news').addEventListener('change', (e) => {
   const box = e.target as HTMLInputElement;
-  const kind = box.dataset.newsKind as NewsKind | undefined;
-  if (kind) conn.send({ t: 'newsMute', kind, muted: !box.checked });
+  const topic = box.dataset.newsReceive as NewsTopic | undefined;
+  if (topic) conn.send({ t: 'newsReceive', topic, on: box.checked });
 });
+$('news').addEventListener('click', (e) => {
+  const target = e.target as HTMLElement;
+  const topic = target.closest<HTMLElement>('[data-news-show-topic]')?.dataset.newsShowTopic;
+  if (topic) {
+    setShown(topic as NewsTopic | 'all' | 'none');
+    renderNewsView();
+    renderBell(me());
+    return;
+  }
+  const id = target.closest<HTMLElement>('[data-news-delete]')?.dataset.newsDelete;
+  if (id) deleteNews([Number(id)]);
+});
+$('news-delete-shown').addEventListener('click', () => {
+  const player = me();
+  if (!player) return;
+  const ids = shownNews(player).map((n) => n.id);
+  if (!ids.length || !confirm(`Delete ${ids.length === 1 ? 'this message' : `these ${ids.length} messages`} for good, on every device?`)) return;
+  deleteNews(ids);
+});
+
+/** Deletes on the server, and at once here so the list does not wait for the next state. */
+function deleteNews(ids: number[]): void {
+  const player = me();
+  if (!player) return;
+  conn.send({ t: 'newsDelete', ids });
+  const gone = new Set(ids);
+  player.news = (player.news ?? []).filter((n) => !gone.has(n.id));
+  renderNewsView();
+  renderBell(player);
+}
 
 function openStats(playerId: string | undefined = myId): void {
   if (!playerId) return;

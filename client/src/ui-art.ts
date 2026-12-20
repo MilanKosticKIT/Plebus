@@ -17,6 +17,8 @@ export const UI_ICONS = {
   village: '🏘️',
   reputation: '❤️',
   masterBuilder: '🛠️',
+  filter: '🔎',
+  trash: '🗑️',
 } as const;
 export type UiIcon = keyof typeof UI_ICONS;
 const ORDER = Object.keys(UI_ICONS) as UiIcon[];

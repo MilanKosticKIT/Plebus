@@ -1,0 +1,4 @@
+- News center: every message has a finer topic (hungry houses, unpaid upkeep, ore used up, no forest, waiting for ingredients, trader at your posts or of the village, your milestones, rivals' milestones, victory goal in sight, the village's offers and quests) (#109).
+- News filter "Show": several topics at once, All / None; hidden messages stay and come back, the bell and the toasts count only what is shown; remembered on this device (#109).
+- News filter "Receive": one switch per topic; switched-off topics are not made at all, and switched on again they count from now on, nothing from before. Offers and quests always come (#109).
+- Delete a message, or all shown at once; deleted for good on every device and in the save (#109).

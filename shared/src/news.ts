@@ -3,12 +3,14 @@
 // own, the rivals', a victory goal in sight). Every message comes once: a warning again only
 // after things got better, a milestone never again. Offers and quests (#23, #25) come later
 // and lapse after NEWS_OFFER_MS. collectNews runs after every server tick.
+// #109: every message has a finer topic; a person chooses which topics to receive (the server
+// does not make the others) and deletes messages for good.
 import { RECIPES } from './config.ts';
 import { regrowingCells } from './forest.ts';
 import { BUILDING_NAMES, RESOURCE_NAMES, TECH_NAMES } from './names.ts';
 import { population } from './rules.ts';
 import { villageNeeds } from './village-trade.ts';
-import type { Building, House, NewsItem, NewsKind, NewsMemo, Player, Producer, Resource, Result, TradeRoute, World } from './types.ts';
+import type { Building, House, NewsItem, NewsKind, NewsMemo, NewsTopic, Player, Producer, Resource, Result, TradeRoute, World } from './types.ts';
 
 /** Messages kept per person. */
 export const NEWS_LIMIT = 50;
@@ -16,6 +18,63 @@ export const NEWS_LIMIT = 50;
 export const NEWS_OFFER_MS = 5 * 60_000;
 /** Kinds a person may switch off; offers and quests always come. */
 export const MUTABLE_NEWS: readonly NewsKind[] = ['warning', 'trader', 'milestone'];
+
+/**
+ * The topics (#109) in the order the filters show them, with their kind (icon and group) and
+ * whether a person may stop receiving them: the village's offers and quests always come.
+ */
+export const NEWS_TOPICS: readonly { topic: NewsTopic; kind: NewsKind; name: string; receive: boolean }[] = [
+  { topic: 'hungry', kind: 'warning', name: 'Hungry houses', receive: true },
+  { topic: 'unpaid', kind: 'warning', name: 'Upkeep not paid', receive: true },
+  { topic: 'noOre', kind: 'warning', name: 'Ore used up', receive: true },
+  { topic: 'noForest', kind: 'warning', name: 'No forest in reach', receive: true },
+  { topic: 'starved', kind: 'warning', name: 'Waiting for ingredients', receive: true },
+  { topic: 'traderOwn', kind: 'trader', name: 'Trader at your posts', receive: true },
+  { topic: 'traderVillage', kind: 'trader', name: 'Trader of the village', receive: true },
+  { topic: 'milestoneOwn', kind: 'milestone', name: 'Your milestones', receive: true },
+  { topic: 'milestoneRival', kind: 'milestone', name: 'Rivals’ milestones', receive: true },
+  { topic: 'goal', kind: 'milestone', name: 'Victory goal in sight', receive: true },
+  { topic: 'village', kind: 'quest', name: 'Village offers and quests', receive: false },
+];
+
+/** Topics a person may stop receiving. */
+export const RECEIVABLE_TOPICS: readonly NewsTopic[] = NEWS_TOPICS.filter((t) => t.receive).map((t) => t.topic);
+
+/** A message's topic; messages from before #109 have none, so it is told from the kind and text. */
+export function newsTopic(n: Pick<NewsItem, 'kind' | 'text' | 'topic'>): NewsTopic {
+  if (n.topic) return n.topic;
+  const t = n.text;
+  switch (n.kind) {
+    case 'warning':
+      if (t.includes('hungry')) return 'hungry';
+      if (t.startsWith('Upkeep not paid')) return 'unpaid';
+      if (t.includes('ore veins are empty')) return 'noOre';
+      if (t.includes('no forest in reach')) return 'noForest';
+      return 'starved';
+    case 'trader':
+      return t.startsWith('The trader of ') ? 'traderVillage' : 'traderOwn';
+    case 'milestone':
+      if (t.includes('master builder')) return 'village';
+      if (t.includes('goal is in sight') || t.includes('close to the')) return 'goal';
+      return /^(Your |Research finished|\d+ residents live in your)/.test(t) ? 'milestoneOwn' : 'milestoneRival';
+    default:
+      return 'village';
+  }
+}
+
+/** The topics a person switched off, older saves' switched-off kinds included. */
+function offTopics(player: Player): Set<NewsTopic> {
+  const off = new Set(player.newsOff ?? []);
+  for (const kind of player.newsMuted ?? []) for (const t of NEWS_TOPICS) if (t.kind === kind && t.receive) off.add(t.topic);
+  return off;
+}
+
+/** Whether the person receives a topic: the server makes no message of a topic switched off. */
+export function receivesNews(player: Player, topic: NewsTopic): boolean {
+  return !RECEIVABLE_TOPICS.includes(topic) || !offTopics(player).has(topic);
+}
+
+const KIND_TOPIC: Record<NewsKind, NewsTopic> = { warning: 'starved', trader: 'traderOwn', milestone: 'milestoneOwn', offer: 'village', quest: 'village' };
 /** Residents that count as a milestone, one's own and the rivals'. */
 export const PEOPLE_MILESTONES = [50, 100, 250, 500, 1000, 1500];
 /** Share of a victory goal that puts it in sight. */
@@ -31,14 +90,21 @@ function memoOf(player: Player): NewsMemo {
   return (player.newsMemo ??= { nextId: 1, active: [], since: {}, reached: [], docked: {} });
 }
 
-/** Adds a message, unless the person switched its kind off. */
-/** Adds a message, unless the person switched its kind off; returns its id. */
-export function postNews(world: World, player: Player, kind: NewsKind, text: string, at?: { x: number; y: number }, expiresAt?: number): number | undefined {
-  if (player.newsMuted?.includes(kind) && MUTABLE_NEWS.includes(kind)) return undefined;
+/** Adds a message, unless the person switched its topic off (#109); returns its id. */
+export function postNews(
+  world: World,
+  player: Player,
+  kind: NewsKind,
+  text: string,
+  at?: { x: number; y: number },
+  expiresAt?: number,
+  topic: NewsTopic = KIND_TOPIC[kind],
+): number | undefined {
+  if (!receivesNews(player, topic)) return undefined;
   const memo = memoOf(player);
   const news = (player.news ??= []);
   const id = memo.nextId++;
-  news.push({ id, time: world.time, kind, text, ...(at ? { at } : {}), ...(expiresAt !== undefined ? { expiresAt } : {}) });
+  news.push({ id, time: world.time, kind, topic, text, ...(at ? { at } : {}), ...(expiresAt !== undefined ? { expiresAt } : {}) });
   if (news.length > NEWS_LIMIT) news.splice(0, news.length - NEWS_LIMIT);
   return id;
 }
@@ -50,6 +116,7 @@ export function dropNews(player: Player, id: number | undefined): void {
 
 interface Warning {
   key: string;
+  topic: NewsTopic;
   delay: number;
   text: string;
   at?: { x: number; y: number };
@@ -63,6 +130,7 @@ function warnings(world: World, player: Player): Warning[] {
   if (hungry.length) {
     list.push({
       key: 'hungry',
+      topic: 'hungry',
       delay: WARNING_DELAY_MS.hungry,
       text: `${hungry.length === 1 ? 'A house is' : `${hungry.length} houses are`} hungry: no fish or bread, so no money from ${hungry.length === 1 ? 'it' : 'them'}`,
       at: centre(hungry[0]!),
@@ -70,22 +138,22 @@ function warnings(world: World, player: Player): Warning[] {
   }
   const unpaid = own.filter((b) => 'unpaid' in b && b.unpaid);
   if (unpaid.length) {
-    list.push({ key: 'unpaid', delay: WARNING_DELAY_MS.unpaid, text: 'Upkeep not paid: your producers stand still until there is money again', at: centre(unpaid[0]!) });
+    list.push({ key: 'unpaid', topic: 'unpaid', delay: WARNING_DELAY_MS.unpaid, text: 'Upkeep not paid: your producers stand still until there is money again', at: centre(unpaid[0]!) });
   }
   for (const b of own) {
     if (!('progressMs' in b)) continue;
     const p = b as Producer;
     if (p.paused) continue;
     if (p.noOre) {
-      list.push({ key: `noOre:${p.id}`, delay: WARNING_DELAY_MS.noOre, text: `${BUILDING_NAMES.mine}: its ore veins are empty`, at: centre(p) });
+      list.push({ key: `noOre:${p.id}`, topic: 'noOre', delay: WARNING_DELAY_MS.noOre, text: `${BUILDING_NAMES.mine}: its ore veins are empty`, at: centre(p) });
     } else if (p.type === 'woodcutter' && p.slow && !regrowingCells(world, p)) {
-      list.push({ key: `noForest:${p.id}`, delay: WARNING_DELAY_MS.noForest, text: `${BUILDING_NAMES.woodcutter}: no forest in reach, it only gathers slowly`, at: centre(p) });
+      list.push({ key: `noForest:${p.id}`, topic: 'noForest', delay: WARNING_DELAY_MS.noForest, text: `${BUILDING_NAMES.woodcutter}: no forest in reach, it only gathers slowly`, at: centre(p) });
     } else if (p.starved) {
       const missing = (Object.entries(RECIPES[p.type].inputs) as [Resource, number][])
         .filter(([r, n]) => player.stock[r] < n)
         .map(([r]) => RESOURCE_NAMES[r].toLowerCase());
       const what = missing.length ? missing.join(' and ') : 'its ingredients';
-      list.push({ key: `starved:${p.id}`, delay: WARNING_DELAY_MS.starved, text: `${BUILDING_NAMES[p.type]} waits for ${what}`, at: centre(p) });
+      list.push({ key: `starved:${p.id}`, topic: 'starved', delay: WARNING_DELAY_MS.starved, text: `${BUILDING_NAMES[p.type]} waits for ${what}`, at: centre(p) });
     }
   }
   return list;
@@ -135,7 +203,7 @@ function collectWarnings(world: World, player: Player, memo: NewsMemo): void {
     if (world.time - since < w.delay) continue;
     memo.active.push(w.key);
     delete memo.since[w.key];
-    postNews(world, player, 'warning', w.text, w.at);
+    postNews(world, player, 'warning', w.text, w.at, undefined, w.topic);
   }
 }
 
@@ -148,7 +216,7 @@ function collectTrader(world: World, player: Player, memo: NewsMemo): void {
     memo.docked.village = village.docked;
     if (village.docked && !was) {
       const needs = villageNeeds(world).map((r) => RESOURCE_NAMES[r].toLowerCase()).join(' and ');
-      postNews(world, player, 'trader', `The trader of ${world.village.name} is at your trade post for ${Math.ceil(village.timerMs / 1000)} s: the village needs ${needs}`);
+      postNews(world, player, 'trader', `The trader of ${world.village.name} is at your trade post for ${Math.ceil(village.timerMs / 1000)} s: the village needs ${needs}`, undefined, undefined, 'traderVillage');
     }
   }
   for (const route of ['harbor', 'caravan'] as const) {
@@ -180,7 +248,8 @@ function collectMilestones(world: World, player: Player, memo: NewsMemo, first: 
       if (memo.reached.includes(key)) continue;
       memo.reached.push(key);
       const text = self ? m.own : m.rival;
-      if (!first && text) postNews(world, player, 'milestone', text);
+      const topic = m.key.startsWith('goal:') ? 'goal' : self ? 'milestoneOwn' : 'milestoneRival';
+      if (!first && text) postNews(world, player, 'milestone', text, undefined, undefined, topic);
     }
   }
 }
@@ -211,12 +280,43 @@ export function readNews(world: World, playerId: string, upTo: number): Result {
   return { ok: true };
 }
 
-/** Switches a kind of news off or on again. */
+/** Stores the switched-off topics; older saves' switched-off kinds become topics. */
+function setOff(player: Player, off: Set<NewsTopic>): void {
+  delete player.newsMuted;
+  player.newsOff = RECEIVABLE_TOPICS.filter((t) => off.has(t));
+}
+
+/** Switches all topics of a kind off or on again (the clients from before #109). */
 export function muteNews(world: World, playerId: string, kind: NewsKind, muted: boolean): Result {
   const player = world.players.find((p) => p.id === playerId);
   if (!player) return { ok: false, error: 'Unknown player' };
   if (!MUTABLE_NEWS.includes(kind)) return { ok: false, error: 'Offers and quests always come' };
-  const rest = (player.newsMuted ?? []).filter((k) => k !== kind);
-  player.newsMuted = muted ? [...rest, kind] : rest;
+  const off = offTopics(player);
+  for (const t of NEWS_TOPICS) if (t.kind === kind && t.receive) (muted ? off.add(t.topic) : off.delete(t.topic));
+  setOff(player, off);
+  return { ok: true };
+}
+
+/**
+ * Receives a topic again or no more (#109). Switched on again it counts from now on: what
+ * happened meanwhile was remembered without a message, so nothing from the past comes.
+ */
+export function receiveNews(world: World, playerId: string, topic: NewsTopic, on: boolean): Result {
+  const player = world.players.find((p) => p.id === playerId);
+  if (!player) return { ok: false, error: 'Unknown player' };
+  if (!RECEIVABLE_TOPICS.includes(topic)) return { ok: false, error: 'Offers and quests always come' };
+  const off = offTopics(player);
+  if (on) off.delete(topic);
+  else off.add(topic);
+  setOff(player, off);
+  return { ok: true };
+}
+
+/** Deletes messages for good (#109): gone on every device and in the save. */
+export function deleteNews(world: World, playerId: string, ids: readonly number[]): Result {
+  const player = world.players.find((p) => p.id === playerId);
+  if (!player) return { ok: false, error: 'Unknown player' };
+  const gone = new Set(ids);
+  if (player.news) player.news = player.news.filter((n) => !gone.has(n.id));
   return { ok: true };
 }
