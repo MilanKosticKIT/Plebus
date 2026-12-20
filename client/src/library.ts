@@ -10,7 +10,9 @@ import {
   caravanTradesLike,
   costFor,
   levelLimit,
+  levelLimitFor,
   researchLock,
+  upgradeLock,
   type Building,
   type BuildingType,
   type Cost,
@@ -22,7 +24,7 @@ import {
   IMPROVEMENT_BUILDING,
   IMPROVEMENT_TEXT,
 } from '../../shared/src/index.ts';
-import { BUILDING_NAMES, RESOURCE_ICONS, RESOURCE_NAMES, TECH_NAMES } from './art.ts';
+import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES, TECH_NAMES } from './art.ts';
 import { TECH_GROUPS } from './tech-groups.ts';
 import { canAfford, costHtml, setHtml } from './ui.ts';
 
@@ -135,6 +137,12 @@ function detailHtml(world: World, player: Player, tech: TechId, icons: BookIcons
     <div class="detail-foot"><div><span class="cost">${costHtml(spec.cost, player.stock)}</span>${note}</div>${button}</div>`;
 }
 
+/** The level limit of a library level; researched buildings stay one below until the last level (#113). */
+function levelText(lib: number): string {
+  const researched = levelLimitFor('sawmill', lib);
+  return researched === levelLimit(lib) ? String(levelLimit(lib)) : `${levelLimit(lib)} (researched ${researched})`;
+}
+
 export function renderResearch(world: World, player: Player, library: Building | undefined, icons: BookIcons): void {
   const level = library?.level ?? 0;
   const next = level + 1;
@@ -148,12 +156,14 @@ export function renderResearch(world: World, player: Player, library: Building |
       ? (() => {
           const cost = LIBRARY_LEVELS[next]!.cost;
           const missing = missingText(cost, player);
+          // Every library level also needs residents (#113).
+          const lock = upgradeLock(world, player, library);
           return `<div class="book-next">
             <b>Upgrade to level ${next}</b>
-            <span class="cost">${costHtml(cost, player.stock)}</span>
-            <small>Building levels up to ${levelLimit(next)} · ${LIBRARY_LEVELS[next]!.material}</small>
-            ${missing ? `<small class="status-bad">Missing ${missing}</small>` : ''}
-            <button type="button" class="primary" data-book="upgrade" ${missing ? 'disabled' : ''}>Upgrade</button>
+            <span class="cost">${PEOPLE_ICON}${LIBRARY_LEVELS[next]!.residents} · ${costHtml(cost, player.stock)}</span>
+            <small>Building levels up to ${levelText(next)} · ${LIBRARY_LEVELS[next]!.material}</small>
+            ${lock ? `<small class="status-bad">${lock}</small>` : missing ? `<small class="status-bad">Missing ${missing}</small>` : ''}
+            <button type="button" class="primary" data-book="upgrade" ${lock || missing ? 'disabled' : ''}>Upgrade</button>
           </div>`;
         })()
       : library
@@ -163,7 +173,7 @@ export function renderResearch(world: World, player: Player, library: Building |
     $('book-head'),
     `<div class="book-emblem">${img(icons.library[Math.max(0, level - 1)])}</div>
      <div class="book-title"><h3>${library ? `Library · Level ${level}` : 'No library'}</h3>
-       <p>Ordinary buildings up to level ${levelLimit(player.libraryLevel)}</p></div>${upgrade}`,
+       <p>Ordinary buildings up to level ${levelText(player.libraryLevel)}</p></div>${upgrade}`,
   );
 
   setHtml(
@@ -171,7 +181,7 @@ export function renderResearch(world: World, player: Player, library: Building |
     Array.from({ length: LIBRARY_MAX_LEVEL }, (_, i) => {
       const l = i + 1;
       const cls = l === level ? 'current' : l < level ? 'reached' : '';
-      return `<div class="tier ${cls}">${img(icons.library[i])}<div><b>Level ${l}</b><small>Buildings up to level ${levelLimit(l)}</small><small>${LIBRARY_LEVELS[l]!.material}</small></div></div>`;
+      return `<div class="tier ${cls}">${img(icons.library[i])}<div><b>Level ${l}</b><small>Buildings up to level ${levelText(l)}</small><small>${PEOPLE_ICON}${LIBRARY_LEVELS[l]!.residents} residents</small><small>${LIBRARY_LEVELS[l]!.material}</small></div></div>`;
     }).join(''),
   );
 

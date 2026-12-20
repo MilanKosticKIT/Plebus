@@ -27,7 +27,7 @@ describe('economy', () => {
     // Level 1: 10 s per unit = 6 per minute; level 10: 1 s = 60 per minute.
     const e = economy(world([producer('woodcutter', 1), producer('woodcutter', 10), producer('fishery', 1)]), 'a');
     expect(e.flows.wood.produced).toBe(66);
-    expect(e.flows.fish.produced).toBe(6);
+    expect(e.flows.fish.produced).toBe(8);
     expect(e.buildings.woodcutter).toEqual({ count: 2, levels: 11 });
   });
 

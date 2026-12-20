@@ -37,3 +37,4 @@ Status: **missing** (emoji meanwhile).
 | File | For | Motif |
 |---|---|---|
 | `village-trader.webp` (160 × 160, 2 cells: away, docked) | the village's trader at your trade post on the map (#24) | a small farmer's cart with fish and bread baskets, pulled by a donkey |
+| `xp-bar.webp` (96 × 16, one cell; planned) | the experience bar in the building panel (#113); today drawn with CSS (`.xp-bar` in `client/src/style.css`, marked `ART-FALLBACK`) | an empty wooden trough with iron bands, its inside left transparent so the CSS fill shows through |

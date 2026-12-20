@@ -33,10 +33,12 @@ import {
   caravanTradesLike,
   costFor,
   houseCapacity,
-  levelLimit,
+  levelLimitFor,
   buildingCap,
   LIBRARY_MAX_LEVEL,
-  libraryFor,
+  libraryForLevel,
+  EXPERIENCE_MS,
+  LIBRARY_LEVELS,
   maxLevel,
   productionMs,
   startStock,
@@ -529,16 +531,31 @@ export function buildLock(world: World, player: Player, type: BuildingType): str
   return undefined;
 }
 
+/** Experience of a producer at its level, 0 to 1 (#113); other buildings and old saves: 1. */
+export function experience(building: Building): number {
+  if (!('progressMs' in building)) return 1;
+  return Math.min(1, (building.workedMs ?? EXPERIENCE_MS) / EXPERIENCE_MS);
+}
+
 /** Why this building cannot go up a level, or undefined. Costs are not checked here. */
-export function upgradeLock(player: Player, building: Building): string | undefined {
+export function upgradeLock(world: World, player: Player, building: Building): string | undefined {
   const next = building.level + 1;
   if (building.level >= maxLevel(building.type)) return 'Already at the highest level';
-  if (building.type === 'library') return undefined;
+  if (building.type === 'library') {
+    const residents = LIBRARY_LEVELS[next]!.residents;
+    return population(world, player.id) < residents ? `Needs ${residents} residents` : undefined;
+  }
   if (building.type === 'harbor' || building.type === 'caravan') {
     const tech = techForLevel(building.type, next);
     return player.research.includes(tech) ? undefined : `Research ${TECH_NAMES[tech]} in the library`;
   }
-  return next > levelLimit(player.libraryLevel) ? `Needs library level ${libraryFor(next)}` : undefined;
+  if (next > levelLimitFor(building.type, player.libraryLevel)) return `Needs library level ${libraryForLevel(building.type, next)}`;
+  const xp = experience(building);
+  if (xp < 1) {
+    const left = Math.ceil(((1 - xp) * EXPERIENCE_MS) / 1000);
+    return `Needs experience: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} min more work at this level`;
+  }
+  return undefined;
 }
 
 /** Why this player cannot research this yet (library level, earlier research), or undefined. */
@@ -603,7 +620,7 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
     player.traders[type] ??= newTrader(type);
     world.buildings.push({ ...base, type, dir: berthDir(world, type, x, y) });
   } else {
-    world.buildings.push({ ...base, type, paused: false, progressMs: 0, blocked: false });
+    world.buildings.push({ ...base, type, paused: false, progressMs: 0, workedMs: 0, blocked: false });
   }
   clearForest(world, world.buildings.at(-1)!);
   return OK;
@@ -615,7 +632,7 @@ export function upgrade(world: World, playerId: string, buildingId: number, free
   if (!player) return fail('Unknown player');
   const building = findOwnBuilding(world, playerId, buildingId);
   if ('ok' in building) return building;
-  const lock = upgradeLock(player, building);
+  const lock = upgradeLock(world, player, building);
   if (lock) return fail(lock);
   if (free) {
     if (player.masterBuilder !== 'ready') return fail('The master builder is not with you');
@@ -626,6 +643,8 @@ export function upgrade(world: World, playerId: string, buildingId: number, free
     pay(player, cost);
   }
   building.level++;
+  // Experience starts again at the new level (#113).
+  if ('progressMs' in building) building.workedMs = 0;
   if (building.type === 'library') player.libraryLevel = Math.max(player.libraryLevel, building.level);
   return OK;
 }
@@ -842,8 +861,15 @@ function runWoodcutter(world: World, player: Player, producer: Producer, dt: num
     if (tree !== undefined) fell(world, tree);
     player.stock.wood++;
     producer.progressMs -= duration;
+    // Slow gathering counts as one batch of felling: a woodcutter learns by felling (#113).
+    gainExperience(producer, productionMs('woodcutter', producer.level));
   }
   producer.blocked = false;
+}
+
+/** A finished batch counts as its duration of work (#113). */
+function gainExperience(producer: Producer, ms: number): void {
+  if (producer.workedMs !== undefined && producer.workedMs < EXPERIENCE_MS) producer.workedMs = Math.min(EXPERIENCE_MS, producer.workedMs + ms);
 }
 
 function runProducer(world: World, player: Player, producer: Producer, dt: number, meadow: Map<number, number>): void {
@@ -886,6 +912,7 @@ function runProducer(world: World, player: Player, producer: Producer, dt: numbe
     pay(player, recipe.inputs);
     player.stock[recipe.output] += recipe.amount;
     producer.progressMs -= duration;
+    gainExperience(producer, duration);
   }
   producer.blocked = false;
   producer.starved = false;

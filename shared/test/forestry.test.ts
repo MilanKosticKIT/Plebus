@@ -11,7 +11,6 @@ import {
   TRADER_FIRST_VISIT_MS,
   addPlayer,
   advance,
-  build,
   buildingAt,
   checkPlacement,
   costFor,
@@ -28,7 +27,6 @@ import {
   techForLevel,
   traderOffer,
   trade,
-  upgrade,
   upgradeSavedWorld,
   woodAt,
   workArea,
@@ -37,6 +35,7 @@ import {
   type Terrain,
   type World,
 } from '../src/index.ts';
+import { buildPaid as build, upgrade } from './helpers.ts';
 
 /** '.' grass, 'f' forest, '~' ocean, '=' shallow, '^' mountain. */
 function worldFrom(rows: string[]): World {
@@ -133,6 +132,7 @@ describe('woodcutter and forest', () => {
     build(world, 'p1', 'woodcutter', 0, 0);
     player.libraryLevel = 1;
     player.stock.boards = 4;
+    player.stock.wood = 2;
     expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
     advance(world, SLOW_GATHER_MS - 1);
     expect(player.stock.wood).toBe(0);
@@ -158,7 +158,7 @@ describe('woodcutter and forest', () => {
     const { world, player, cell } = setup();
     player.stock.wood = 10;
     expect(build(world, 'p1', 'house', 4, 1)).toEqual({ ok: true });
-    expect(player.stock.wood).toBe(0);
+    expect(player.stock.wood).toBe(10);
     expect(woodAt(world, cell(5, 1))).toBe(0);
     demolish(world, 'p1', 1);
     expect(woodAt(world, cell(5, 1))).toBe(0); // a clearing stays for replanting

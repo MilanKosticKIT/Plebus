@@ -149,6 +149,8 @@ export interface Producer extends BuildingBase {
   paused: boolean;
   /** Work done on the current batch, in milliseconds of game time. */
   progressMs: number;
+  /** Experience (#113): work done at the current level, up to EXPERIENCE_MS; missing in old saves = experienced. */
+  workedMs?: number;
   /** True while a finished batch waits for free storage. */
   blocked: boolean;
   /** True while a finished batch waits for its ingredients (sawmill, smithy, ...). */

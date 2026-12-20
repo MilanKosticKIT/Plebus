@@ -17,28 +17,30 @@ export const CHECK: { seeds: number[]; mapType: MapType; start: StartLevel; minu
 };
 
 /**
- * Milestone → [earliest, latest] game minute, about ±25 % around the values of 2026-12-08
- * (1.2: flat upgrades, building cap, territory with main base, forest regrowth 60 s), seeds
- * 1–3: residents50 18.3, residents100 50, residents500 104.5–113.3, library1 28, library2 41.2,
- * library3 69.2–69.8, library5 115.8–118.8, level4 87.3–88.8, firstWorkshop 36.3,
- * tradePost 65.9–67.
+ * Milestone → [earliest, latest] game minute, about ±25 % around the values of 2026-12-20
+ * (#113: wood instead of stone for the first buildings, faster food, experience before an
+ * upgrade, researched buildings one level lower, residents for every library level), seeds
+ * 1–3: residents50 12.3, residents100 33.3, residents500 103.9–107.3, library1 16.8,
+ * library2 40.1–41.6, library3 65.3–67.9, library5 109.2–112.3, level4 75.3–81.3,
+ * firstWorkshop 25, tradePost 26.3.
  */
 export const TARGETS: Record<string, [number, number]> = {
-  residents50: [14, 23],
-  residents100: [38, 63],
-  residents500: [80, 140],
-  library1: [21, 35],
-  library2: [31, 52],
-  library3: [52, 87],
-  library5: [88, 148],
-  level4: [66, 130], // 1.3: needs and finite iron (#31) slow it, back to 110 with #36
-  firstWorkshop: [27, 46],
-  tradePost: [50, 84],
+  residents50: [9, 16],
+  residents100: [25, 42],
+  residents500: [80, 135],
+  library1: [13, 21],
+  library2: [30, 52],
+  library3: [49, 85],
+  library5: [82, 140],
+  level4: [56, 101],
+  firstWorkshop: [19, 32],
+  tradePost: [20, 33],
 };
 
 /** Upper limits for the bottlenecks, in minutes summed over buildings. */
 export const LIMITS = {
   hungryHouses: 5,
-  starvedWorkshops: 60, // 1.3: needs workshops share the wood chain, see #36
+  // 1.3: needs workshops share the wood chain (#36); #113: workshops stay one level lower, seed 1 reaches 151.
+  starvedWorkshops: 190,
   unpaidBuildings: 25,
 };

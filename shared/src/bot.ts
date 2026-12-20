@@ -201,7 +201,7 @@ const isMaterial = (r: Resource) => WEIGHT[r] === undefined;
  */
 function libraryReserve(world: World, player: Player): Cost {
   const library = libraryOf(world, player.id);
-  if (!library || upgradeLock(player, library) !== undefined) return {};
+  if (!library || upgradeLock(world, player, library) !== undefined) return {};
   const ready = [...MUST_RESEARCH].every((t) => TECHS[t].library > library.level || player.research.includes(t));
   if (!ready) return {};
   return Object.fromEntries(
@@ -318,7 +318,7 @@ function wishes(world: World, player: Player, econ: Economy, profile: BotProfile
   const tech = RESEARCH_PLAN.find((t) => !researchLock(world, player, t));
   if (tech) list.push({ kind: 'research', tech });
   const library = libraryOf(world, player.id);
-  if (library && library.level < profile.maxLevel && upgradeLock(player, library) === undefined) {
+  if (library && library.level < profile.maxLevel && upgradeLock(world, player, library) === undefined) {
     const ready = [...MUST_RESEARCH].every((t) => TECHS[t].library > library.level || player.research.includes(t));
     if (ready) list.push({ kind: 'library' });
   }
@@ -418,7 +418,7 @@ function attempt(world: World, bot: Bot, player: Player, econ: Economy, wish: Wi
   const target =
     wish.kind === 'grow'
       ? own(world, player, wish.type)
-          .filter((b) => b.level < BOT_PROFILES[bot.level].maxLevel && upgradeLock(player, b) === undefined && (b.type !== 'house' || needsReady(world, player, b.level + 1)))
+          .filter((b) => b.level < BOT_PROFILES[bot.level].maxLevel && upgradeLock(world, player, b) === undefined && (b.type !== 'house' || needsReady(world, player, b.level + 1)))
           .sort((a, b) => a.level - b.level || a.id - b.id)[0]
       : undefined;
   const options: { cost: Cost; run: () => Outcome }[] = [];
