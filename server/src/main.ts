@@ -7,6 +7,7 @@ import { parseClientMessage } from './game-server.ts';
 import { adminAllowed, handleAdmin } from './admin.ts';
 import { Lobby, type Client } from './lobby.ts';
 import { SaveStore } from './saves.ts';
+import { serverVersion } from './build-info.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -14,6 +15,8 @@ const DATA_DIR = resolve(process.env.DATA_DIR ?? 'data');
 const CLIENT_DIR = resolve(process.env.CLIENT_DIR ?? 'client/dist');
 const TICK_MS = 200;
 const SAVE_EVERY_MS = 10_000;
+// What /api/health reports, so the iPhone app can show which version it talks to.
+const VERSION = serverVersion(CLIENT_DIR);
 
 const lobby = new Lobby(new SaveStore(join(DATA_DIR, 'running')), new SaveStore(join(DATA_DIR, 'saves')));
 // data/current.json held the one running game of older versions.
@@ -55,7 +58,7 @@ const http = createServer(async (req, res) => {
   // For the container healthcheck and monitoring; no login, no game data.
   if (urlPath === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, game: lobby.games.size > 0, games: lobby.games.size }));
+    res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, game: lobby.games.size > 0, games: lobby.games.size, version: VERSION }));
     return;
   }
   // A folder (the encyclopedia at /manual/) serves its index.html.
@@ -128,4 +131,4 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
-http.listen(PORT, HOST, () => console.log(`Plebus server on http://${HOST}:${PORT}`));
+http.listen(PORT, HOST, () => console.log(`Plebus server ${VERSION} on http://${HOST}:${PORT}`));

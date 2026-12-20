@@ -8,6 +8,15 @@ export default defineConfig({
   root: 'client',
   // The version shown in the main and pause menu: the release on main, x.y.z-dev.N on develop (ci/version.ts).
   define: { __PLEBUS_VERSION__: JSON.stringify(label) },
+  // The same label as client/dist/version.json for the server's /api/health (server/src/build-info.ts).
+  plugins: [
+    {
+      name: 'plebus-version',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ version: label })}\n` });
+      },
+    },
+  ],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

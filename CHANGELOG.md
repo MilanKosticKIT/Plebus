@@ -9,6 +9,13 @@ New entries do not go here: each merge request adds its own file to `changelog/u
 (`<ticket>-<topic>.md`, a Markdown list), and `node ci/changelog.ts release <x.y.z>` moves them
 into the section when the version is released. That keeps merges into develop free of conflicts.
 
+## 1.8.2 – 2026-12-20
+
+The server tells its version (#101).
+
+- The server reports its version in `/api/health` (`"version": "1.8.2"`), taken from the client
+  build (`client/dist/version.json`), so the iPhone app can show which version it talks to.
+
 ## 1.8.1 – 2026-12-16
 
 Smoother map and a quieter computer (#76).
