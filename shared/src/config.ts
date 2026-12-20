@@ -199,9 +199,11 @@ export interface Recipe {
 
 export const RECIPES: Record<ProducerType, Recipe> = {
   woodcutter: { inputs: {}, output: 'wood', amount: 1, seconds: 10 },
-  quarry: { inputs: {}, output: 'stone', amount: 1, seconds: 10 },
-  fishery: { inputs: {}, output: 'fish', amount: 1, seconds: 10 },
-  farm: { inputs: {}, output: 'bread', amount: 1, seconds: 10 },
+  // Stone is slow (#113): the first buildings are made of wood, stone counts later.
+  quarry: { inputs: {}, output: 'stone', amount: 1, seconds: 20 },
+  // 8 food a minute per level: the food buildings a stage allows feed all its full houses (#113).
+  fishery: { inputs: {}, output: 'fish', amount: 1, seconds: 7.5 },
+  farm: { inputs: {}, output: 'bread', amount: 1, seconds: 7.5 },
   sawmill: { inputs: { wood: 2 }, output: 'boards', amount: 1, seconds: 8 },
   mine: { inputs: {}, output: 'iron', amount: 1, seconds: 12 },
   smithy: { inputs: { iron: 1 }, output: 'nails', amount: 2, seconds: 10 },
@@ -282,12 +284,13 @@ export const PLANTING_MS = 60_000;
  * The library, the harbor and the caravan post have their own tables below.
  */
 export const ORDINARY_COSTS: Record<Exclude<BuildingType, 'library' | 'harbor' | 'caravan'>, { build: Cost; upgrade: Cost }> = {
-  woodcutter: { build: { stone: 12, money: 10 }, upgrade: { stone: 3, money: 5 } },
+  // The first buildings are made of wood, with a little stone for the footing (#113).
+  woodcutter: { build: { wood: 10, stone: 2, money: 10 }, upgrade: { wood: 4, stone: 2, money: 5 } },
   quarry: { build: { wood: 12, money: 10 }, upgrade: { wood: 5, money: 5 } },
-  fishery: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
-  farm: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
-  house: { build: { wood: 10, stone: 10 }, upgrade: { wood: 5, stone: 3 } },
-  warehouse: { build: { wood: 10, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
+  fishery: { build: { wood: 12, stone: 3, money: 10 }, upgrade: { wood: 5, stone: 2, money: 5 } },
+  farm: { build: { wood: 12, stone: 3, money: 10 }, upgrade: { wood: 5, stone: 2, money: 5 } },
+  house: { build: { wood: 12, stone: 3 }, upgrade: { wood: 5, stone: 2 } },
+  warehouse: { build: { wood: 12, stone: 4, money: 10 }, upgrade: { wood: 5, stone: 3, money: 5 } },
   sawmill: { build: { wood: 14, stone: 10, money: 10 }, upgrade: { wood: 5, stone: 3, money: 3 } },
   mine: { build: { wood: 18, stone: 12, money: 15, boards: 2 }, upgrade: { wood: 6, stone: 3, money: 4 } },
   smithy: { build: { wood: 16, stone: 18, money: 15, boards: 3 }, upgrade: { wood: 5, stone: 4, money: 4 } },
@@ -360,7 +363,7 @@ export function buildingCap(type: BuildingType, libraryLevel: number): number | 
   return cap && cap.base + cap.perLibrary * libraryLevel;
 }
 
-/** Residents a player needs once before the library can be built. */
+/** Residents a player needs once before the library can be built (LIBRARY_LEVELS[1].residents). */
 export const LIBRARY_RESIDENTS = 50;
 /**
  * The highest level of ordinary buildings by library level (index 0: no library yet).
@@ -376,6 +379,8 @@ export const BASE_LEVEL_LIMIT = LEVEL_LIMITS[0]!;
 export interface LibraryLevel {
   /** Build (level 1) or upgrade cost. */
   cost: Cost;
+  /** Residents the player needs when building (once) or upgrading (at that moment) to this level (#113). */
+  residents: number;
   /** The building material this level brings, for the research book. */
   material: string;
 }
@@ -384,11 +389,16 @@ export const LIBRARY_LEVELS: Record<number, LibraryLevel> = {
   // From level 2 on, each library level also costs the materials the levels before it brought,
   // a few minutes of a level 1 workshop each (more than the base storage: warehouses needed),
   // and money that grows steeply with the town's income.
-  1: { cost: { wood: 65, stone: 60, money: 200 }, material: 'Boards' },
-  2: { cost: { wood: 80, stone: 70, money: 600, boards: 40 }, material: 'Nails' },
-  3: { cost: { wood: 105, stone: 85, money: 1500, boards: 60, nails: 40 }, material: 'Roof tiles' },
-  4: { cost: { wood: 130, stone: 105, money: 3000, boards: 80, nails: 60, tiles: 40 }, material: 'Glass · windows' },
-  5: { cost: { wood: 155, stone: 125, money: 6000, boards: 100, nails: 80, tiles: 60, windows: 30 }, material: 'Improvements' },
+  // Level 1 is still mostly wood (#113); stone grows with the later levels.
+  1: { cost: { wood: 75, stone: 35, money: 200 }, residents: LIBRARY_RESIDENTS, material: 'Boards' },
+  2: { cost: { wood: 80, stone: 70, money: 600, boards: 40 }, residents: 150, material: 'Nails' },
+  3: { cost: { wood: 105, stone: 85, money: 1500, boards: 60, nails: 40 }, residents: 300, material: 'Roof tiles' },
+  4: { cost: { wood: 130, stone: 105, money: 3000, boards: 80, nails: 60, tiles: 40 }, residents: 450, material: 'Glass · windows' },
+  5: {
+    cost: { wood: 155, stone: 125, money: 6000, boards: 100, nails: 80, tiles: 60, windows: 30 },
+    residents: 500,
+    material: 'Improvements',
+  },
 };
 export const LIBRARY_MAX_LEVEL = 5;
 
@@ -402,6 +412,34 @@ export function libraryFor(level: number): number {
   const lib = LEVEL_LIMITS.findIndex((limit) => limit >= level);
   return lib < 0 ? LEVEL_LIMITS.length - 1 : lib;
 }
+
+/**
+ * Buildings that need research stay this many levels below the library's limit (#113), so a
+ * freshly unlocked workshop does not start at the top. With the last library level every
+ * ordinary building may reach MAX_LEVEL.
+ */
+export const RESEARCHED_LEVEL_LAG = 1;
+
+/** The highest level a building of this type may reach with this library level (0 = no library yet). */
+export function levelLimitFor(type: BuildingType, libraryLevel: number): number {
+  const limit = levelLimit(libraryLevel);
+  if (libraryLevel >= LIBRARY_MAX_LEVEL || !techForBuilding(type)) return limit;
+  return Math.max(1, limit - RESEARCHED_LEVEL_LAG);
+}
+
+/** The library level an upgrade of this type to this level needs. */
+export function libraryForLevel(type: BuildingType, level: number): number {
+  for (let lib = 0; lib <= LIBRARY_MAX_LEVEL; lib++) if (levelLimitFor(type, lib) >= level) return lib;
+  return LIBRARY_MAX_LEVEL;
+}
+
+/**
+ * Experience (#113): game time a producer must have worked at its level (finished batches,
+ * counted at their duration) before it may go up a level. Blocked, starved or paused time
+ * does not count, so a building is used before it grows. Producers from older saves count as
+ * experienced.
+ */
+export const EXPERIENCE_MS = 180_000;
 
 export interface Tech {
   /** Library level needed (an existing library of at least this level). */

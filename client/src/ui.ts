@@ -32,6 +32,8 @@ import {
   FORESTRY_FACTOR,
   tradesIn,
   levelLimit,
+  levelLimitFor,
+  experience,
   maxLevel,
   productionMs,
   upgradeLock,
@@ -530,7 +532,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
   if (b.type === 'chapel') return [['Serves', `Houses from level 4 within ${reachOf('chapel', owner.research)} cells`]];
   if (b.type === 'library') {
     return [
-      ['Building levels', `up to ${levelLimit(owner.libraryLevel)}`],
+      ['Building levels', `up to ${levelLimit(owner.libraryLevel)}${levelLimitFor('sawmill', owner.libraryLevel) < levelLimit(owner.libraryLevel) ? `, researched ones up to ${levelLimitFor('sawmill', owner.libraryLevel)}` : ''}`],
       ['Research', `${owner.research.length} of ${Object.keys(TECHS).length} done`],
     ];
   }
@@ -674,12 +676,20 @@ export function renderPanel(
   const upkeepRow: [string, string][] = upkeep
     ? [['Upkeep', `${formatAmount(upkeep)} ${RESOURCE_ICONS.money} / min${isProducer(b) && b.paused ? ' (none while paused)' : ''}`]]
     : [];
-  const rows = [...describe(world, b, capacity, owner), ...upkeepRow]
+  // Experience (#113): a producer works a while at its level before it may go up.
+  const xp = experience(b);
+  const xpRow: [string, string][] =
+    isProducer(b) && b.level < maxLevel(b.type)
+      ? [['Experience', xp < 1
+          ? `<span class="xp-bar" title="Work at this level before the next upgrade"><i style="width:${Math.floor(xp * 100)}%"></i></span> ${Math.floor(xp * 100)} %`
+          : '<span class="status-good">✓ Ready for the next level</span>']]
+      : [];
+  const rows = [...describe(world, b, capacity, owner), ...xpRow, ...upkeepRow]
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
     .join('');
   let actions = '';
   if (mine && me) {
-    const lock = upgradeLock(me, b);
+    const lock = upgradeLock(world, me, b);
     const cost = costFor(b.type, b.level + 1);
     // Keep the button in place when it cannot be used, so a fast extra click does not land on Demolish.
     const upgrade =

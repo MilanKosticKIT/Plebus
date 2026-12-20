@@ -566,6 +566,23 @@ button.primary {
   color: var(--bad);
 }
 
+/* Experience of a producer at its level (#113); ART-FALLBACK: drawn with CSS, no image. */
+.xp-bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: 72px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.3);
+  overflow: hidden;
+}
+
+.xp-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f5a524, #22c55e);
+}
+
 /* Cursor tip, toasts, offline banner */
 .tip {
   position: fixed;

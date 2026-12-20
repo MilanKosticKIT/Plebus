@@ -12,13 +12,13 @@ import {
   createWorld,
   placeVillage,
   runVillageTraders,
-  upgrade,
   villageNeeds,
   villagePrice,
   villageTrade,
   type Building,
   type World,
 } from '../src/index.ts';
+import { upgrade } from './helpers.ts';
 
 function setup(withPost = true) {
   const world: World = createWorld({ seed: 4, mapType: 'land', mapSize: 'small', start: 'much', peopleGoal: 0, goldGoal: 0 });

@@ -15,12 +15,12 @@ import {
   storageCapacity,
   togglePause,
   upkeepPerMinute,
-  upgrade,
   type House,
   type Producer,
   type Terrain,
   type World,
 } from '../src/index.ts';
+import { buildPaid, upgrade } from './helpers.ts';
 
 /** Builds a world from rows: '.' grass, 'f' forest, '~' ocean, '=' shallow, '^' mountain. */
 function worldFrom(rows: string[]): World {
@@ -64,17 +64,18 @@ function setup(rows = MAP) {
 
 describe('balance from the spreadsheet', () => {
   it('has the documented costs', () => {
-    expect(costFor('woodcutter', 1)).toEqual({ stone: 12, money: 10 });
-    // Every upgrade costs 5 money, 3 stone and 3 wood (half, as it takes boards); the materials grow with the level.
-    expect(costFor('woodcutter', 2)).toEqual({ stone: 3, money: 5, boards: 4 });
-    expect(costFor('woodcutter', 3)).toEqual({ stone: 3, money: 5, boards: 6, nails: 4 });
-    expect(costFor('woodcutter', 5)).toEqual({ stone: 3, money: 5, boards: 10, nails: 8, tiles: 6, windows: 4 });
+    // The first buildings are made of wood (#113).
+    expect(costFor('woodcutter', 1)).toEqual({ wood: 10, stone: 2, money: 10 });
+    // Upgrades cost flat raw goods (wood halved, as they take boards); the materials grow with the level.
+    expect(costFor('woodcutter', 2)).toEqual({ wood: 2, stone: 2, money: 5, boards: 4 });
+    expect(costFor('woodcutter', 3)).toEqual({ wood: 2, stone: 2, money: 5, boards: 6, nails: 4 });
+    expect(costFor('woodcutter', 5)).toEqual({ wood: 2, stone: 2, money: 5, boards: 10, nails: 8, tiles: 6, windows: 4 });
     expect(costFor('quarry', 1)).toEqual({ wood: 12, money: 10 });
-    expect(costFor('fishery', 2)).toEqual({ wood: 3, stone: 3, money: 5, boards: 4 });
-    expect(costFor('house', 1)).toEqual({ wood: 10, stone: 10 });
-    expect(costFor('warehouse', 1)).toEqual({ wood: 10, stone: 10, money: 10 });
+    expect(costFor('fishery', 2)).toEqual({ wood: 3, stone: 2, money: 5, boards: 4 });
+    expect(costFor('house', 1)).toEqual({ wood: 12, stone: 3 });
+    expect(costFor('warehouse', 1)).toEqual({ wood: 12, stone: 4, money: 10 });
     expect(costFor('warehouse', 2)).toEqual({ wood: 3, stone: 3, money: 5, boards: 4 });
-    expect(costFor('house', 4)).toEqual({ wood: 3, stone: 3, boards: 8, nails: 6, tiles: 4 });
+    expect(costFor('house', 4)).toEqual({ wood: 3, stone: 2, boards: 8, nails: 6, tiles: 4 });
     expect(costFor('sawmill', 3)).toEqual({ wood: 3, stone: 3, money: 3, boards: 6, nails: 4 });
   });
 
@@ -112,7 +113,8 @@ describe('placement', () => {
   it('allows a 2x2 building on free grassland and charges the cost', () => {
     const { world, player } = setup();
     expect(build(world, 'p1', 'woodcutter', 3, 2)).toEqual({ ok: true });
-    expect(player.stock.stone).toBe(1000 - 12);
+    expect(player.stock.wood).toBe(1000 - 10);
+    expect(player.stock.stone).toBe(1000 - 2);
     expect(player.stock.money).toBe(1000 - 10);
   });
 
@@ -183,13 +185,14 @@ describe('production', () => {
   it('produces one unit per cycle and goes faster after an upgrade', () => {
     const { world, player } = setup(WOODS);
     player.stock.wood = 0;
-    build(world, 'p1', 'woodcutter', 3, 2);
+    buildPaid(world, 'p1', 'woodcutter', 3, 2);
     advance(world, 9_999);
     expect(player.stock.wood).toBe(0);
     advance(world, 1);
     expect(player.stock.wood).toBe(1);
     player.libraryLevel = 1; // without a library buildings stay at level 1
     player.stock.boards = 4;
+    player.stock.wood += 2;
     expect(upgrade(world, 'p1', 1)).toEqual({ ok: true });
     advance(world, 5_000);
     expect(player.stock.wood).toBe(2);
@@ -198,7 +201,7 @@ describe('production', () => {
   it('stops while paused and continues where it left off', () => {
     const { world, player } = setup(WOODS);
     player.stock.wood = 0;
-    build(world, 'p1', 'woodcutter', 3, 2);
+    buildPaid(world, 'p1', 'woodcutter', 3, 2);
     advance(world, 6_000);
     togglePause(world, 'p1', 1);
     advance(world, 60_000);
@@ -211,14 +214,14 @@ describe('production', () => {
   it('blocks when storage is full and a warehouse adds capacity', () => {
     const { world, player } = setup(WOODS);
     player.stock.wood = 50; // base storage = start amount, 50 for "little"
-    build(world, 'p1', 'woodcutter', 3, 2);
+    buildPaid(world, 'p1', 'woodcutter', 3, 2);
     advance(world, 20_000);
     expect(player.stock.wood).toBe(50);
     expect((world.buildings[0] as Producer).blocked).toBe(true);
     build(world, 'p1', 'warehouse', 6, 2);
     expect(storageCapacity(world, 'p1')).toBe(60);
-    advance(world, 0); // the waiting unit is delivered (wood was 50 - 10 for the warehouse)
-    expect(player.stock.wood).toBe(41);
+    advance(world, 0); // the waiting unit is delivered (wood was 50 - 12 for the warehouse)
+    expect(player.stock.wood).toBe(39);
   });
 
   it('does not limit money by storage', () => {

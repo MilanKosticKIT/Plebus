@@ -93,6 +93,9 @@ import {
   costFor,
   houseCapacity,
   levelLimit,
+  levelLimitFor,
+  libraryForLevel,
+  EXPERIENCE_MS,
   libraryFor,
   maxLevel,
   productionMs,
@@ -351,7 +354,7 @@ function costRows(type: BuildingType): string[][] {
   return levels(maxLevel(type)).map((l) => {
     const c = costFor(type, l);
     total = sumCosts([total, c]);
-    const lib = type === 'library' ? '–' : type === 'harbor' || type === 'caravan' ? techLink(techForLevel(type, l)) : libraryFor(l) ? `Library ${libraryFor(l)}` : '–';
+    const lib = type === 'library' ? '–' : type === 'harbor' || type === 'caravan' ? techLink(techForLevel(type, l)) : libraryForLevel(type, l) ? `Library ${libraryForLevel(type, l)}` : '–';
     const upkeep = upkeepPerMinute(type, l);
     return [l === 1 ? '1 (build)' : String(l), costHtml(c), lib, upkeep ? `${fmt(upkeep)} ${icon('money')}` : '–', costHtml(total)];
   });
@@ -433,17 +436,23 @@ function houseSection(): string {
 ${table(['Level', 'Residents (full)', 'Food / min', 'Money / min (one kind)', 'Money / min (both kinds)'], rows)}`;
 }
 
+/** The level limit of a library level, with the one of researched buildings when it is lower (#113). */
+function levelText(lib: number): string {
+  const researched = levelLimitFor('sawmill', lib);
+  return researched < levelLimit(lib) ? `${levelLimit(lib)} (researched ${researched})` : String(levelLimit(lib));
+}
+
 function librarySection(): string {
   const rows = levels(LIBRARY_MAX_LEVEL).map((l) => {
     const techs = entries(TECHS)
       .filter(([, t]) => t.library === l)
       .map(([id]) => techLink(id))
       .join(', ');
-    return [String(l), esc(LIBRARY_LEVELS[l]!.material), `up to level ${levelLimit(l)}`, techs];
+    return [String(l), String(LIBRARY_LEVELS[l]!.residents), esc(LIBRARY_LEVELS[l]!.material), levelText(l), techs];
   });
   return `<h2>Library levels</h2>
-<p>Without a library ordinary buildings stop at level ${BASE_LEVEL_LIMIT}. The library raises that step by step and opens new research. Details in <a href="research.html">Library &amp; research</a>.</p>
-${table(['Level', 'Brings', 'Ordinary buildings', 'Research from this level'], rows)}`;
+<p>Without a library ordinary buildings stop at level ${BASE_LEVEL_LIMIT}. The library raises that step by step and opens new research; every level needs that many residents. Details in <a href="research.html">Library &amp; research</a>.</p>
+${table(['Level', 'Residents', 'Brings', 'Ordinary buildings', 'Research from this level'], rows)}`;
 }
 
 function tradePostSection(route: 'harbor' | 'caravan'): string {
@@ -553,6 +562,7 @@ const basicsPage: Page = {
 <p>Each resource is stored up to the start amount (${Object.values(START_AMOUNTS).join(' / ')}) plus ${WAREHOUSE_CAPACITY_PER_LEVEL} per ${buildingLink('warehouse')} level. A producer waits while its good is full, so at the start wood and stone only grow once you spend some. Money is unlimited.</p>
 <h2>Levels</h2>
 <p>Each level makes a producer produce as much as level 1 again (level 3 = 3×) and a house ${HOUSE_RESIDENTS_PER_LEVEL} residents bigger. Without a library buildings stay at level ${BASE_LEVEL_LIMIT}; from level 2 upgrades also need building materials (${upgradeMaterials()}).</p>
+<p><b>Experience:</b> a producer must work ${fmt(EXPERIENCE_MS / 60_000)} minutes at its level before it can go up a level; time it stands still (storage full, ingredients missing, paused, unpaid) does not count. The building panel shows the bar. Buildings that need research stay one level below the library's limit until the library reaches level ${LIBRARY_MAX_LEVEL}.</p>
 <h2>Controls</h2>
 ${table(
   ['Keys / mouse', 'Touch', 'What'],
@@ -588,7 +598,7 @@ const buildingsPage: Page = {
 <p>Every ordinary upgrade costs wood, stone and money growing with the level, plus these building materials by target level:</p>
 ${table(
   ['Target level', 'Materials on top', 'Library needed'],
-  Object.entries(MATERIAL_SURCHARGE).map(([l, c]) => [l, costHtml(c), `Level ${libraryFor(Number(l))}`]),
+  Object.entries(MATERIAL_SURCHARGE).map(([l, c]) => [l, costHtml(c), `Level ${libraryFor(Number(l))} (researched buildings: ${libraryForLevel('sawmill', Number(l))})`]),
 )}`,
 };
 
@@ -865,17 +875,17 @@ const researchPage: Page = {
   title: 'Library & research',
   blurb: 'Library levels, level limits and the research tree',
   body: () => {
-    const libRows = levels(LIBRARY_MAX_LEVEL).map((l) => [String(l), costHtml(LIBRARY_LEVELS[l]!.cost), esc(LIBRARY_LEVELS[l]!.material), `level ${levelLimit(l)}`]);
+    const libRows = levels(LIBRARY_MAX_LEVEL).map((l) => [String(l), String(LIBRARY_LEVELS[l]!.residents), costHtml(LIBRARY_LEVELS[l]!.cost), esc(LIBRARY_LEVELS[l]!.material), `level ${levelText(l)}`]);
     const techRows = (Object.keys(TECHS) as TechId[])
       .sort((a, b) => TECHS[a].library - TECHS[b].library)
       .map((id) => {
         const t = TECHS[id];
         return [`<span id="${id}">${TECH_NAMES[id]}</span>`, String(t.library), t.requires ? techLink(t.requires) : '–', costHtml(t.cost), unlockText(id)];
       });
-    return `<p class="lead">The ${buildingLink('library')} opens once you had ${LIBRARY_RESIDENTS} residents (one per player). It raises the level limit of ordinary buildings and researches workshops, the harbor market and the caravan post. Open it with <kbd>R</kbd> or by tapping the library.</p>
+    return `<p class="lead">The ${buildingLink('library')} opens once you had ${LIBRARY_RESIDENTS} residents (one per player). Every further level needs more residents at the time of the upgrade. It raises the level limit of ordinary buildings and researches workshops, the harbor market and the caravan post. Buildings that need research stay one level below the limit until library level ${LIBRARY_MAX_LEVEL}. Open it with <kbd>R</kbd> or by tapping the library.</p>
 <h2>Library levels</h2>
-${table(['Level', 'Cost', 'Brings', 'Ordinary buildings up to'], [['–', '–', 'No library', `level ${BASE_LEVEL_LIMIT}`], ...libRows])}
-${chart('line', 'Highest level of ordinary buildings by library level', ['none', ...levels(LIBRARY_MAX_LEVEL).map(String)], [{ name: 'Level limit', values: [0, ...levels(LIBRARY_MAX_LEVEL)].map(levelLimit) }], '', 'library level')}
+${table(['Level', 'Residents', 'Cost', 'Brings', 'Ordinary buildings up to'], [['–', '–', '–', 'No library', `level ${BASE_LEVEL_LIMIT}`], ...libRows])}
+${chart('line', 'Highest level of ordinary buildings by library level', ['none', ...levels(LIBRARY_MAX_LEVEL).map(String)], [{ name: 'Basic buildings', values: [0, ...levels(LIBRARY_MAX_LEVEL)].map(levelLimit) }, { name: 'Researched buildings', values: [0, ...levels(LIBRARY_MAX_LEVEL)].map((l) => levelLimitFor('sawmill', l)) }], '', 'library level')}
 <h2>Research tree</h2>
 ${techTree()}
 ${table(['Research', 'Library', 'Requires', 'Cost', 'Gives'], techRows)}`;
@@ -1058,7 +1068,7 @@ ${table(
   }),
 )}
 <ul>
-<li>Library level 1: build a ${buildingLink('sawmill')} right away, upgrades to level 2 need boards. One sawmill needs ${sawNeeds} of the same level. ${techLink('coastalTrade')} allows the harbor market, where you can buy what you lack.</li>
+<li>Library level 1: build a ${buildingLink('sawmill')} right away, upgrades to level 2 need boards. The sawmill itself stays at level 1 until library level 2: build a second one if boards run short. One sawmill needs ${sawNeeds} of the same level. ${techLink('coastalTrade')} allows the harbor market, where you can buy what you lack.</li>
 <li>Upgrade now: level 2 makes twice as much, for ${costHtml(costFor('woodcutter', 2))} (woodcutter) instead of a new building's ${costHtml(costFor('woodcutter', 1))}, and needs no new ground or forest.</li>
 </ul>
 <h2>Stage 3 · Nails, paper and roof tiles</h2>
