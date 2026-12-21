@@ -128,4 +128,17 @@ describe('admin view (#50)', () => {
     expect(adminAllowed(req, { PLEBUS_ADMIN: 'off' })).toBe(false);
     expect(adminAllowed({ headers: { 'cf-ray': 'abc' } } as unknown as Parameters<typeof adminAllowed>[0], {})).toBe(false);
   });
+
+  it('stays closed on the outside hosts (#116)', () => {
+    const req = (headers: Record<string, string>) => ({ headers }) as unknown as Parameters<typeof adminAllowed>[0];
+    const env = { PLEBUS_OUTSIDE_HOSTS: 'plebus-dev.chestnut-burbot.ts.net, other.example' };
+    expect(adminAllowed(req({ host: 'plebus-dev.milan-kostic.ch' }), env)).toBe(true);
+    expect(adminAllowed(req({ host: 'plebus-dev.chestnut-burbot.ts.net' }), env)).toBe(false);
+    expect(adminAllowed(req({ host: 'Plebus-Dev.Chestnut-Burbot.ts.net:443' }), env)).toBe(false);
+    expect(adminAllowed(req({ host: '10.0.0.5:8080', 'x-forwarded-host': 'plebus-dev.chestnut-burbot.ts.net' }), env)).toBe(false);
+    expect(adminAllowed(req({ host: 'other.example' }), env)).toBe(false);
+    // Without the setting every host is inside, as before.
+    expect(adminAllowed(req({ host: 'plebus-dev.chestnut-burbot.ts.net' }), {})).toBe(true);
+    expect(adminAllowed(req({ host: 'plebus-dev.chestnut-burbot.ts.net' }), { PLEBUS_OUTSIDE_HOSTS: ' , ' })).toBe(true);
+  });
 });
