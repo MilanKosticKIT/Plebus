@@ -9,12 +9,15 @@ New entries do not go here: each merge request adds its own file to `changelog/u
 (`<ticket>-<topic>.md`, a Markdown list), and `node ci/changelog.ts release <x.y.z>` moves them
 into the section when the version is released. That keeps merges into develop free of conflicts.
 
-## 1.8.2 – 2026-12-20
+## 1.8.2 – 2026-12-21
 
-The server tells its version (#101).
+The server tells its version (#101), and friends can play over Tailscale (#116).
 
 - The server reports its version in `/api/health` (`"version": "1.8.2"`), taken from the client
   build (`client/dist/version.json`), so the iPhone app can show which version it talks to.
+- The admin view, the test page and the reports stay closed on the hosts in
+  `PLEBUS_OUTSIDE_HOSTS`, such as the Tailscale addresses shared with friends, who can play
+  there (#116).
 
 ## 1.8.1 – 2026-12-16
 
