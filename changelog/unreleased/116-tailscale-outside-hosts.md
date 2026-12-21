@@ -1,0 +1,1 @@
+- The admin view, the test page and the reports stay closed on the hosts in `PLEBUS_OUTSIDE_HOSTS`, such as the Tailscale addresses shared with friends, who can play there (#116).

@@ -135,7 +135,7 @@ merged; keep "Pipelines must succeed" on and both branches protected.
 | Image | `$CI_REGISTRY_IMAGE:<commit>`, built with BuildKit from the node job's `client/dist` |
 | Backups | same volume, `backups/`, before every start of the pod, the last 20 |
 | Health | `/api/health` |
-| Admin | `/admin/` and `/api/admin/…`: LAN and VPN only, refused through Cloudflare; `PLEBUS_ADMIN=off` switches it off |
+| Admin | `/admin/` and `/api/admin/…`: LAN and VPN only, refused through Cloudflare and on the hosts in `PLEBUS_OUTSIDE_HOSTS` (comma list, e.g. the Tailscale addresses shared with friends, #116); `PLEBUS_ADMIN=off` switches it off |
 
 The admin view (#50) lists every running game with its players (online, offline, removed) and viewers;
 it pauses and resumes games (players cannot resume an admin pause), sets the speed, removes players
