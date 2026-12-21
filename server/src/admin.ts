@@ -1,7 +1,9 @@
 // The admin API (#50): JSON over HTTP under /api/admin/, for the admin page (/admin/) and later
 // the MCP server (#48). There is no password: it answers only requests from the LAN or VPN.
 // Requests through the Cloudflare tunnel (the work IP) always carry Cloudflare's headers and are
-// refused; Cloudflare sets them itself, so a client cannot leave them out.
+// refused; Cloudflare sets them itself, so a client cannot leave them out. The same goes for the
+// hosts in PLEBUS_OUTSIDE_HOSTS (comma list), the Tailscale addresses shared with friends (#116):
+// they play there, but the admin view, the test page and the reports stay closed.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SAVE_ID_PATTERN } from './game-server.ts';
 import type { Lobby } from './lobby.ts';
@@ -9,10 +11,27 @@ import type { Lobby } from './lobby.ts';
 const CLOUDFLARE_HEADERS = ['cf-ray', 'cf-connecting-ip', 'cf-ipcountry', 'cdn-loop'];
 const MAX_BODY = 4096;
 
-/** Whether the request may use the admin view: not through Cloudflare, and not switched off. */
+/** Whether the request may use the admin view: not through Cloudflare, not to an outside host, and not switched off. */
 export function adminAllowed(req: IncomingMessage, env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.PLEBUS_ADMIN === 'off') return false;
-  return !CLOUDFLARE_HEADERS.some((h) => req.headers[h] !== undefined);
+  if (CLOUDFLARE_HEADERS.some((h) => req.headers[h] !== undefined)) return false;
+  return !viaOutsideHost(req, env.PLEBUS_OUTSIDE_HOSTS);
+}
+
+/** The host names a request names (Host, and X-Forwarded-Host from a proxy), lower case, without port. */
+function requestHosts(req: IncomingMessage): string[] {
+  return [req.headers.host, req.headers['x-forwarded-host']]
+    .flatMap((v) => (Array.isArray(v) ? v : v === undefined ? [] : [v]))
+    .flatMap((v) => v.split(','))
+    .map((v) => v.trim().toLowerCase().replace(/:\d+$/, ''))
+    .filter((v) => v !== '');
+}
+
+/** Whether the request came to one of the outside hosts (#116), e.g. "plebus-dev.chestnut-burbot.ts.net". */
+export function viaOutsideHost(req: IncomingMessage, list: string | undefined): boolean {
+  const outside = (list ?? '').split(',').map((h) => h.trim().toLowerCase()).filter((h) => h !== '');
+  if (outside.length === 0) return false;
+  return requestHosts(req).some((h) => outside.includes(h));
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
