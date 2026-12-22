@@ -56,6 +56,7 @@ import {
   meadowFullFor,
   upkeepFor,
   reachOf,
+  TECH_NAMES,
 } from '../../shared/src/index.ts';
 import { BUILDING_NAMES, PEOPLE_ICON, RESOURCE_ICONS, RESOURCE_NAMES } from './art.ts';
 
@@ -627,7 +628,7 @@ function describe(world: World, b: Building, capacity: number, owner: Player): [
       : b.noOre
       ? owner.research.includes('deepMining')
         ? '<span class="status-bad">Ore veins empty: dig deeper or build a mine at another vein</span>'
-        : '<span class="status-bad">Ore veins empty: build a mine at another vein</span>'
+        : `<span class="status-bad">Ore veins empty: research ${TECH_NAMES.deepMining} to dig deeper, or build a mine at another vein</span>`
       : usesMeadow(b.type) && b.meadow === 0
       ? '<span class="status-bad">No free meadow in reach: stands still</span>'
       : b.starved

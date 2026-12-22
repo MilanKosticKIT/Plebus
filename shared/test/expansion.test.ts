@@ -32,6 +32,7 @@ import {
   deepMiningOffer,
   deepVeinIron,
   digDeeper,
+  placementHints,
 } from '../src/index.ts';
 import { upgrade } from './helpers.ts';
 
@@ -340,6 +341,22 @@ describe('workshops', () => {
       world.ore![vein] = 0;
       world.buildings = world.buildings.filter((b) => b !== mine);
       expect(deepMiningOffer(world, player, { x: mine.x, y: mine.y })).toMatchObject({ cell: vein, cost: 3000 });
+    });
+
+    it('lets a new mine open an empty vein again once the research is there', () => {
+      const { world, player, mine, vein } = emptyMine();
+      player.stock = { ...player.stock, wood: 1000, stone: 1000, boards: 500, nails: 500, tiles: 500 };
+      expect(demolish(world, 'p1', mine.id)).toEqual({ ok: true });
+      expect(build(world, 'p1', 'mine', 0, 2)).toEqual({ ok: false, error: 'An iron mine must touch an ore vein with iron left' });
+      expect(placementHints(world, 'mine', 0, 2).some((h) => h.ok)).toBe(false);
+      player.research.push('deepMining');
+      expect(placementHints(world, 'mine', 0, 2, true)).toEqual([{ x: 0, y: 1, ok: true }]);
+      expect(build(world, 'p1', 'mine', 0, 2)).toEqual({ ok: true });
+      const again = world.buildings.find((b) => b.type === 'mine')!;
+      expect(digDeeper(world, 'p1', again.id)).toEqual({ ok: true });
+      expect(world.ore![vein]).toBeGreaterThan(0);
+      // Mountains without a vein stay closed.
+      expect(checkPlacement(world, 'mine', 6, 2, true).ok).toBe(false);
     });
 
     it('gives a different amount per vein and time, the same again for the same', () => {
