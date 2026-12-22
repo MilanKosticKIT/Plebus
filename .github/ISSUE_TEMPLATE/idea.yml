@@ -1,0 +1,18 @@
+name: Idee vorschlagen
+description: Eine neue Funktion oder eine Verbesserung
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Bitte eine Idee pro Meldung, dann kann jede einzeln entschieden werden.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Was wünschst du dir?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Was wird dadurch besser?
+      description: In welcher Situation im Spiel hat es dir gefehlt?

@@ -1,0 +1,1 @@
+- Testers can report bugs and ideas on GitHub, with a form for each.

@@ -1,0 +1,40 @@
+name: Fehler melden
+description: Etwas im Spiel funktioniert nicht oder sieht falsch aus
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Bitte ein Fehler pro Meldung. Alles hier ist öffentlich, also keine privaten Daten auf Screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Gerne mit Screenshot oder Video (einfach hineinziehen).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Was hättest du erwartet?
+  - type: textarea
+    id: steps
+    attributes:
+      label: Wie kann man es nachstellen?
+      placeholder: |
+        1. …
+        2. …
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Wo spielst du?
+      options:
+        - iPhone-App
+        - Browser am Handy
+        - Browser am Computer
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version, Gerät und Browser
+      placeholder: z. B. 1.8.2, iPhone 17 Pro, Safari
