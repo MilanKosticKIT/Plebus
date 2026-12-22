@@ -1,0 +1,21 @@
+name: Verbesserung vorschlagen
+description: Etwas, das es schon gibt, aber besser sein könnte
+title: "[Verbesserung] "
+labels: [enhancement, improvement]
+body:
+  - type: markdown
+    attributes:
+      value: Bitte nur eine Verbesserung pro Meldung, dann kann jede einzeln entschieden werden.
+  - type: textarea
+    id: current
+    attributes:
+      label: Was stört dich heute?
+      description: Gerne mit Screenshot. Alles hier ist öffentlich, also keine privaten Daten.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: Wie wäre es besser?
+    validations:
+      required: true
