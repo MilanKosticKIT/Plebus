@@ -201,6 +201,13 @@ The game shows them in an overlay (`/manual/`); pictures come from the same atla
 Roll back: pin the old tag in infra/gitops `apps/plebus/deployment.yaml` (dev: `apps/plebus-dev/`). Anyone who
 can reach the page may start, load and save games, so it stays off the internet.
 
+### Feedback from testers
+
+Testers report bugs, features and improvements as [GitHub issues](https://github.com/MilanKosticKIT/Plebus/issues)
+(forms in `.github/ISSUE_TEMPLATE/`, shown once they are on `main`; blank issues are off). GitHub is only the inbox: accepted
+reports get a GitLab ticket that links the GitHub issue, and the GitHub issue is closed with the
+version that contains the change.
+
 ### GitHub and GitLab
 
 GitLab `misc/plebus` is the source: it tests and deploys (`develop` to dev, `main` to prod).
