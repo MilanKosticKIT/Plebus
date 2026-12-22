@@ -226,8 +226,8 @@ can reach the page may start, load and save games, so it stays off the internet.
 
 ### Feedback from testers
 
-Testers report bugs and ideas as [GitHub issues](https://github.com/MilanKosticKIT/Plebus/issues)
-(forms in `.github/ISSUE_TEMPLATE/`, shown once they are on `main`). GitHub is only the inbox: accepted
+Testers report bugs, features and improvements as [GitHub issues](https://github.com/MilanKosticKIT/Plebus/issues)
+(forms in `.github/ISSUE_TEMPLATE/`, shown once they are on `main`; blank issues are off). GitHub is only the inbox: accepted
 reports get a GitLab ticket that links the GitHub issue, and the GitHub issue is closed with the
 version that contains the change.
 

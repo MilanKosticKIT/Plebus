@@ -1,10 +1,11 @@
 name: Fehler melden
 description: Etwas im Spiel funktioniert nicht oder sieht falsch aus
+title: "[Fehler] "
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Bitte ein Fehler pro Meldung. Alles hier ist öffentlich, also keine privaten Daten auf Screenshots.
+      value: Bitte nur einen Fehler pro Meldung. Alles hier ist öffentlich, also keine privaten Daten auf Screenshots.
   - type: textarea
     id: what
     attributes:

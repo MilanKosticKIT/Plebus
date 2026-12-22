@@ -1,5 +1,6 @@
-name: Idee vorschlagen
-description: Eine neue Funktion oder eine Verbesserung
+name: Neue Funktion vorschlagen
+description: Etwas, das es im Spiel noch nicht gibt
+title: "[Funktion] "
 labels: [enhancement]
 body:
   - type: markdown
