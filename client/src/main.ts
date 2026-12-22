@@ -163,7 +163,7 @@ function canPlace(type: BuildingType, x: number, y: number): Result {
   const player = me();
   const lock = player && buildLock(world, player, type);
   if (lock) return { ok: false, error: lock };
-  const placement = checkPlacement(world, type, x, y);
+  const placement = checkPlacement(world, type, x, y, player?.research.includes('deepMining'));
   if (!placement.ok) return placement;
   const outside = myId ? territoryLock(world, myId, x, y) : undefined;
   if (outside) return { ok: false, error: outside };
@@ -195,7 +195,7 @@ const scene = await Scene.create($('stage'), {
   hintsFor: (type, x, y) =>
     (type === 'market' || type === 'chapel') && myId
       ? marketReach(world, myId, x, y, type).houses.flatMap((h) => footprintCells(h).map(([cx, cy]) => ({ x: cx, y: cy, ok: true })))
-      : placementHints(world, type, x, y),
+      : placementHints(world, type, x, y, me()?.research.includes('deepMining')),
   onClick(x, y, touch) {
     if (screen !== 'game') return;
     // A tap on the map closes the build menu, like stepping away from it.

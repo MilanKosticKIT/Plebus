@@ -357,23 +357,27 @@ export function berthDir(world: World, type: BuildingType, x: number, y: number)
  * a fishery's water or a quarry's mountains next to it (ok), or, when nothing there fits, the
  * whole ring where it is looked for (not ok). Harbor and caravan post show their berth
  * themselves when it fits; when not, their ring. Other buildings: none.
+ * `deepMining`: see checkPlacement.
  */
-export function placementHints(world: World, type: BuildingType, x: number, y: number): { x: number; y: number; ok: boolean }[] {
+export function placementHints(world: World, type: BuildingType, x: number, y: number, deepMining = false): { x: number; y: number; ok: boolean }[] {
   const ring = edgeNeighbors(x, y).filter(([nx, ny]) => terrainAt(world, nx, ny) !== undefined);
   const needed = REQUIRED_NEIGHBOR[type];
   if (needed) {
-    const found = ring.filter(([nx, ny]) => neighborFits(world, needed, nx, ny));
+    const found = ring.filter(([nx, ny]) => neighborFits(world, needed, nx, ny, deepMining));
     return found.length ? found.map(([cx, cy]) => ({ x: cx, y: cy, ok: true })) : ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
   }
   if (hasBerth(type) && !berthDir(world, type, x, y)) return ring.map(([cx, cy]) => ({ x: cx, y: cy, ok: false }));
   return [];
 }
 
-/** Whether the cell is what a building needs next to it: water, mountains, or an ore vein with iron. */
-function neighborFits(world: World, needed: 'mountain' | 'water' | 'ore', x: number, y: number): boolean {
+/** Whether the cell is what a building needs next to it: water, mountains, or an ore vein (with iron, or any with `deepMining`). */
+function neighborFits(world: World, needed: 'mountain' | 'water' | 'ore', x: number, y: number, deepMining: boolean): boolean {
   const terrain = terrainAt(world, x, y);
   if (needed === 'water') return isWaterTerrain(terrain);
-  if (needed === 'ore') return terrain === 'mountain' && (world.ore?.[y * world.width + x] ?? 0) > 0;
+  if (needed === 'ore') {
+    const iron = world.ore?.[y * world.width + x];
+    return terrain === 'mountain' && iron !== undefined && (iron > 0 || deepMining);
+  }
   return terrain === needed;
 }
 
@@ -441,8 +445,12 @@ export function digDeeper(world: World, playerId: string, buildingId: number): R
   return OK;
 }
 
-/** Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership. */
-export function checkPlacement(world: World, type: BuildingType, x: number, y: number): Result {
+/**
+ * Checks the map only (terrain, neighbours, overlap), not costs, unlocks or ownership.
+ * With `deepMining` a mine may also stand at an empty vein, to dig it deeper (#61): otherwise
+ * demolishing an empty mine would lose the vein for good.
+ */
+export function checkPlacement(world: World, type: BuildingType, x: number, y: number, deepMining = false): Result {
   for (let dy = 0; dy < FOOTPRINT; dy++) {
     for (let dx = 0; dx < FOOTPRINT; dx++) {
       const terrain = terrainAt(world, x + dx, y + dy);
@@ -456,7 +464,7 @@ export function checkPlacement(world: World, type: BuildingType, x: number, y: n
     return error ? fail(error) : OK;
   }
   const needed = REQUIRED_NEIGHBOR[type];
-  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => neighborFits(world, needed, nx, ny))) {
+  if (needed && !edgeNeighbors(x, y).some(([nx, ny]) => neighborFits(world, needed, nx, ny, deepMining))) {
     return fail(NEIGHBOR_ERRORS[type]!);
   }
   return OK;
@@ -593,7 +601,7 @@ export function build(world: World, playerId: string, type: BuildingType, x: num
   if (!player) return fail('Unknown player');
   const lock = buildLock(world, player, type);
   if (lock) return fail(lock);
-  const placement = checkPlacement(world, type, x, y);
+  const placement = checkPlacement(world, type, x, y, player.research.includes('deepMining'));
   if (!placement.ok) return placement;
   const outside = territoryLock(world, playerId, x, y);
   if (outside) return fail(outside);
